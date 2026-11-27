@@ -9,7 +9,7 @@ use App\Services\UsernameGeneratorService;
 use Illuminate\Http\JsonResponse;
 
 /**
- * Propuesta de email para un usuario que todavía no existe.
+ * Propuesta de email para un usuario que todavía não existe.
  *
  * La integración lo usa antes del alta para enseñar al operador la dirección
  * que se va a crear, sin tener que replicar la convención

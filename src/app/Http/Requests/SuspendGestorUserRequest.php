@@ -56,7 +56,7 @@ class SuspendGestorUserRequest extends FormRequest
                 ->exists();
 
             if (! $existe) {
-                $fail("El usuario no tiene cuenta en el subsistema «{$value}».");
+                $fail("O usuário não possui conta no subsistema «{$value}».");
             }
         };
     }
@@ -64,9 +64,9 @@ class SuspendGestorUserRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'motivo_suspension.required' => 'Indica el motivo de la suspensión.',
-            'inicio_suspension.required_with' => 'Indica la fecha de inicio para que la suspensión tenga fin.',
-            'fin_suspension.after_or_equal' => 'El fin no puede ser anterior al inicio.',
+            'motivo_suspension.required' => 'Informe o motivo da suspensão.',
+            'inicio_suspension.required_with' => 'Informe a data de início para que a suspensão tenha fim.',
+            'fin_suspension.after_or_equal' => 'O fim não pode ser anterior ao início.',
         ];
     }
 }

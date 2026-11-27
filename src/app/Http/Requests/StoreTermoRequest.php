@@ -57,12 +57,12 @@ class StoreTermoRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'item_type' => 'tipo de medio',
-            'item_id' => 'medio',
+            'item_type' => 'tipo de meio',
+            'item_id' => 'meio',
             'tipo' => 'tipo de termo',
             'cnpj' => 'CNPJ',
-            'estado_conservacion' => 'estado de conservación',
-            'observaciones' => 'observaciones',
+            'estado_conservacion' => 'estado de conservação',
+            'observaciones' => 'observações',
         ];
     }
 }

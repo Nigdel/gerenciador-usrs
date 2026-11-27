@@ -26,7 +26,7 @@ class Cpf implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_string($value)) {
-            $fail('El CPF debe ser un texto con once dígitos.');
+            $fail('O CPF deve ser um texto com onze dígitos.');
 
             return;
         }
@@ -38,7 +38,7 @@ class Cpf implements ValidationRule
         }
 
         if (! $this->esValido($value)) {
-            $fail('El CPF no es válido: revisa los dígitos verificadores.');
+            $fail('O CPF não é válido: revise os dígitos verificadores.');
         }
     }
 

@@ -28,9 +28,9 @@ class OperationInProgressException extends RuntimeException
         public readonly ?ProvisioningOperation $operacion = null,
     ) {
         parent::__construct($operacion === null
-            ? 'Ya hay una operación en curso para este usuario.'
+            ? 'Já existe uma operação em andamento para este usuário.'
             : sprintf(
-                'Ya hay una operación en curso para este usuario (%s, iniciada el %s).',
+                'Já existe uma operação em andamento para este usuário (%s, iniciada em %s).',
                 $operacion->tipo->etiqueta(),
                 $operacion->iniciada_at?->format('d/m/Y H:i')
                     ?? $operacion->created_at->format('d/m/Y H:i'),

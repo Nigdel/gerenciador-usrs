@@ -99,7 +99,7 @@ class ProcessOperationAccount implements ShouldQueue
             : null;
 
         if ($usuario === null) {
-            $operaciones->registrarFallo($fila, 'El usuario de esta operación ya no existe.');
+            $operaciones->registrarFallo($fila, 'El usuario de esta operación ya não existe.');
 
             return;
         }
@@ -166,7 +166,7 @@ class ProcessOperationAccount implements ShouldQueue
             return [
                 'subsistema' => $fila->subsistema,
                 'exito' => false,
-                'mensaje' => 'La cuenta ya no existe.',
+                'mensaje' => 'La cuenta ya não existe.',
                 'cuenta' => null,
             ];
         }
@@ -221,7 +221,7 @@ class ProcessOperationAccount implements ShouldQueue
     }
 
     /**
-     * El alta es el único caso en que la cuenta todavía no existe: la fila de
+     * El alta es el único caso en que la cuenta todavía não existe: la fila de
      * trabajo apunta al subsistema, no a una cuenta.
      */
     private function darDeAlta(
@@ -233,7 +233,7 @@ class ProcessOperationAccount implements ShouldQueue
         $subsistema = Subsystem::query()->find($fila->subsystem_id);
 
         if ($subsistema === null) {
-            throw new RuntimeException('El subsistema '.$fila->subsistema.' ya no existe.');
+            throw new RuntimeException('El subsistema '.$fila->subsistema.' ya não existe.');
         }
 
         return $provisioning->crearEnSubsistema(
@@ -254,7 +254,7 @@ class ProcessOperationAccount implements ShouldQueue
             return [
                 'subsistema' => $fila->subsistema,
                 'exito' => false,
-                'mensaje' => 'La cuenta que había que suspender ya no existe.',
+                'mensaje' => 'La cuenta que había que suspender ya não existe.',
                 'cuenta' => null,
             ];
         }

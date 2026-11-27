@@ -29,7 +29,7 @@ class AnularTermoRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'motivo_anulacion' => 'motivo de anulación',
+            'motivo_anulacion' => 'motivo da anulação',
         ];
     }
 }

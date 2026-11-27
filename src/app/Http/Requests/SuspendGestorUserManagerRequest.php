@@ -35,9 +35,9 @@ class SuspendGestorUserManagerRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'motivo_suspension_gestor' => 'motivo de la suspensión del gestor',
-            'inicio_suspension_gestor' => 'fecha de inicio de la suspensión',
-            'fin_suspension_gestor' => 'fecha de fin de la suspensión',
+            'motivo_suspension_gestor' => 'motivo da suspensão do gestor',
+            'inicio_suspension_gestor' => 'data de início da suspensão',
+            'fin_suspension_gestor' => 'data de fim da suspensão',
         ];
     }
 
@@ -47,7 +47,7 @@ class SuspendGestorUserManagerRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'fin_suspension_gestor.after_or_equal' => 'La fecha de fin no puede ser anterior a hoy ni a la fecha de inicio.',
+            'fin_suspension_gestor.after_or_equal' => 'A data de fim não pode ser anterior a hoje nem à data de início.',
         ];
     }
 }

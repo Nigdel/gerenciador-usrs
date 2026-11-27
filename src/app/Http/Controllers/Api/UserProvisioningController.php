@@ -26,7 +26,7 @@ class UserProvisioningController extends Controller
     /**
      * POST /api/usuarios/provisionar
      *
-     * Crea (o reutiliza, si ya existe en Adagio por CPF) un usuario y lo da
+     * Crea (o reutiliza, si já existe en Adagio por CPF) un usuario y lo da
      * de alta en los subsistemas indicados en "subsistemas", o en todos los
      * subsistemas activos si no se especifica ninguno.
      *

@@ -32,7 +32,7 @@ class UserLookupController extends Controller
      * GET /api/usuarios/consultar?cpf=...
      *
      * La respuesta siempre es 200 con la clave `userdata` presente:
-     *  - `null` si el CPF no existe ni en el sistema ni en Adagio.
+     *  - `null` si el CPF não existe ni en el sistema ni en Adagio.
      *  - `{ source: "self", ... }` si ya es un GestorUser local.
      *  - `{ source: "adagio", ... }` si solo existe en el proveedor de
      *    identidad.
@@ -62,7 +62,7 @@ class UserLookupController extends Controller
             report($exception);
 
             return response()->json([
-                'message' => 'No se pudo consultar el CPF en Adagio.',
+                'message' => 'Não foi possível consultar o CPF no Adagio.',
             ], 503);
         }
 

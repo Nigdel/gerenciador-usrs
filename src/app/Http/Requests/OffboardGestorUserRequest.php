@@ -33,7 +33,7 @@ class OffboardGestorUserRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'motivo_baja' => 'motivo de la baja',
+            'motivo_baja' => 'motivo do desligamento',
         ];
     }
 }

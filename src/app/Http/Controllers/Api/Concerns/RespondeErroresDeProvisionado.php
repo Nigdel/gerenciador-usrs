@@ -61,10 +61,10 @@ trait RespondeErroresDeProvisionado
             // existe — que además no se puede arreglar reintentando.
             //
             // Solo aquí: en OperationController, un firstOrFail() sí debe
-            // seguir siendo 404, porque una operación que no existe no se
+            // seguir siendo 404, porque una operación que não existe no se
             // distingue de una que es de otro.
             return response()->json([
-                'message' => 'No se encontró ningún usuario con el identificador indicado.',
+                'message' => 'Não foi encontrado nenhum usuário com o identificador informado.',
             ], 422);
         } catch (ProvisioningException $exception) {
             // Los datos eran válidos pero la situación no lo permite: es un
@@ -76,10 +76,10 @@ trait RespondeErroresDeProvisionado
 
             // Todo lo demás es infraestructura: Adagio o un subsistema que no
             // responde, la extensión ldap que no está cargada, un error de
-            // programación. Para el cliente es lo mismo —"no se pudo hacer,
+            // programación. Para el cliente es lo mismo —"não foi possível hacer,
             // inténtalo luego"— y el detalle se queda en el log.
             return response()->json([
-                'message' => 'No se pudo completar la operación: el servicio no está disponible.',
+                'message' => 'Não foi possível concluir a operação: o serviço não está disponível.',
             ], 502);
         }
     }

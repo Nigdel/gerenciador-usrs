@@ -33,7 +33,7 @@ class OperationController extends Controller
      * que la operación existe ya es información de otro.
      *
      * Responde 404 —no 403— cuando la operación existe pero es de otro origen o
-     * no existe, por el mismo motivo que en el polling web.
+     * não existe, por el mismo motivo que en el polling web.
      */
     public function show(string $uuid): JsonResponse
     {
