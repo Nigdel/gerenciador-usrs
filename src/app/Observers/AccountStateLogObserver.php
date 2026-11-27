@@ -33,11 +33,11 @@ class AccountStateLogObserver
 
     /** Verbo para el resumen legible, según el estado al que se pasa. */
     private const VERBOS = [
-        'activo' => 'Activa',
-        'pendiente' => 'Programa la suspensión de',
+        'activo' => 'Ativa',
+        'pendiente' => 'Programa a suspensão de',
         'suspendido' => 'Suspende',
-        'deshabilitado' => 'Deshabilita',
-        'borrado' => 'Elimina',
+        'deshabilitado' => 'Desabilita',
+        'borrado' => 'Exclui',
     ];
 
     public function created(UserSubsystemAccount $cuenta): void
@@ -45,7 +45,7 @@ class AccountStateLogObserver
         $cambios = $this->normalizarAlta($cuenta);
 
         $this->registrar($cuenta, AccountStateLog::CREATED, $cambios, sprintf(
-            'Crea la cuenta (%s)',
+            'Cria a conta (%s)',
             $this->estadoDe($cuenta),
         ));
     }
@@ -72,7 +72,7 @@ class AccountStateLogObserver
         $this->registrar($cuenta, AccountStateLog::DELETED, [
             'cuenta' => ['desde' => $cuenta->credencial_usuario, 'hasta' => null],
         ], sprintf(
-            'Elimina la cuenta (%s)',
+            'Exclui a conta (%s)',
             $this->estadoDe($cuenta),
         ));
     }
@@ -147,7 +147,7 @@ class AccountStateLogObserver
             );
         }
 
-        return 'Actualiza '.Str::of(implode(', ', array_keys($cambios)))
+        return 'Atualiza '.Str::of(implode(', ', array_keys($cambios)))
             ->replace(['_', '.'], ' ')
             ->lower();
     }

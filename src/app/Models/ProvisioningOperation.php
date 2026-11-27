@@ -121,21 +121,21 @@ class ProvisioningOperation extends Model
     public function resumen(): string
     {
         if ($this->estado === OperationStatus::Pendiente) {
-            return 'Sin procesar';
+            return 'Sem processamento';
         }
 
         $partes = [];
 
         if ($this->exitos > 0) {
-            $partes[] = $this->exitos.' correctas';
+            $partes[] = $this->exitos.' corretas';
         }
 
         if ($this->errores > 0) {
-            $partes[] = $this->errores.' con error';
+            $partes[] = $this->errores.' com erro';
         }
 
         if ($this->pendientes > 0) {
-            $partes[] = $this->pendientes.' pendientes';
+            $partes[] = $this->pendientes.' pendentes';
         }
 
         return $partes === [] ? '—' : implode(', ', $partes);

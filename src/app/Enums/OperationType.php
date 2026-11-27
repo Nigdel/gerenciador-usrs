@@ -33,20 +33,15 @@ enum OperationType: string
     public function etiqueta(): string
     {
         return match ($this) {
-            self::Alta => 'Alta',
-            self::Suspension => 'Suspensión',
-            self::SuspensionGestor => 'Suspensión del gestor',
-            self::Baja => 'Baja',
-            self::Reactivacion => 'Reactivación',
-            self::ReactivacionGestor => 'Reactivación del gestor',
-            self::ReactivacionCuenta => 'Reactivación de cuenta',
-            self::Sincronizacion => 'Sincronización de datos',
-            // En minúsculas y con guion a propósito: a diferencia de los otros
-            // cinco, este nunca lo ve un operador en un botón —nace ya
-            // cerrada— sino en el listado de operaciones, que es texto en
-            // Spanish y donde 'Restablecimiento de contraseña' pesa más que el
-            // resto.
-            self::ResetPassword => 'Restablecimiento de contraseña',
+            self::Alta => 'Cadastro',
+            self::Suspension => 'Suspensão',
+            self::SuspensionGestor => 'Suspensão do gestor',
+            self::Baja => 'Desligamento',
+            self::Reactivacion => 'Reativação',
+            self::ReactivacionGestor => 'Reativação do gestor',
+            self::ReactivacionCuenta => 'Reativação de conta',
+            self::Sincronizacion => 'Sincronização de dados',
+            self::ResetPassword => 'Redefinição de senha',
         };
     }
 
@@ -60,16 +55,15 @@ enum OperationType: string
     public function aviso(): string
     {
         return match ($this) {
-            self::Alta => 'El alta en los subsistemas está en curso',
-            self::Suspension => 'La suspensión está en curso',
-            self::SuspensionGestor => 'La suspensión del gestor está en curso',
-            self::Baja => 'La baja está en curso',
-            self::Reactivacion => 'La reactivación está en curso',
-            self::ReactivacionGestor => 'La reactivación del gestor está en curso',
-            self::ReactivacionCuenta => 'La reactivación de la cuenta está en curso',
-            self::Sincronizacion => 'La sincronización está en curso',
-            // No hay aviso porque nunca se encola: ver el docblock.
-            self::ResetPassword => 'El restablecimiento está en curso',
+            self::Alta => 'O cadastro nos subsistemas está em andamento',
+            self::Suspension => 'A suspensão está em andamento',
+            self::SuspensionGestor => 'A suspensão do gestor está em andamento',
+            self::Baja => 'O desligamento está em andamento',
+            self::Reactivacion => 'A reativação está em andamento',
+            self::ReactivacionGestor => 'A reativação do gestor está em andamento',
+            self::ReactivacionCuenta => 'A reativação da conta está em andamento',
+            self::Sincronizacion => 'A sincronização está em andamento',
+            self::ResetPassword => 'A redefinição de senha está em andamento',
         };
     }
 

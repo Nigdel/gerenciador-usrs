@@ -29,10 +29,10 @@ enum OperationStatus: string
     public function etiqueta(): string
     {
         return match ($this) {
-            self::Pendiente => 'Pendiente',
-            self::EnCurso => 'En curso',
-            self::Completada => 'Completada',
-            self::Fallida => 'Con errores',
+            self::Pendiente => 'Pendente',
+            self::EnCurso => 'Em andamento',
+            self::Completada => 'Concluída',
+            self::Fallida => 'Com erros',
         };
     }
 }

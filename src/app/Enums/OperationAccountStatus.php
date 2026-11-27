@@ -44,9 +44,9 @@ enum OperationAccountStatus: string
     public function etiqueta(): string
     {
         return match ($this) {
-            self::Pendiente => 'Pendiente',
-            self::Ok => 'Correcto',
-            self::Error => 'Error',
+            self::Pendiente => 'Pendente',
+            self::Ok => 'Correto',
+            self::Error => 'Erro',
         };
     }
 }
