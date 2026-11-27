@@ -55,7 +55,7 @@ class UserSubsystemAccountController extends Controller
 
         return redirect()
             ->route('gestor-users.accounts.index', $gestorUser)
-            ->with('success', 'Cuenta creada correctamente.');
+            ->with('success', 'Conta criada corretamente.');
     }
 
     /**
@@ -80,7 +80,7 @@ class UserSubsystemAccountController extends Controller
         if ($subsistemas->isEmpty()) {
             return redirect()
                 ->route('gestor-users.show', $gestorUser)
-                ->with('error', 'No hay subsistemas activos disponibles para crear las cuentas.');
+                ->with('error', 'Não há subsistemas ativos disponíveis para criar as contas.');
         }
 
         $datos = [
@@ -114,7 +114,7 @@ class UserSubsystemAccountController extends Controller
         return redirect()
             ->route('gestor-users.show', $gestorUser)
             ->with('success', sprintf(
-                '%s para %d subsistema%s. El resultado aparecerá en esta misma ficha.',
+                '%s para %d subsistema%s. O resultado aparecerá nesta mesma ficha.',
                 OperationType::Alta->aviso(),
                 $subsistemas->count(),
                 $subsistemas->count() === 1 ? '' : 's',
@@ -145,7 +145,7 @@ class UserSubsystemAccountController extends Controller
 
         return redirect()
             ->route('gestor-users.accounts.index', $gestorUser)
-            ->with('success', 'Cuenta actualizada correctamente.');
+            ->with('success', 'Conta atualizada corretamente.');
     }
 
     public function destroy(GestorUser $gestorUser, UserSubsystemAccount $userSubsystemAccount): RedirectResponse
@@ -158,6 +158,6 @@ class UserSubsystemAccountController extends Controller
 
         return redirect()
             ->route('gestor-users.accounts.index', $gestorUser)
-            ->with('success', 'Cuenta eliminada correctamente.');
+            ->with('success', 'Conta excluída corretamente.');
     }
 }

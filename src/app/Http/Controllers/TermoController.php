@@ -59,13 +59,13 @@ class TermoController extends Controller
             return back()
                 ->withInput()
                 ->withErrors($exception->errors())
-                ->with('error', 'No se pudo generar el termo: revisa los datos del medio.');
+                ->with('error', 'Não foi possível gerar o termo: revise os dados do meio.');
         } catch (Throwable $exception) {
             report($exception);
 
             return back()
                 ->withInput()
-                ->with('error', 'No se pudo generar el termo. Inténtalo de nuevo o avisa a sistemas.');
+                ->with('error', 'Não foi possível gerar o termo. Tente novamente ou avise o time de TI.');
         }
 
         $this->audit->log(AuditService::TERMO_GENERADO, [
@@ -78,7 +78,7 @@ class TermoController extends Controller
 
         return redirect()
             ->route('gestor-users.show', $gestorUser)
-            ->with('success', 'Termo generado correctamente. Ya se puede descargar en el cartorial.');
+            ->with('success', 'Termo gerado corretamente. Já pode ser baixado no cartorial.');
     }
 
     /**
@@ -119,7 +119,7 @@ class TermoController extends Controller
             'termo_id' => $termo->id,
         ]);
 
-        return back()->with('success', 'Termo marcado como enviado al colaborador.');
+        return back()->with('success', 'Termo marcado como enviado ao colaborador.');
     }
 
     public function subirFirmado(
@@ -141,7 +141,7 @@ class TermoController extends Controller
             'termo_id' => $termo->id,
         ]);
 
-        return back()->with('success', 'PDF firmado guardado correctamente.');
+        return back()->with('success', 'PDF assinado salvo corretamente.');
     }
 
     public function anular(
@@ -164,7 +164,7 @@ class TermoController extends Controller
             'motivo_anulacion' => $request->validated('motivo_anulacion'),
         ]);
 
-        return back()->with('success', 'Termo anulado. Ya se puede emitir otro para este medio.');
+        return back()->with('success', 'Termo anulado. Já é possível emitir outro para este meio.');
     }
 
     /**

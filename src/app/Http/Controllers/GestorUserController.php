@@ -171,7 +171,7 @@ class GestorUserController extends Controller
         if ($subsistemas->isEmpty()) {
             return redirect()
                 ->route('gestor-users.show', $gestorUser)
-                ->with('warning', 'El usuario se creó, pero no hay subsistemas activos donde darle de alta.');
+                ->with('warning', 'O usuário foi criado, mas não há subsistemas ativos onde cadastrá-lo.');
         }
 
         $operacion = $this->operationService->describir(
@@ -344,8 +344,8 @@ class GestorUserController extends Controller
         return redirect()
             ->route('gestor-users.show', $gestorUser)
             ->with('success', sprintf(
-                'Reintento en curso para %s. El resultado aparecerá en esta misma ficha.',
-                $fila->subsistema ?: 'el subsistema',
+                'Tentativa de reprocessamento em andamento para %s. O resultado aparecerá nesta mesma ficha.',
+                $fila->subsistema ?: 'o subsistema',
             ));
     }
 
@@ -378,7 +378,7 @@ class GestorUserController extends Controller
         if ($cuentas->isEmpty()) {
             return redirect()
                 ->route('gestor-users.show', $gestorUser)
-                ->with('warning', 'El usuario no tiene cuentas en subsistemas que dar de baja.');
+                ->with('warning', 'O usuário não tem contas em subsistemas para desligar.');
         }
 
         $motivo = $request->validated('motivo_baja');
@@ -467,7 +467,7 @@ class GestorUserController extends Controller
         if ($cuentas->isEmpty()) {
             return redirect()
                 ->route('gestor-users.show', $gestorUser)
-                ->with('success', 'No hay cuentas dadas de baja que reactivar.');
+                ->with('success', 'Não há contas desligadas para reativar.');
         }
 
         $operacion = $this->operationService->describir(
@@ -515,7 +515,7 @@ class GestorUserController extends Controller
         if ($cuentas->isEmpty()) {
             return redirect()
                 ->route('gestor-users.show', $gestorUser)
-                ->with('warning', 'El usuario no tiene cuentas en los subsistemas seleccionados.');
+                ->with('warning', 'O usuário não tem contas nos subsistemas selecionados.');
         }
 
         $operacion = $this->operationService->describir(
@@ -560,7 +560,7 @@ class GestorUserController extends Controller
 
         return redirect()
             ->route('gestor-users.show', $gestorUser)
-            ->with('success', 'Datos del usuario actualizados correctamente.');
+            ->with('success', 'Dados do usuário atualizados corretamente.');
     }
 
     public function destroy(GestorUser $gestorUser): RedirectResponse
@@ -570,7 +570,7 @@ class GestorUserController extends Controller
         if ($gestorUser->subsystemAccounts()->exists()) {
             return redirect()
                 ->route('gestor-users.index')
-                ->with('error', 'No se puede eliminar un usuario que tiene cuentas en subsistemas.');
+                ->with('error', 'Não é possível excluir um usuário que possui contas em subsistemas.');
         }
 
         $datos = ['gestor_user_id' => $gestorUser->id, 'nombre_completo' => $gestorUser->nombre_completo];
@@ -582,7 +582,7 @@ class GestorUserController extends Controller
 
         return redirect()
             ->route('gestor-users.index')
-            ->with('success', 'Usuario eliminado correctamente.');
+            ->with('success', 'Usuário excluído corretamente.');
     }
 
     /**
@@ -604,7 +604,7 @@ class GestorUserController extends Controller
         if ($cuentas->isEmpty()) {
             return redirect()
                 ->route('gestor-users.show', $gestorUser)
-                ->with('warning', 'El usuario no tiene cuentas en los subsistemas seleccionados.');
+                ->with('warning', 'O usuário não tem contas nos subsistemas selecionados.');
         }
 
         $datos = $this->suspensionService->datosDeSuspension([
@@ -698,13 +698,13 @@ class GestorUserController extends Controller
             if ($fallos->isEmpty()) {
                 return redirect()
                     ->route('gestor-users.show', $gestorUser)
-                    ->with($flash + ['success' => 'Contraseñas restablecidas correctamente.']);
+                    ->with($flash + ['success' => 'Senhas redefinidas corretamente.']);
             }
 
             return redirect()
                 ->route('gestor-users.show', $gestorUser)
                 ->with($flash + [
-                    'warning' => 'Algunas contraseñas no pudieron restablecerse.',
+                    'warning' => 'Algumas senhas não puderam ser redefinidas.',
                     'provisioning_results' => $results,
                 ]);
         } catch (Throwable $exception) {
@@ -712,7 +712,7 @@ class GestorUserController extends Controller
 
             return redirect()
                 ->route('gestor-users.show', $gestorUser)
-                ->with('error', $this->mensajeAlOperador($exception, 'No se pudieron restablecer las contraseñas'));
+                ->with('error', $this->mensajeAlOperador($exception, 'Não foi possível redefinir as senhas'));
         }
     }
 
@@ -771,7 +771,7 @@ class GestorUserController extends Controller
     {
         $mensaje = $exception instanceof ProvisioningException
             ? $exception->getMessage()
-            : 'Ocurrió un error inesperado. Inténtalo de nuevo o avisa a sistemas.';
+            : 'Ocorreu um erro inesperado. Tente novamente ou avise o time de TI.';
 
         return $prefijo === '' ? $mensaje : $prefijo.': '.$mensaje;
     }

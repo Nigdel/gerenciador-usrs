@@ -82,7 +82,7 @@ class SubsystemController extends Controller
 
         if ($subsystem->slug !== 'chatwoot') {
             return response()->json([
-                'message' => 'Este endpoint solo aplica a Chatwoot.',
+                'message' => 'Este endpoint se aplica apenas ao Chatwoot.',
             ], 400);
         }
 
@@ -90,7 +90,7 @@ class SubsystemController extends Controller
 
         if ($empresa === '') {
             return response()->json([
-                'message' => 'Debe indicar la empresa para consultar los equipos de Chatwoot.',
+                'message' => 'Informe a empresa para consultar as equipes do Chatwoot.',
             ], 422);
         }
 
@@ -136,7 +136,7 @@ class SubsystemController extends Controller
 
                     if (! $result->success) {
                         return $this->accountActionRedirect($request, $subsystem, $userSubsystemAccount)
-                            ->with('error', $result->mensaje ?? 'No se pudo eliminar la cuenta en el subsistema.');
+                            ->with('error', $result->mensaje ?? 'Não foi possível excluir a conta no subsistema.');
                     }
                 }
             } catch (Throwable $exception) {
@@ -149,7 +149,7 @@ class SubsystemController extends Controller
             $userSubsystemAccount->delete();
 
             return $this->accountActionRedirect($request, $subsystem, $userSubsystemAccount)
-                ->with('success', 'Cuenta eliminada correctamente.');
+                ->with('success', 'Conta excluída corretamente.');
         }
 
         try {
@@ -174,7 +174,7 @@ class SubsystemController extends Controller
 
             if (! $confirmed) {
                 return $this->accountActionRedirect($request, $subsystem, $userSubsystemAccount)
-                    ->with('error', 'El subsistema no confirmó el cambio de estado de la cuenta.');
+                    ->with('error', 'O subsistema não confirmou a mudança de status da conta.');
             }
         }
 
@@ -244,7 +244,7 @@ class SubsystemController extends Controller
         $resultados = $subsistemas->ejecutar();
 
         if ($resultados->isEmpty()) {
-            return $redirect->with('warning', 'No hay subsistemas activos que probar.');
+            return $redirect->with('warning', 'Não há subsistemas ativos para testar.');
         }
 
         // Solo cuentan como corte los que se probaron y no conectaron: los que
@@ -255,18 +255,18 @@ class SubsystemController extends Controller
 
         $sinProbar = $noProbados->isEmpty()
             ? ''
-            : sprintf('Sin probar: %s.', $noProbados->pluck('slug')->implode(', '));
+            : sprintf('Sem teste: %s.', $noProbados->pluck('slug')->implode(', '));
 
         if ($fallos->isNotEmpty()) {
             return $redirect->with('error', rtrim(sprintf(
-                'Sin conexión con %s. %s',
+                'Sem conexão com %s. %s',
                 $fallos->pluck('slug')->implode(', '),
                 $sinProbar,
             )));
         }
 
         return $redirect->with('success', rtrim(sprintf(
-            'Conectaron %d de %d subsistemas probados. %s',
+            'Conectaram %d de %d subsistemas testados. %s',
             $resultados->where('exito', true)->count(),
             $resultados->where('probada', true)->count(),
             $sinProbar,
@@ -335,7 +335,7 @@ class SubsystemController extends Controller
 
         return redirect()
             ->route('subsystems.index')
-            ->with('success', "El subsistema {$subsystem->nombre} fue creado correctamente.");
+            ->with('success', "O subsistema {$subsystem->nombre} foi criado corretamente.");
     }
 
     public function edit(Subsystem $subsystem): View
@@ -370,7 +370,7 @@ class SubsystemController extends Controller
 
         return redirect()
             ->route('subsystems.index')
-            ->with('success', "El subsistema {$subsystem->nombre} fue actualizado correctamente.");
+            ->with('success', "O subsistema {$subsystem->nombre} foi atualizado corretamente.");
     }
 
     public function destroy(Subsystem $subsystem): RedirectResponse
@@ -380,7 +380,7 @@ class SubsystemController extends Controller
         if ($subsystem->accounts()->exists()) {
             return redirect()
                 ->route('subsystems.index')
-                ->with('error', 'No se puede eliminar un subsistema que tiene cuentas asociadas.');
+                ->with('error', 'Não é possível excluir um subsistema que possui contas associadas.');
         }
 
         $name = $subsystem->nombre;
@@ -391,7 +391,7 @@ class SubsystemController extends Controller
 
         return redirect()
             ->route('subsystems.index')
-            ->with('success', "El subsistema {$name} fue eliminado correctamente.");
+            ->with('success', "O subsistema {$name} foi excluído corretamente.");
     }
 
     /**
