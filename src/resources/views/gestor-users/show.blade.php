@@ -19,9 +19,9 @@ $iconBtn = 'inline-flex h-9 w-9 items-center justify-center rounded-lg border tr
 $th = 'px-4 py-3.5 font-bold';
 $card = 'rounded-xl border border-[#d9e2dc] bg-white';
 
-// Operaciones aún abiertas (las consulta el polling de Alpine)
+// Operações aún abiertas (las consulta el polling de Alpine)
 $abiertas = $operaciones
-->filter(fn ($o) => ! $o->estaTerminada())
+->filter(fn ($o) => ! $o->estaConcluída())
 ->map(fn ($o) => ['url' => route('gestor-users.operaciones.show', [$gestorUser, $o->uuid])])
 ->values();
 
@@ -31,14 +31,14 @@ $chatwootSubsistema = $subsistemasDisponibles->firstWhere('slug', 'chatwoot');
 
 // Reabre el modal si el error viene de sus propios campos. Se comprueba por
 // prefijo porque los errores de arrays llegan con índice (subsystem_ids.0).
-$crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->keys())->contains(
+$crearContaConErrores = isset($errors) && collect($errors->getBag('default')->keys())->contains(
     static fn (string $key): bool => str_starts_with($key, 'subsystem_ids')
         || str_starts_with($key, 'password_patron')
         || str_starts_with($key, 'subsystem_config'),
 );
 @endphp
 
-<section class="w-full max-w-6xl rounded-xl border border-emerald-900/10 bg-white p-6 shadow-[0_24px_60px_rgba(23,52,37,0.12)] sm:p-10" aria-labelledby="page-title" x-data="{ showSuspension: false, showManagerSuspension: false, showOffboard: false, showCreateAccount: {{ $crearCuentaConErrores ? 'true' : 'false' }}, pestana: 'general' }">
+<section class="w-full max-w-6xl rounded-xl border border-emerald-900/10 bg-white p-6 shadow-[0_24px_60px_rgba(23,52,37,0.12)] sm:p-10" aria-labelledby="page-title" x-data="{ showSuspension: false, showManagerSuspension: false, showOffboard: false, showCreateAccount: {{ $crearContaConErrores ? 'true' : 'false' }}, pestana: 'general' }">
     {{-- Cabecera --}}
     <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -46,13 +46,13 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
             <p class="max-w-prose leading-6 text-[#68756d]">Identidad central y cuentas externas vinculadas.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-            {{-- Volver vive aquí y no al pie: la ficha es larga y llegar al
+            {{-- Voltar vive aquí y no al pie: la ficha es larga y llegar al
                  listado desde abajo obligaba a bajar hasta el final para
                  comprobar si había otra acción. Mismo tratamiento de icono que
                  el resto de la fila, con el texto solo para lectores de pantalla. --}}
-            <a class="{{ $btnSecondary }} {{ $btnIcon }}" href="{{ route('gestor-users.index') }}" aria-label="Volver a usuarios" title="Volver a usuarios"><svg class="h-4 w-4" aria-hidden="true">
+            <a class="{{ $btnSecondary }} {{ $btnIcon }}" href="{{ route('gestor-users.index') }}" aria-label="Voltar a usuarios" title="Voltar a usuarios"><svg class="h-4 w-4" aria-hidden="true">
                 <use href="#icon-arrow-left"></use>
-            </svg><span class="sr-only">Volver a usuarios</span></a>
+            </svg><span class="sr-only">Voltar a usuarios</span></a>
             @can('update', $gestorUser)
             <a class="{{ $btnSecondary }} {{ $btnIcon }}" href="{{ route('gestor-users.edit', $gestorUser) }}" aria-label="Editar datos de {{ $gestorUser->nombre_completo }}" title="Editar datos"><svg class="h-4 w-4" aria-hidden="true">
                     <use href="#icon-edit"></use>
@@ -81,21 +81,21 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
             @endcan
             @if ($gestorUser->estaSuspendido())
             @can('reactivateManager', $gestorUser)
-            <form action="{{ route('gestor-users.reactivate-manager', $gestorUser) }}" method="POST" onsubmit="return confirm('¿Reactivar el gestor y las cuentas que estaban activas antes de la suspensión?');">
+            <form action="{{ route('gestor-users.reactivate-manager', $gestorUser) }}" method="POST" onsubmit="return confirm('¿Reativar el gestor y las cuentas que estaban activas antes de la suspensión?');">
                 @csrf
-                <button class="{{ $btnSecondary }} {{ $btnIcon }}" type="submit" aria-label="Reactivar gestor {{ $gestorUser->nombre_completo }}" title="Reactivar gestor"><svg class="h-4 w-4" aria-hidden="true">
+                <button class="{{ $btnSecondary }} {{ $btnIcon }}" type="submit" aria-label="Reativar gestor {{ $gestorUser->nombre_completo }}" title="Reativar gestor"><svg class="h-4 w-4" aria-hidden="true">
                         <use href="#icon-check"></use>
-                    </svg><span class="sr-only">Reactivar gestor</span></button>
+                    </svg><span class="sr-only">Reativar gestor</span></button>
             </form>
             @endcan
             @endif
             @if ($gestorUser->estaDadoDeBaja())
             @can('offboard', $gestorUser)
-            <form action="{{ route('gestor-users.reactivate', $gestorUser) }}" method="POST" onsubmit="return confirm('¿Reactivar este usuario y sus cuentas en todos los subsistemas?');">
+            <form action="{{ route('gestor-users.reactivate', $gestorUser) }}" method="POST" onsubmit="return confirm('¿Reativar este usuario y sus cuentas en todos los subsistemas?');">
                 @csrf
-                <button class="{{ $btnSecondary }} {{ $btnIcon }}" type="submit" aria-label="Reactivar usuario {{ $gestorUser->nombre_completo }}" title="Reactivar usuario"><svg class="h-4 w-4" aria-hidden="true">
+                <button class="{{ $btnSecondary }} {{ $btnIcon }}" type="submit" aria-label="Reativar usuario {{ $gestorUser->nombre_completo }}" title="Reativar usuario"><svg class="h-4 w-4" aria-hidden="true">
                         <use href="#icon-check"></use>
-                    </svg><span class="sr-only">Reactivar usuario</span></button>
+                    </svg><span class="sr-only">Reativar usuario</span></button>
             </form>
             @endcan
             @endif
@@ -130,28 +130,28 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
     </div>
     @endif
 
-    {{-- Dar de baja --}}
+    {{-- Desligar --}}
     @can('offboard', $gestorUser)
     <div class="mt-8 mb-6" x-show="showOffboard" x-cloak x-transition>
         @unless ($gestorUser->estaDadoDeBaja() || $gestorUser->estaSuspendido())
         <div class="rounded-xl border border-red-200 bg-red-50/40 p-5 sm:p-6">
-            <h2 class="mb-1 text-xl font-bold text-red-800">Dar de baja</h2>
+            <h2 class="mb-1 text-xl font-bold text-red-800">Desligar</h2>
             <p class="mb-4 text-sm text-[#68756d]">
                 Deshabilita la cuenta del usuario en todos sus subsistemas.
-                No borra nada: se puede revertir desde aquí.
+                Não borra nada: se puede revertir desde aquí.
             </p>
 
             <form action="{{ route('gestor-users.offboard', $gestorUser) }}" method="POST">
                 @csrf
 
                 <div class="mb-4">
-                    <label class="{{ $label }}" for="motivo_baja">Motivo de la baja</label>
+                    <label class="{{ $label }}" for="motivo_baja">Motivo do desligamento</label>
                     <input id="motivo_baja" class="{{ $input }}" name="motivo_baja" type="text" maxlength="500" required value="{{ old('motivo_baja') }}">
                     <small class="{{ $hint }}">Queda registrado en la ficha del usuario.</small>
                     @error('motivo_baja')<small class="{{ $err }}">{{ $message }}</small>@enderror
                 </div>
 
-                <button class="{{ $btnDanger }}" type="submit" onclick="return confirm('¿Deseas dar de baja a {{ $gestorUser->nombre_completo }}? Se deshabilitará su acceso en todos los subsistemas.');">Dar de baja</button>
+                <button class="{{ $btnDanger }}" type="submit" onclick="return confirm('¿Deseas dar de baja a {{ $gestorUser->nombre_completo }}? Se deshabilitará su acceso en todos los subsistemas.');">Desligar</button>
             </form>
         </div>
         @endunless
@@ -214,22 +214,22 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
     <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         @foreach ([
         'CPF' => $gestorUser->cpf,
-        'Usuario' => $gestorUser->usuario,
+        'Usuário' => $gestorUser->usuario,
         'Empresa' => $gestorUser->empresa,
-        'E-mail personal' => $gestorUser->email_personal ?: 'No informado',
-        'Teléfono personal' => $gestorUser->telefono_personal ?: 'No informado',
-        'Teléfono de trabajo' => $gestorUser->telefono_trabajo ?: 'No informado',
+        'E-mail personal' => $gestorUser->email_personal ?: 'Não informado',
+        'Telefone pessoal' => $gestorUser->telefono_personal ?: 'Não informado',
+        'Telefone corporativo' => $gestorUser->telefono_trabajo ?: 'Não informado',
         ] as $etiqueta => $valor)
         <div class="rounded-lg border border-[#d9e2dc] bg-[#f7faf8] p-4">
             <dt class="mb-1 text-xs font-bold uppercase tracking-[0.06em] text-[#68756d]">{{ $etiqueta }}</dt>
-            <dd class="break-words text-[#17211b] {{ $valor === 'No informado' ? 'text-[#a3b0a8]' : '' }}">{{ $valor }}</dd>
+            <dd class="break-words text-[#17211b] {{ $valor === 'Não informado' ? 'text-[#a3b0a8]' : '' }}">{{ $valor }}</dd>
         </div>
         @endforeach
     </dl>
 
     @if ($gestorUser->estaSuspendido())
     <div class="mt-6 rounded-xl border border-amber-200 bg-amber-50/60 p-5" role="status">
-        <h2 class="font-bold text-amber-900">Gestor suspendido</h2>
+        <h2 class="font-bold text-amber-900">Gestor suspenso</h2>
         <p class="mt-1 text-sm text-[#68756d]">Las cuentas que estaban activas al suspenderlo se deshabilitaron. Las demás conservaron su estado.</p>
         @if ($gestorUser->suspendido_at)
         <p class="mt-2 text-sm text-[#68756d]">Suspensión registrada el {{ $gestorUser->suspendido_at->format('d/m/Y') }}.</p>
@@ -245,10 +245,10 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
     </div>
     @endif
 
-    {{-- Usuario dado de baja --}}
+    {{-- Usuário desligado --}}
     @if ($gestorUser->estaDadoDeBaja())
     <div class="mt-6 rounded-xl border border-red-200 bg-red-50/60 p-5" role="status">
-        <h2 class="font-bold text-red-800">Usuario dado de baja</h2>
+        <h2 class="font-bold text-red-800">Usuário desligado</h2>
         <p class="mt-1 text-sm text-[#68756d]">
             Sus cuentas están deshabilitadas en todos los subsistemas.
             @if ($gestorUser->baja_at)
@@ -261,38 +261,38 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
     </div>
     @endif
 
-    {{-- Cuentas en subsistemas --}}
+    {{-- Contas em subsistemas --}}
     <div class="mt-8">
         <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <h2 class="text-xl font-bold text-[#17211b]">Cuentas en subsistemas</h2>
+            <h2 class="text-xl font-bold text-[#17211b]">Contas em subsistemas</h2>
 
             <div class="flex flex-wrap items-center gap-2">
                 @can('suspend', $gestorUser)
                 @if ($gestorUser->subsystemAccounts->contains(fn ($account) => ($account->estado?->value ?? $account->estado) === 'activo'))
-                <button class="{{ $btnSecondary }} {{ $btnIcon }}" type="button" @click="showSuspension = true" aria-label="Suspender cuentas de {{ $gestorUser->nombre_completo }}" title="Suspender cuentas"><svg class="h-4 w-4" aria-hidden="true">
+                <button class="{{ $btnSecondary }} {{ $btnIcon }}" type="button" @click="showSuspension = true" aria-label="Suspender contas de {{ $gestorUser->nombre_completo }}" title="Suspender contas"><svg class="h-4 w-4" aria-hidden="true">
                         <use href="#icon-user-pause"></use>
-                    </svg><span class="sr-only">Suspender cuentas</span></button>
+                    </svg><span class="sr-only">Suspender contas</span></button>
                 @endif
                 @endcan
                 @can('createAccount', $gestorUser)
-                <button class="{{ $btnPrimary }}" type="button" @click="showCreateAccount = true" aria-label="Crear cuenta para {{ $gestorUser->nombre_completo }}" title="Crear cuenta"><svg class="h-4 w-4" aria-hidden="true">
+                <button class="{{ $btnPrimary }}" type="button" @click="showCreateAccount = true" aria-label="Criar conta para {{ $gestorUser->nombre_completo }}" title="Criar conta"><svg class="h-4 w-4" aria-hidden="true">
                         <use href="#icon-user-plus"></use>
-                    </svg><span class="sr-only">Crear cuenta</span></button>
+                    </svg><span class="sr-only">Criar conta</span></button>
                 @endcan
                 @can('resetPassword', $gestorUser)
                 <form action="{{ route('gestor-users.reset-password', $gestorUser) }}" method="POST" onsubmit="return confirm('¿Deseas restablecer las contraseñas de todas las cuentas?');">
                     @csrf
-                    <button class="{{ $btnDanger }} {{ $btnIcon }}" type="submit" aria-label="Restablecer contraseñas de {{ $gestorUser->nombre_completo }}" title="Restablecer contraseñas"><svg class="h-4 w-4" aria-hidden="true">
+                    <button class="{{ $btnDanger }} {{ $btnIcon }}" type="submit" aria-label="Redefinir senhas de {{ $gestorUser->nombre_completo }}" title="Redefinir senhas"><svg class="h-4 w-4" aria-hidden="true">
                             <use href="#icon-key"></use>
-                        </svg><span class="sr-only">Restablecer contraseñas</span></button>
+                        </svg><span class="sr-only">Redefinir senhas</span></button>
                 </form>
                 @endcan
                 @can('update', $gestorUser)
                 <form action="{{ route('gestor-users.sync-subsystems', $gestorUser) }}" method="POST" onsubmit="return confirm('¿Propagar los datos de contacto a todas las cuentas en subsistemas?');">
                     @csrf
-                    <button class="{{ $btnWarning  }} {{ $btnIcon }}" type="submit" aria-label="Sincronizar datos con subsistemas de {{ $gestorUser->nombre_completo }}" title="Sincronizar datos con subsistemas"><svg class="h-4 w-4" aria-hidden="true">
+                    <button class="{{ $btnWarning  }} {{ $btnIcon }}" type="submit" aria-label="Sincronizar dados com subsistemas de {{ $gestorUser->nombre_completo }}" title="Sincronizar dados com subsistemas"><svg class="h-4 w-4" aria-hidden="true">
                             <use href="#icon-sync"></use>
-                        </svg><span class="sr-only">Sincronizar datos con subsistemas</span></button>
+                        </svg><span class="sr-only">Sincronizar dados com subsistemas</span></button>
                 </form>
                 @endcan
             </div>
@@ -309,9 +309,9 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
                         <th scope="col" class="{{ $th }}">Credencial</th>
                         <th scope="col" class="{{ $th }}">ID externo</th>
                         <th scope="col" class="{{ $th }}">Configuración adicional</th>
-                        <th scope="col" class="{{ $th }}">Estado</th>
+                        <th scope="col" class="{{ $th }}">Status</th>
                         <th scope="col" class="{{ $th }}">Suspensión</th>
-                        <th scope="col" class="{{ $th }}"><span class="sr-only">Acciones</span></th>
+                        <th scope="col" class="{{ $th }}"><span class="sr-only">Ações</span></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#e8eee9]">
@@ -321,11 +321,11 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
                             @if ($account->subsystem)
                             <a class="hover:text-emerald-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" href="{{ route('subsystems.show', [$account->subsystem->id]) }}">{{ $account->subsystem->nombre }}</a>
                             @else
-                            <span class="font-normal text-[#a3b0a8]">No disponible</span>
+                            <span class="font-normal text-[#a3b0a8]">Não disponível</span>
                             @endif
                         </td>
                         <td class="px-4 py-3.5 font-mono text-[#17211b]">{{ $account->credencial_usuario }}</td>
-                        <td class="px-4 py-3.5 font-mono {{ $account->external_account_id ? 'text-[#17211b]' : 'text-[#a3b0a8]' }}">{{ $account->external_account_id ?: 'No informado' }}</td>
+                        <td class="px-4 py-3.5 font-mono {{ $account->external_account_id ? 'text-[#17211b]' : 'text-[#a3b0a8]' }}">{{ $account->external_account_id ?: 'Não informado' }}</td>
                         <td class="px-4 py-3.5 align-top">
                             @include('components.account-additional-config', ['config' => $account->configuracion_adicional])
                         </td>
@@ -358,9 +358,9 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
                                     @csrf
                                     <input type="hidden" name="return_to" value="gestor-user">
                                     <input type="hidden" name="operation" value="disable">
-                                    <button class="{{ $iconBtn }} border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100" type="submit" aria-label="Deshabilitar cuenta {{ $account->credencial_usuario }}" title="Deshabilitar"><svg class="h-4 w-4" aria-hidden="true">
+                                    <button class="{{ $iconBtn }} border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100" type="submit" aria-label="Desabilitar cuenta {{ $account->credencial_usuario }}" title="Desabilitar"><svg class="h-4 w-4" aria-hidden="true">
                                             <use href="#icon-ban"></use>
-                                        </svg><span class="sr-only">Deshabilitar</span></button>
+                                        </svg><span class="sr-only">Desabilitar</span></button>
                                 </form>
                                 @endcan
                                 @else
@@ -376,13 +376,13 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
                                 @endcan
                                 @endif
                                 @can('delete', $account)
-                                <form action="{{ route('subsystems.accounts.action', [$account->subsystem, $account]) }}" method="POST" onsubmit="return confirm('¿Deseas eliminar esta cuenta?');">
+                                <form action="{{ route('subsystems.accounts.action', [$account->subsystem, $account]) }}" method="POST" onsubmit="return confirm('Deseja excluir esta conta?');">
                                     @csrf
                                     <input type="hidden" name="return_to" value="gestor-user">
                                     <input type="hidden" name="operation" value="delete">
-                                    <button class="{{ $iconBtn }} border-red-200 bg-red-50 text-red-700 hover:bg-red-100" type="submit" aria-label="Eliminar cuenta {{ $account->credencial_usuario }}" title="Eliminar"><svg class="h-4 w-4" aria-hidden="true">
+                                    <button class="{{ $iconBtn }} border-red-200 bg-red-50 text-red-700 hover:bg-red-100" type="submit" aria-label="Excluir cuenta {{ $account->credencial_usuario }}" title="Excluir"><svg class="h-4 w-4" aria-hidden="true">
                                             <use href="#icon-trash"></use>
-                                        </svg><span class="sr-only">Eliminar</span></button>
+                                        </svg><span class="sr-only">Excluir</span></button>
                                 </form>
                                 @endcan
                             </div>
@@ -397,7 +397,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
     </div>
 
     {{--
-            Operaciones (Fase 3.2).
+            Operações (Fase 3.2).
 
             El panel se refresca solo con fetch nativo contra la ruta de polling.
             Cuando una operación termina se recarga la página una sola vez, para
@@ -442,7 +442,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
                  },
              }"
         x-init="consultar()">
-        <h2 class="mb-1 text-xl font-bold text-[#17211b]">Operaciones</h2>
+        <h2 class="mb-1 text-xl font-bold text-[#17211b]">Operações</h2>
         <p class="mb-4 text-sm text-[#68756d]">
             Últimas acciones enviadas a los subsistemas. Mientras haya alguna en curso, esta tabla se actualiza sola.
         </p>
@@ -455,7 +455,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
             <li class="px-4 py-3.5">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
                     <span class="font-bold text-[#17211b]">{{ $operacion->tipo->etiqueta() }}</span>
-                    @if ($operacion->estaTerminada())
+                    @if ($operacion->estaConcluída())
                     <span class="text-sm text-[#68756d]">{{ $operacion->estado->etiqueta() }} · {{ $operacion->resumen() }}</span>
                     @else
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700">
@@ -482,7 +482,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
                         @if ($cuenta->mensaje)
                         <span class="text-[#68756d]">— {{ $cuenta->mensaje }}</span>
                         @endif
-                        @if ($cuenta->estado->value === 'error' && $operacion->estaTerminada())
+                        @if ($cuenta->estado->value === 'error' && $operacion->estaConcluída())
                         {{-- Se autoriza con la ability del tipo de operación, igual
                                                  que el POST: el botón y el controlador no pueden
                                                  discrepar. --}}
@@ -492,7 +492,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
                             class="ml-auto">
                             @csrf
                             <button type="submit" class="rounded-md border border-[#d9e2dc] bg-white px-2.5 py-1 text-xs font-bold text-[#17211b] transition hover:bg-[#f7faf8] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
-                                Reintentar
+                                Tentar novamente
                             </button>
                         </form>
                         @endcan
@@ -513,7 +513,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
 
         @if ($historial->isEmpty())
         @if ($historial->total() === 0)
-        <div class="rounded-lg border border-dashed border-[#d9e2dc] bg-[#f7faf8] px-5 py-8 text-center text-sm text-[#68756d]">Aún no hay cambios registrados.</div>
+        <div class="rounded-lg border border-dashed border-[#d9e2dc] bg-[#f7faf8] px-5 py-8 text-center text-sm text-[#68756d]">Ainda não há alterações registradas.</div>
         @else
         {{-- Página fuera de rango: hay historial, pero no en esta página.
                      Decir aquí "Aún no hay cambios registrados" sería mentira: el
@@ -609,7 +609,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
 
     {{-- Modales de la ficha: fuera de los paneles porque son overlays --}}
 
-    {{-- Suspensión del gestor y captura de sus cuentas activas --}}
+    {{-- Suspensão do gestor y captura de sus cuentas activas --}}
     @can('suspendManager', $gestorUser)
     @if ($gestorUser->estado === \App\Enums\GestorUserStatus::Activo)
     <div x-show="showManagerSuspension"
@@ -620,7 +620,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
         <div class="relative w-full max-w-lg overflow-hidden rounded-2xl border border-[#d9e2dc] bg-white shadow-2xl">
             <div class="flex items-center justify-between border-b border-[#d9e2dc] bg-[#f7faf8] px-6 py-4">
                 <h2 class="text-xl font-bold text-[#17211b]">Suspender gestor</h2>
-                <button type="button" @click="showManagerSuspension = false" class="text-[#68756d] hover:text-[#17211b]" aria-label="Cerrar">
+                <button type="button" @click="showManagerSuspension = false" class="text-[#68756d] hover:text-[#17211b]" aria-label="Fechar">
                     <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                     </svg>
@@ -634,13 +634,13 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
                 @error('motivo_suspension_gestor')<small class="{{ $err }}">{{ $message }}</small>@enderror
                 <div class="mt-4 grid gap-4 sm:grid-cols-2">
                     <div>
-                        <label class="{{ $label }}" for="inicio_suspension_gestor">Fecha de inicio</label>
+                        <label class="{{ $label }}" for="inicio_suspension_gestor">Data de início</label>
                         <input id="inicio_suspension_gestor" class="{{ $input }}" name="inicio_suspension_gestor" type="date" value="{{ old('inicio_suspension_gestor', now()->toDateString()) }}">
                         <small class="{{ $hint }}">Por defecto, hoy. Si es futura, la suspensión se programa.</small>
                         @error('inicio_suspension_gestor')<small class="{{ $err }}">{{ $message }}</small>@enderror
                     </div>
                     <div>
-                        <label class="{{ $label }}" for="fin_suspension_gestor">Fecha de fin (opcional)</label>
+                        <label class="{{ $label }}" for="fin_suspension_gestor">Data de fim (opcional)</label>
                         <input id="fin_suspension_gestor" class="{{ $input }}" name="fin_suspension_gestor" type="date" min="{{ now()->toDateString() }}" value="{{ old('fin_suspension_gestor') }}">
                         @error('fin_suspension_gestor')<small class="{{ $err }}">{{ $message }}</small>@enderror
                     </div>
@@ -655,9 +655,9 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
     @endif
     @endcan
 
-    {{-- Suspender cuentas --}}
+    {{-- Suspender contas --}}
     @can('suspend', $gestorUser)
-    @if ($gestorUser->subsystemAccounts->isNotEmpty())
+    @if ($gestorUser->subsystemAccounts->isNãotEmpty())
     <div x-show="showSuspension"
         x-cloak
         x-transition
@@ -669,7 +669,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
         {{-- Modal Content --}}
         <div class="relative w-full max-w-2xl rounded-2xl border border-[#d9e2dc] bg-white shadow-2xl overflow-hidden">
             <div class="flex items-center justify-between border-b border-[#d9e2dc] bg-[#f7faf8] px-6 py-4">
-                <h2 class="text-xl font-bold text-[#17211b]">Suspender cuentas</h2>
+                <h2 class="text-xl font-bold text-[#17211b]">Suspender contas</h2>
                 <button type="button" @click="showSuspension = false" class="text-[#68756d] hover:text-[#17211b]">
                     <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
@@ -736,7 +736,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
     @endcan
 
 
-    {{-- Crear cuenta --}}
+    {{-- Criar conta --}}
     @can('createAccount', $gestorUser)
     <div x-show="showCreateAccount"
         x-cloak
@@ -750,7 +750,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
         <div class="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-[#d9e2dc] bg-white shadow-2xl">
             <div class="flex items-center justify-between border-b border-[#d9e2dc] bg-[#f7faf8] px-6 py-4">
                 <h2 class="text-xl font-bold text-[#17211b]">Nuevas cuentas</h2>
-                <button type="button" @click="showCreateAccount = false" class="text-[#68756d] hover:text-[#17211b]" aria-label="Cerrar">
+                <button type="button" @click="showCreateAccount = false" class="text-[#68756d] hover:text-[#17211b]" aria-label="Fechar">
                     <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
                     </svg>
@@ -761,7 +761,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
                 @if ($subsistemasDisponibles->isEmpty())
                 <p class="text-sm text-[#68756d]">Este gestor ya tiene cuenta en todos los subsistemas activos.</p>
                 <div class="mt-6 flex justify-end">
-                    <button type="button" @click="showCreateAccount = false" class="{{ $btnSecondary }}">Cerrar</button>
+                    <button type="button" @click="showCreateAccount = false" class="{{ $btnSecondary }}">Fechar</button>
                 </div>
                 @else
                 <form action="{{ route('gestor-users.accounts.store-many', $gestorUser) }}" method="POST">
@@ -810,7 +810,7 @@ $crearCuentaConErrores = isset($errors) && collect($errors->getBag('default')->k
 
                     <div class="flex justify-end gap-3">
                         <button type="button" @click="showCreateAccount = false" class="{{ $btnSecondary }}">Cancelar</button>
-                        <button class="{{ $btnPrimary }}" type="submit">Crear cuentas</button>
+                        <button class="{{ $btnPrimary }}" type="submit">Criar contas</button>
                     </div>
                 </form>
                 @endif

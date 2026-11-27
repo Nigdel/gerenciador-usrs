@@ -127,7 +127,7 @@
     @keydown.escape.window="medio = null; termoNuevo.abierto = false; firmado.abierto = false; anulacion.abierto = false">
 
     <p class="mb-4 text-sm text-[#68756d]">
-        Segunda constancia documental del gestor: quién es, con qué cuenta fue dada de alta
+        Segunda comprovação documental del gestor: quién es, con qué cuenta fue dada de alta
         y, a medida que se incorporen, los procesos y documentos asociados.
     </p>
 
