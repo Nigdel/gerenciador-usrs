@@ -78,9 +78,9 @@ class AccountReactivationService
 
         if (! $subsistema) {
             return [
-                'subsistema' => '(desconocido)',
+                'subsistema' => '(desconhecido)',
                 'exito' => false,
-                'mensaje' => 'La cuenta no tiene subsistema asociado.',
+                'mensaje' => 'A conta não possui subsistema associado.',
                 'cuenta' => $cuenta,
             ];
         }
@@ -96,7 +96,7 @@ class AccountReactivationService
                 'exito' => false,
                 'mensaje' => $exception->getMessage() !== ''
                     ? $exception->getMessage()
-                    : 'Error inesperado: '.$exception::class,
+                    : 'Erro inesperado: '.$exception::class,
                 'cuenta' => $cuenta,
             ];
         }
@@ -105,7 +105,7 @@ class AccountReactivationService
             return [
                 'subsistema' => $subsistema->slug,
                 'exito' => false,
-                'mensaje' => $resultado->mensaje ?? 'El subsistema no pudo reactivar la cuenta.',
+                'mensaje' => $resultado->mensaje ?? 'O subsistema não pôde reativar a conta.',
                 'cuenta' => $cuenta,
             ];
         }
@@ -130,7 +130,7 @@ class AccountReactivationService
             return [
                 'subsistema' => $subsistema->slug,
                 'exito' => false,
-                'mensaje' => 'El subsistema no confirmó la reactivación de la cuenta.',
+                'mensaje' => 'O subsistema não confirmou a reativação da conta.',
                 'cuenta' => $cuenta,
             ];
         }
@@ -154,7 +154,7 @@ class AccountReactivationService
             'exito' => true,
             // El mensaje del driver manda: dice si el agente se recreó o solo
             // se le devolvieron los accesos.
-            'mensaje' => $resultado->mensaje ?? 'Cuenta reactivada.',
+            'mensaje' => $resultado->mensaje ?? 'Conta reativada.',
             'cuenta' => $cuenta->fresh() ?? $cuenta,
         ];
     }

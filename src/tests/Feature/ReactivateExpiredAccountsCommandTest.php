@@ -136,7 +136,7 @@ class ReactivateExpiredAccountsCommandTest extends TestCase
         ]);
 
         $this->artisan('accounts:reactivate-expired')
-            ->expectsOutputToContain('El subsistema no confirmó la reactivación de la cuenta.')
+            ->expectsOutputToContain('O subsistema não confirmou a reativação da conta.')
             ->assertFailed();
 
         $this->assertSame(SubsystemAccountStatus::Suspendido, $email->fresh()->estado);

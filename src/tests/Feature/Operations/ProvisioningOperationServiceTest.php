@@ -399,7 +399,7 @@ class ProvisioningOperationServiceTest extends TestCase
 
         $fila = $operacion->cuentas()->sole();
         $this->servicio->registrarResultado($fila, [
-            'subsistema' => 'email', 'exito' => true, 'mensaje' => 'Cuenta reactivada', 'cuenta' => $this->cuentaEmail,
+            'subsistema' => 'email', 'exito' => true, 'mensaje' => 'Conta reativada', 'cuenta' => $this->cuentaEmail,
         ]);
 
         $usuario = $this->usuario->fresh();
