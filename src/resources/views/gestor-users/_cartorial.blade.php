@@ -157,7 +157,7 @@
                     <div class="bg-white px-4 py-3">
                         <dt class="text-xs font-bold uppercase tracking-[0.06em] text-[#68756d]">{{ $campo['etiqueta'] }}</dt>
                         <dd class="mt-0.5 break-words text-[#17211b] {{ $campo['valor'] === null ? 'text-[#a3b0a8]' : '' }}">
-                            {{ $campo['valor'] ?? 'No informado' }}
+                            {{ $campo['valor'] ?? 'Não informado' }}
                         </dd>
                     </div>
                     @endforeach

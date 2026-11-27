@@ -67,7 +67,7 @@
             options.innerHTML = '';
 
             if (!Array.isArray(teams) || teams.length === 0) {
-                status.textContent = 'No se encontraron equipos disponibles para la empresa seleccionada.';
+                status.textContent = 'Nenhuma equipe disponível para a empresa selecionada.';
                 return;
             }
 
