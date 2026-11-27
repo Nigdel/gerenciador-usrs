@@ -55,7 +55,7 @@
             <div class="flex gap-2 sm:col-span-2 lg:col-span-1">
                 <button class="{{ $btnPrimary }}" type="submit">Filtrar</button>
                 @if ($hayFiltros)
-                    <a class="{{ $btnSecondary }}" href="{{ route('operaciones.index') }}">Limpiar</a>
+                    <a class="{{ $btnSecondary }}" href="{{ route('operaciones.index') }}">Limpar</a>
                 @endif
             </div>
         </form>
