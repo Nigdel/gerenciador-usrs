@@ -19,7 +19,7 @@ $th = 'px-4 py-3.5 font-bold';
         <div>
             
             <h1 id="page-title" class="mb-2 text-3xl font-bold tracking-normal text-[#17211b]">{{ $subsystem->nombre }}</h1>
-            <p class="max-w-prose leading-6 text-[#68756d]">Detalle de la configuración y cuentas vinculadas al subsistema.</p>
+            <p class="max-w-prose leading-6 text-[#68756d]">Detalhe da configuração e das contas vinculadas ao subsistema.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <a class="{{ $btnPrimary }}" href="{{ route('subsystems.index') }}">
@@ -32,11 +32,11 @@ $th = 'px-4 py-3.5 font-bold';
             @can('testConnection', $subsystem)
             <form action="{{ route('subsystems.test-connection', $subsystem) }}" method="POST">
                 @csrf
-                <button class="{{ $btnPrimary }} {{ $btnIcon }}" type="submit" aria-label="Probar disponibilidad de {{ $subsystem->nombre }}" title="Probar disponibilidad">
+                <button class="{{ $btnPrimary }} {{ $btnIcon }}" type="submit" aria-label="Testar disponibilidade de {{ $subsystem->nombre }}" title="Testar disponibilidade">
                     <svg class="h-4 w-4" aria-hidden="true">
                         <use href="#icon-sync"></use>
                     </svg>
-                    <span class="sr-only">Probar disponibilidad</span>
+                    <span class="sr-only">Testar disponibilidade</span>
                 </button>
             </form>
             @endcan
@@ -52,27 +52,27 @@ $th = 'px-4 py-3.5 font-bold';
         </div>
     </div>
 
-    {{-- Detalles del Subsistema --}}
+    {{-- Detalhes do subsistema --}}
     <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         @php
         $details = [
-        'Slug' => $subsystem->slug,
-        'Estado' => $subsystem->activo ? 'Activo' : 'Inactivo',
-        'Proveedor de identidad' => $subsystem->es_proveedor_identidad ? 'Sí' : 'No',
-        'Cuentas asociadas' => $subsystem->accounts_count,
-        'URL de API' => $subsystem->api_url ?: 'No configurada',
-        'ID externo' => $subsystem->external_subsystem_id ?: 'No configurado',
+            ['etiqueta' => 'Slug', 'valor' => $subsystem->slug, 'vazio' => false, 'mono' => true],
+            ['etiqueta' => 'Status', 'valor' => $subsystem->activo ? 'Ativo' : 'Inativo', 'vazio' => false],
+            ['etiqueta' => 'Provedor de identidade', 'valor' => $subsystem->es_proveedor_identidad ? 'Sim' : 'Não', 'vazio' => false],
+            ['etiqueta' => 'Contas associadas', 'valor' => $subsystem->accounts_count, 'vazio' => false],
+            ['etiqueta' => 'URL da API', 'valor' => $subsystem->api_url ?: 'Não configurada', 'vazio' => ! filled($subsystem->api_url)],
+            ['etiqueta' => 'ID externo', 'valor' => $subsystem->external_subsystem_id ?: 'Não configurado', 'vazio' => ! filled($subsystem->external_subsystem_id)],
         ];
         @endphp
 
-        @foreach ($details as $etiqueta => $valor)
+        @foreach ($details as $detail)
         <div class="rounded-lg border border-[#d9e2dc] bg-[#f7faf8] p-4">
-            <dt class="mb-1 text-xs font-bold uppercase tracking-[0.06em] text-[#68756d]">{{ $etiqueta }}</dt>
-            <dd class="break-words text-[#17211b] {{ $valor === 'No configurada' || $valor === 'No configurado' ? 'text-[#a3b0a8]' : '' }}">
-                @if($etiqueta === 'Slug')
-                <code class="font-mono text-sm">{{ $valor }}</code>
+            <dt class="mb-1 text-xs font-bold uppercase tracking-[0.06em] text-[#68756d]">{{ $detail['etiqueta'] }}</dt>
+            <dd class="break-words text-[#17211b] {{ $detail['vazio'] ? 'text-[#a3b0a8]' : '' }}">
+                @if(!empty($detail['mono']))
+                <code class="font-mono text-sm">{{ $detail['valor'] }}</code>
                 @else
-                {{ $valor }}
+                {{ $detail['valor'] }}
                 @endif
             </dd>
         </div>
@@ -80,20 +80,20 @@ $th = 'px-4 py-3.5 font-bold';
 
         @if ($connectionTestable)
         <div class="rounded-lg border border-[#d9e2dc] bg-[#f7faf8] p-4">
-            <dt class="mb-1 text-xs font-bold uppercase tracking-[0.06em] text-[#68756d]">Última prueba de conexión</dt>
+            <dt class="mb-1 text-xs font-bold uppercase tracking-[0.06em] text-[#68756d]">Último teste de conexão</dt>
             <dd class="text-[#17211b]">
-                {{ $subsystem->last_connection_test_at ? $subsystem->last_connection_test_at->format('d/m/Y H:i:s') : 'Nunca probado' }}
+                {{ $subsystem->last_connection_test_at ? $subsystem->last_connection_test_at->format('d/m/Y H:i:s') : 'Nunca testado' }}
             </dd>
         </div>
         <div class="rounded-lg border border-[#d9e2dc] bg-[#f7faf8] p-4">
-            <dt class="mb-1 text-xs font-bold uppercase tracking-[0.06em] text-[#68756d]">Resultado última prueba</dt>
+            <dt class="mb-1 text-xs font-bold uppercase tracking-[0.06em] text-[#68756d]">Resultado do último teste</dt>
             <dd>
                 @if ($subsystem->last_connection_test_success === null)
-                <span class="text-[#a3b0a8]">Sin pruebas realizadas</span>
+                <span class="text-[#a3b0a8]">Sem testes realizados</span>
                 @elseif ($subsystem->last_connection_test_success)
-                <span class="text-emerald-700 font-semibold">✓ Exitoso</span>
+                <span class="text-emerald-700 font-semibold">✓ Bem-sucedido</span>
                 @else
-                <span class="text-red-700 font-semibold">✗ Fallido</span>
+                <span class="text-red-700 font-semibold">✗ Falhou</span>
                 @endif
             </dd>
         </div>
@@ -101,8 +101,8 @@ $th = 'px-4 py-3.5 font-bold';
     </dl>
 
     <div class="mt-6 rounded-xl border border-[#d9e2dc] bg-[#f7faf8] p-4">
-        <dt class="mb-1 text-xs font-bold uppercase tracking-[0.06em] text-[#68756d]">Descripción</dt>
-        <dd class="text-[#17211b]">{{ $subsystem->descripcion ?: 'Sin descripción' }}</dd>
+        <dt class="mb-1 text-xs font-bold uppercase tracking-[0.06em] text-[#68756d]">Descrição</dt>
+        <dd class="text-[#17211b]">{{ $subsystem->descripcion ?: 'Sem descrição' }}</dd>
     </div>
 
     {{-- Cuentas asociadas --}}
@@ -112,17 +112,17 @@ $th = 'px-4 py-3.5 font-bold';
         </div>
 
         @if ($subsystem->accounts->isEmpty())
-        <div class="rounded-lg border border-dashed border-[#d9e2dc] bg-[#f7faf8] px-5 py-8 text-center text-sm text-[#68756d]">Este subsistema no tiene cuentas vinculadas.</div>
+        <div class="rounded-lg border border-dashed border-[#d9e2dc] bg-[#f7faf8] px-5 py-8 text-center text-sm text-[#68756d]">Este subsistema não tem contas vinculadas.</div>
         @else
         <div class="overflow-x-auto rounded-xl border border-[#d9e2dc]">
             <table class="min-w-full border-collapse text-left text-sm">
                 <thead class="border-b border-[#d9e2dc] bg-[#f7faf8] text-xs uppercase tracking-[0.06em] text-[#68756d]">
                     <tr>
-                        <th scope="col" class="{{ $th }}">Usuario</th>
+                        <th scope="col" class="{{ $th }}">Usuário</th>
                         <th scope="col" class="{{ $th }}">Credencial</th>
                         <th scope="col" class="{{ $th }}">ID externo</th>
-                        <th scope="col" class="{{ $th }}">Estado</th>
-                        <th scope="col" class="{{ $th }}"><span class="sr-only">Acciones</span></th>
+                        <th scope="col" class="{{ $th }}">Status</th>
+                        <th scope="col" class="{{ $th }}"><span class="sr-only">Ações</span></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#e8eee9]">
@@ -130,11 +130,11 @@ $th = 'px-4 py-3.5 font-bold';
                     @php($status = $account->estado?->value ?? $account->estado)
                     <tr class="align-middle transition hover:bg-[#f7faf8]">
                         <td class="px-4 py-3.5 font-bold text-[#17211b]">
-                            {{ $account->user?->nombre_completo ?? 'No disponible' }}
+                            {{ $account->user?->nombre_completo ?? 'Não disponível' }}
                         </td>
                         <td class="px-4 py-3.5 font-mono text-[#17211b]">{{ $account->credencial_usuario }}</td>
                         <td class="px-4 py-3.5 font-mono {{ $account->external_account_id ? 'text-[#17211b]' : 'text-[#a3b0a8]' }}">
-                            {{ $account->external_account_id ?: 'No informado' }}
+                            {{ $account->external_account_id ?: 'Não informado' }}
                         </td>
                         <td class="px-4 py-3.5">@include('components.account-status', ['status' => $account->estado])</td>
                         <td class="px-4 py-3.5">
@@ -144,11 +144,11 @@ $th = 'px-4 py-3.5 font-bold';
                                 <form action="{{ route('subsystems.accounts.action', [$subsystem, $account]) }}" method="POST">
                                     @csrf
                                     <input type="hidden" name="operation" value="disable">
-                                    <button class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700 transition hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" type="submit" aria-label="Deshabilitar cuenta {{ $account->credencial_usuario }}" title="Deshabilitar">
+                                    <button class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700 transition hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" type="submit" aria-label="Desabilitar conta {{ $account->credencial_usuario }}" title="Desabilitar">
                                         <svg class="h-4 w-4" aria-hidden="true">
                                             <use href="#icon-ban"></use>
                                         </svg>
-                                        <span class="sr-only">Deshabilitar</span>
+                                        <span class="sr-only">Desabilitar</span>
                                     </button>
                                 </form>
                                 @endcan
@@ -157,7 +157,7 @@ $th = 'px-4 py-3.5 font-bold';
                                 <form action="{{ route('subsystems.accounts.action', [$subsystem, $account]) }}" method="POST">
                                     @csrf
                                     <input type="hidden" name="operation" value="enable">
-                                    <button class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" type="submit" aria-label="Habilitar cuenta {{ $account->credencial_usuario }}" title="Habilitar">
+                                    <button class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" type="submit" aria-label="Habilitar conta {{ $account->credencial_usuario }}" title="Habilitar">
                                         <svg class="h-4 w-4" aria-hidden="true">
                                             <use href="#icon-check"></use>
                                         </svg>
@@ -167,14 +167,14 @@ $th = 'px-4 py-3.5 font-bold';
                                 @endcan
                                 @endif
                                 @can('delete', $account)
-                                <form action="{{ route('subsystems.accounts.action', [$subsystem, $account]) }}" method="POST" onsubmit="return confirm('¿Deseas eliminar esta cuenta?');">
+                                <form action="{{ route('subsystems.accounts.action', [$subsystem, $account]) }}" method="POST" onsubmit="return confirm('Deseja excluir esta conta?');">
                                     @csrf
                                     <input type="hidden" name="operation" value="delete">
-                                    <button class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-700 transition hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" type="submit" aria-label="Eliminar cuenta {{ $account->credencial_usuario }}" title="Eliminar">
+                                    <button class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-700 transition hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" type="submit" aria-label="Excluir conta {{ $account->credencial_usuario }}" title="Excluir">
                                         <svg class="h-4 w-4" aria-hidden="true">
                                             <use href="#icon-trash"></use>
                                         </svg>
-                                        <span class="sr-only">Eliminar</span>
+                                        <span class="sr-only">Excluir</span>
                                     </button>
                                 </form>
                                 @endcan

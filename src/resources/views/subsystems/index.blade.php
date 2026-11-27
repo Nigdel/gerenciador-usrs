@@ -18,10 +18,10 @@
         <div class="mb-8 flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
             <div>
                 <h1 id="page-title" class="mb-2 text-3xl font-bold tracking-normal text-[#17211b]">Subsistemas</h1>
-                <p class="max-w-prose leading-6 text-[#68756d]">Administre las plataformas conectadas al gestor de usuarios.</p>
+                <p class="max-w-prose leading-6 text-[#68756d]">Gerencie as plataformas conectadas ao gerenciador de usuários.</p>
             </div>
             @can('create', [App\Models\Subsystem::class])
-                <a class="{{ $btnPrimary }}" href="{{ route('subsystems.create') }}">Nuevo subsistema</a>
+                <a class="{{ $btnPrimary }}" href="{{ route('subsystems.create') }}">Novo subsistema</a>
             @endcan
         </div>
 
@@ -29,12 +29,12 @@
         <form method="GET" action="{{ route('subsystems.index') }}" class="mb-8 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" role="search">
             <div>
                 <label class="mb-1 block text-sm font-bold text-[#17211b]" for="filtro-subsistemas">Buscar subsistemas</label>
-                <input id="filtro-subsistemas" name="q" type="search" class="{{ $input }}" value="{{ $busqueda }}" placeholder="Nombre o slug del subsistema">
+                <input id="filtro-subsistemas" name="q" type="search" class="{{ $input }}" value="{{ $busqueda }}" placeholder="Nome ou slug do subsistema">
             </div>
             <div class="flex gap-2">
                 <button class="{{ $btnPrimary }}" type="submit">Filtrar</button>
                 @if ($busqueda !== '')
-                    <a class="{{ $btnSecondary }}" href="{{ route('subsystems.index') }}">Limpiar</a>
+                    <a class="{{ $btnSecondary }}" href="{{ route('subsystems.index') }}">Limpar</a>
                 @endif
             </div>
         </form>
@@ -56,11 +56,11 @@
         @if ($subsystems->isEmpty())
             <div class="grid gap-2 rounded-xl border border-dashed border-[#d9e2dc] bg-[#f7faf8] px-6 py-11 text-center text-[#68756d]">
                 @if ($busqueda !== '')
-                    <strong class="text-[#17211b]">Ningún subsistema coincide con la búsqueda.</strong>
-                    <span>Prueba con otro texto.</span>
+                    <strong class="text-[#17211b]">Nenhum subsistema corresponde à busca.</strong>
+                    <span>Tente outro texto.</span>
                 @else
-                    <strong class="text-[#17211b]">No hay subsistemas registrados.</strong>
-                    <span>Agrega el primero para comenzar a gestionar integraciones.</span>
+                    <strong class="text-[#17211b]">Não há subsistemas cadastrados.</strong>
+                    <span>Adicione o primeiro para começar a gerenciar integrações.</span>
                 @endif
             </div>
         @else
@@ -68,11 +68,11 @@
                 <table class="min-w-full border-collapse text-left text-sm">
                     <thead class="border-b border-[#d9e2dc] bg-[#f7faf8] text-xs uppercase tracking-[0.06em] text-[#68756d]">
                         <tr>
-                            <th scope="col" class="{{ $th }}">Nombre</th>
-                            <th scope="col" class="{{ $th }}">Estado</th>
-                            <th scope="col" class="{{ $th }}">Último Test</th>
-                            <th scope="col" class="{{ $th }}">Cuentas</th>
-                            <th scope="col" class="{{ $th }}"><span class="sr-only">Acciones</span></th>
+                            <th scope="col" class="{{ $th }}">Nome</th>
+                            <th scope="col" class="{{ $th }}">Status</th>
+                            <th scope="col" class="{{ $th }}">Último teste</th>
+                            <th scope="col" class="{{ $th }}">Contas</th>
+                            <th scope="col" class="{{ $th }}"><span class="sr-only">Ações</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#e8eee9]">
@@ -86,17 +86,17 @@
                                 </td>
                                 <td class="px-4 py-3.5">
                                     <span class="inline-flex rounded-full px-2 py-1 text-xs font-bold {{ $subsystem->activo ? 'bg-emerald-50 text-emerald-800' : 'bg-gray-100 text-gray-600' }}">
-                                        {{ $subsystem->activo ? 'Activo' : 'Inactivo' }}
+                                        {{ $subsystem->activo ? 'Ativo' : 'Inativo' }}
                                     </span>
                                 </td>
                                 <td class="px-4 py-3.5 text-[#17211b]">
                                     <div class="flex flex-col">
                                         @if ($subsystem->last_connection_test_success === null)
-                                            <span class="text-[#a3b0a8]">Sin pruebas</span>
+                                            <span class="text-[#a3b0a8]">Sem testes</span>
                                         @elseif ($subsystem->last_connection_test_success)
-                                            <span class="text-emerald-700 font-semibold">✓ Exitoso</span>
+                                            <span class="text-emerald-700 font-semibold">✓ Bem-sucedido</span>
                                         @else
-                                            <span class="text-red-700 font-semibold">✗ Fallido</span>
+                                            <span class="text-red-700 font-semibold">✗ Falhou</span>
                                         @endif
                                         @if($subsystem->last_connection_test_at)
                                             <small class="text-xs text-[#68756d]">{{ $subsystem->last_connection_test_at->format('d/m/y H:i') }}</small>
@@ -122,12 +122,12 @@
                                             </a>
                                         @endcan
                                         @can('delete', $subsystem)
-                                            <form class="inline-flex" action="{{ route('subsystems.destroy', $subsystem) }}" method="POST" onsubmit="return confirm('¿Eliminar este subsistema?');">
+                                            <form class="inline-flex" action="{{ route('subsystems.destroy', $subsystem) }}" method="POST" onsubmit="return confirm('Excluir este subsistema?');">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-700 transition hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus:ring-emerald-600" type="submit" aria-label="Eliminar {{ $subsystem->nombre }}" title="Eliminar">
+                                                <button class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-700 transition hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus:ring-emerald-600" type="submit" aria-label="Excluir {{ $subsystem->nombre }}" title="Excluir">
                                                     <svg class="h-4 w-4" aria-hidden="true"><use href="#icon-trash"></use></svg>
-                                                    <span class="sr-only">Eliminar</span>
+                                                    <span class="sr-only">Excluir</span>
                                                 </button>
                                             </form>
                                         @endcan

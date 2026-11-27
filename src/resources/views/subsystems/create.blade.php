@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Nuevo subsistema')
+@section('title', 'Novo subsistema')
 
 @section('content')
     @php
@@ -14,13 +14,13 @@
         {{-- Cabecera --}}
         <div class="mb-8">
             <a class="mb-2 block text-xs font-bold uppercase tracking-[0.08em] text-emerald-700 hover:text-emerald-800" href="{{ route('home') }}">Gestão de acessos</a>
-            <h1 id="page-title" class="mb-2 text-3xl font-bold tracking-normal text-[#17211b]">Nuevo subsistema</h1>
-            <p class="max-w-prose leading-6 text-[#68756d]">Registra una plataforma para administrar sus integraciones y cuentas.</p>
+            <h1 id="page-title" class="mb-2 text-3xl font-bold tracking-normal text-[#17211b]">Novo subsistema</h1>
+            <p class="max-w-prose leading-6 text-[#68756d]">Cadastre uma plataforma para administrar suas integrações e contas.</p>
         </div>
 
         @if ($errors->any())
             <div class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700" role="alert">
-                Revisa los campos destacados.
+                Revise os campos destacados.
             </div>
         @endif
 
