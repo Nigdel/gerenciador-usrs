@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Editar usuario gestionado')
+@section('title', 'Editar usuário gerenciado')
 
 @section('content')
     @php
@@ -18,13 +18,13 @@
         {{-- Cabecera --}}
         <div class="mb-8">
             <a class="mb-2 block text-xs font-bold uppercase tracking-[0.08em] text-emerald-700 hover:text-emerald-800" href="{{ route('home') }}">Gestão de acessos</a>
-            <h1 id="page-title" class="mb-2 text-3xl font-bold tracking-normal text-[#17211b]">Editar usuario gestionado</h1>
-            <p class="max-w-prose leading-6 text-[#68756d]">Actualiza los datos centrales de {{ $gestorUser->nombre_completo }}. Las cuentas existentes no se modifican desde este formulario: guarda los cambios y luego usa «Sincronizar datos con subsistemas» en la ficha si quieres propagarlos.</p>
+            <h1 id="page-title" class="mb-2 text-3xl font-bold tracking-normal text-[#17211b]">Editar usuário gerenciado</h1>
+            <p class="max-w-prose leading-6 text-[#68756d]">Atualize os dados centrais de {{ $gestorUser->nombre_completo }}. As contas existentes não são modificadas por este formulário: salve as alterações e depois use «Sincronizar dados com subsistemas» na ficha se quiser propagá-las.</p>
         </div>
 
         @if ($errors->any())
             <div class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700" role="alert">
-                Revisa los campos destacados.
+                Revise os campos destacados.
             </div>
         @endif
 
@@ -34,14 +34,14 @@
 
             <div class="grid gap-6 sm:grid-cols-2">
                 @foreach ([
-                    'nombre_completo' => ['Nombre completo', 'text'],
+                    'nombre_completo' => ['Nome completo', 'text'],
                     'cpf' => ['CPF', 'text'],
-                    'usuario' => ['Usuario', 'text'],
-                    'email_personal' => ['E-mail personal', 'email'],
+                    'usuario' => ['Usuário', 'text'],
+                    'email_personal' => ['E-mail pessoal', 'email'],
                     'empresa' => ['Empresa', 'text'],
-                    'telefono_personal' => ['Teléfono personal', 'tel'],
-                    'telefono_trabajo' => ['Teléfono de trabajo', 'tel'],
-                    'direccion_particular' => ['Dirección particular', 'text'],
+                    'telefono_personal' => ['Telefone pessoal', 'tel'],
+                    'telefono_trabajo' => ['Telefone corporativo', 'tel'],
+                    'direccion_particular' => ['Endereço particular', 'text'],
                 ] as $field => [$labelName, $type])
                     <div class="{{ $field === 'nombre_completo' || $field === 'direccion_particular' ? 'sm:col-span-2' : '' }}">
                         <label class="{{ $label }}" for="{{ $field }}">{{ $labelName }} @if (in_array($field, ['nombre_completo', 'cpf', 'empresa'], true))<span aria-hidden="true" class="text-red-500">*</span>@endif</label>
@@ -51,16 +51,16 @@
                 @endforeach
 
                 <div class="sm:col-span-2">
-                    <label class="{{ $label }}" for="password_general">Nueva contraseña</label>
+                    <label class="{{ $label }}" for="password_general">Nova senha</label>
                     <input id="password_general" name="password_general" type="password" minlength="8" class="{{ $input }}" autocomplete="new-password">
-                    <small class="{{ $hint }}">Deja este campo vacío para conservar la contraseña actual.</small>
+                    <small class="{{ $hint }}">Deixe este campo vazio para manter a senha atual.</small>
                     @error('password_general')<small class="{{ $err }}">{{ $message }}</small>@enderror
                 </div>
             </div>
 
             <div class="mt-10 flex items-center gap-3 border-t border-[#d9e2dc] pt-6">
                 <a class="{{ $btnSecondary }}" href="{{ route('gestor-users.show', $gestorUser) }}">Cancelar</a>
-                <button class="{{ $btnPrimary }}" type="submit">Guardar cambios</button>
+                <button class="{{ $btnPrimary }}" type="submit">Salvar alterações</button>
             </div>
         </form>
     </section>

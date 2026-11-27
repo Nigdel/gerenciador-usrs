@@ -20,4 +20,16 @@ enum GestorUserStatus: string
      * no a una suspensión temporal del gestor.
      */
     case Baja = 'baja';
+
+    /**
+     * Rótulo exibido na interface. Não altera o valor persistido.
+     */
+    public function etiqueta(): string
+    {
+        return match ($this) {
+            self::Activo => 'Ativo',
+            self::Suspendido => 'Suspenso',
+            self::Baja => 'Desligado',
+        };
+    }
 }

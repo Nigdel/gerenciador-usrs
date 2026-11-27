@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Usuarios gestionados')
+@section('title', 'Usuários gerenciados')
 
 @php
     // Clases reutilizables para botones e inputs (un solo lugar para ajustar el estilo)
@@ -17,8 +17,8 @@
         {{-- Cabecera --}}
         <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <h1 id="page-title" class="mb-2 text-3xl font-bold tracking-normal text-[#17211b]">Listagem de Usuarios Gestionados</h1>
-                <p class="max-w-prose leading-6 text-[#68756d]">Administra personas y sus cuentas en los subsistemas conectados.</p>
+                <h1 id="page-title" class="mb-2 text-3xl font-bold tracking-normal text-[#17211b]">Listagem de Usuários Gerenciados</h1>
+                <p class="max-w-prose leading-6 text-[#68756d]">Gerencie pessoas e suas contas nos subsistemas conectados.</p>
             </div>
             @can('create', [App\Models\GestorUser::class])
                 <a class="{{ $btnPrimary }} shrink-0 self-start sm:self-auto" href="{{ route('gestor-users.create') }}">Novo</a>
@@ -28,22 +28,22 @@
         {{-- Filtros --}}
         <form method="GET" action="{{ route('gestor-users.index') }}" class="mb-6 grid items-end gap-3 rounded-lg border border-[#d9e2dc] bg-[#f7faf8] p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_200px_200px_auto]" role="search">
             <div>
-                <label class="sr-only" for="filtro-q">Buscar usuarios</label>
-                <input id="filtro-q" class="{{ $input }}" type="search" name="q" value="{{ $filtros['q'] ?? '' }}" placeholder="Nombre, usuario, empresa o CPF">
+                <label class="sr-only" for="filtro-q">Buscar usuários</label>
+                <input id="filtro-q" class="{{ $input }}" type="search" name="q" value="{{ $filtros['q'] ?? '' }}" placeholder="Nome, usuário, empresa ou CPF">
             </div>
             <div>
-                <label class="sr-only" for="filtro-estado">Estado</label>
+                <label class="sr-only" for="filtro-estado">Status</label>
                 <select id="filtro-estado" class="{{ $input }}" name="estado">
-                    <option value="">Todos los estados</option>
+                    <option value="">Todos os status</option>
                     @foreach (\App\Enums\GestorUserStatus::cases() as $caso)
-                        <option value="{{ $caso->value }}" @selected(($filtros['estado'] ?? null) === $caso->value)>{{ ucfirst($caso->value) }}</option>
+                        <option value="{{ $caso->value }}" @selected(($filtros['estado'] ?? null) === $caso->value)>{{ $caso->etiqueta() }}</option>
                     @endforeach
                 </select>
             </div>
             <div>
                 <label class="sr-only" for="filtro-subsistema">Subsistema</label>
                 <select id="filtro-subsistema" class="{{ $input }}" name="subsistema">
-                    <option value="">Todos los subsistemas</option>
+                    <option value="">Todos os subsistemas</option>
                     @foreach ($subsistemas as $subsistema)
                         <option value="{{ $subsistema->slug }}" @selected(($filtros['subsistema'] ?? null) === $subsistema->slug)>{{ $subsistema->nombre }}</option>
                     @endforeach
@@ -52,7 +52,7 @@
             <div class="flex gap-2 sm:col-span-2 lg:col-span-1">
                 <button class="{{ $btnPrimary }}" type="submit">Filtrar</button>
                 @if (($filtros['q'] ?? '') !== '' || ($filtros['estado'] ?? '') !== '' || ($filtros['subsistema'] ?? '') !== '')
-                    <a class="{{ $btnSecondary }}" href="{{ route('gestor-users.index') }}">Limpiar</a>
+                    <a class="{{ $btnSecondary }}" href="{{ route('gestor-users.index') }}">Limpar</a>
                 @endif
             </div>
         </form>
@@ -61,11 +61,11 @@
         @if ($gestorUsers->isEmpty())
             <div class="rounded-lg border border-dashed border-[#d9e2dc] bg-[#f7faf8] px-6 py-12 text-center text-[#68756d]">
                 @if (request()->filled('q') || request()->filled('estado') || request()->filled('subsistema'))
-                    <strong class="mb-1 block text-[#17211b]">Ningún usuario coincide con el filtro.</strong>
-                    <span class="text-sm">Prueba con otro texto o quita algún criterio.</span>
+                    <strong class="mb-1 block text-[#17211b]">Nenhum usuário corresponde ao filtro.</strong>
+                    <span class="text-sm">Tente outro texto ou remova algum critério.</span>
                 @else
-                    <strong class="mb-1 block text-[#17211b]">No hay usuarios gestionados.</strong>
-                    <span class="text-sm">Agrega el primero y selecciona dónde debe tener una cuenta.</span>
+                    <strong class="mb-1 block text-[#17211b]">Não há usuários gerenciados.</strong>
+                    <span class="text-sm">Adicione o primeiro e selecione onde ele deve ter uma conta.</span>
                 @endif
             </div>
         @else
@@ -73,12 +73,12 @@
                 <table class="min-w-full border-collapse text-left text-sm">
                     <thead class="border-b border-[#d9e2dc] bg-[#f7faf8] text-xs uppercase tracking-[0.06em] text-[#68756d]">
                         <tr>
-                            <th scope="col" class="px-4 py-3.5 font-bold">Nombre</th>
+                            <th scope="col" class="px-4 py-3.5 font-bold">Nome</th>
                             <th scope="col" class="px-4 py-3.5 font-bold">CPF</th>
                             <th scope="col" class="px-4 py-3.5 font-bold">Empresa</th>
-                            <th scope="col" class="px-4 py-3.5 font-bold">Estado</th>
-                            <th scope="col" class="px-4 py-3.5 text-center font-bold">Cuentas</th>
-                            <th scope="col" class="px-4 py-3.5 font-bold"><span class="sr-only">Acciones</span></th>
+                            <th scope="col" class="px-4 py-3.5 font-bold">Status</th>
+                            <th scope="col" class="px-4 py-3.5 text-center font-bold">Contas</th>
+                            <th scope="col" class="px-4 py-3.5 font-bold"><span class="sr-only">Ações</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#e8eee9]">
@@ -91,12 +91,12 @@
                                 <td class="px-4 py-3.5 text-[#17211b]">{{ $gestorUser->empresa }}</td>
                                 <td class="px-4 py-3.5">
                                     @if ($gestorUser->estaDadoDeBaja())
-                                        <span class="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-700" title="Dado de baja">
-                                            <span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>De baja
+                                        <span class="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-700" title="Desligado">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Desligado
                                         </span>
                                     @elseif ($gestorUser->estaSuspendido())
-                                        <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800" title="Gestor suspendido">
-                                            <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Suspendido
+                                        <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800" title="Gestor suspenso">
+                                            <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Suspenso
                                         </span>
                                         <span class="mt-1 block max-w-[18rem] text-xs leading-5 text-[#68756d]">
                                             @if ($gestorUser->motivo_suspension_gestor)
@@ -106,12 +106,12 @@
                                                 · desde {{ $gestorUser->suspendido_at->format('d/m/Y') }}
                                             @endif
                                             @if ($gestorUser->fin_suspension_gestor)
-                                                · fin {{ $gestorUser->fin_suspension_gestor->format('d/m/Y') }}
+                                                · fim {{ $gestorUser->fin_suspension_gestor->format('d/m/Y') }}
                                             @endif
                                         </span>
                                     @else
                                         <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
-                                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Activo
+                                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Ativo
                                         </span>
                                     @endif
                                 </td>
@@ -123,10 +123,10 @@
                                             <a class="{{ $btnPrimary }} {{ $btnIcon }}" href="{{ route('gestor-users.edit', $gestorUser) }}" aria-label="Editar {{ $gestorUser->nombre_completo }}" title="Editar"><svg class="h-4 w-4" aria-hidden="true"><use href="#icon-edit"></use></svg><span class="sr-only">Editar</span></a>
                                         @endcan
                                         @can('delete', $gestorUser)
-                                            <form action="{{ route('gestor-users.destroy', $gestorUser) }}" method="POST" onsubmit="return confirm('¿Eliminar este usuario? Solo se puede eliminar si no tiene cuentas asociadas.');">
+                                            <form action="{{ route('gestor-users.destroy', $gestorUser) }}" method="POST" onsubmit="return confirm('Excluir este usuário? Só é possível excluir se ele não tiver contas associadas.');">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button class="{{ $btnDanger }} {{ $btnIcon }}" type="submit" aria-label="Eliminar {{ $gestorUser->nombre_completo }}" title="Eliminar"><svg class="h-4 w-4" aria-hidden="true"><use href="#icon-trash"></use></svg><span class="sr-only">Eliminar</span></button>
+                                                <button class="{{ $btnDanger }} {{ $btnIcon }}" type="submit" aria-label="Excluir {{ $gestorUser->nombre_completo }}" title="Excluir"><svg class="h-4 w-4" aria-hidden="true"><use href="#icon-trash"></use></svg><span class="sr-only">Excluir</span></button>
                                             </form>
                                         @endcan
                                     </div>
