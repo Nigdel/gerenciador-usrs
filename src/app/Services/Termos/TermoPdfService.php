@@ -77,7 +77,7 @@ class TermoPdfService
             $contenido = file_get_contents($pdf);
 
             if ($contenido === false || ! Storage::disk('local')->put($ruta, $contenido)) {
-                throw new RuntimeException('No se pudo guardar el PDF del termo.');
+                throw new RuntimeException('Não foi possível guardar el PDF del termo.');
             }
 
             return $ruta;
@@ -359,7 +359,7 @@ class TermoPdfService
 
         if (! $proceso->isSuccessful() || ! is_file($pdf)) {
             throw new RuntimeException(
-                'No se pudo convertir el termo a PDF: '.trim($proceso->getErrorOutput().' '.$proceso->getOutput()),
+                'Não foi possível convertir el termo a PDF: '.trim($proceso->getErrorOutput().' '.$proceso->getOutput()),
             );
         }
 
@@ -380,7 +380,7 @@ class TermoPdfService
             .DIRECTORY_SEPARATOR.'termo-'.Str::uuid();
 
         if (! File::makeDirectory($directorio, 0700, true)) {
-            throw new RuntimeException('No se pudo crear el directorio temporal del termo.');
+            throw new RuntimeException('Não foi possível crear el directorio temporal del termo.');
         }
 
         return $directorio;

@@ -211,7 +211,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
         $upn = $userData['usuario'].'@'.$dominio;
 
-        // Idempotente: si ya existe un usuario con ese UPN, se reutiliza en vez de duplicar.
+        // Idempotente: si já existe un usuario con ese UPN, se reutiliza en vez de duplicar.
         $existente = $this->http($subsystem, $empresa)->get('/v1.0/users/'.rawurlencode($upn), [
             '$select' => 'id,accountEnabled,userPrincipalName',
         ]);
@@ -227,7 +227,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
         if ($existente->status() !== 404) {
             return SubsystemOperationResult::fail(
-                'No se pudo verificar si el usuario ya existe en Entra ID (HTTP '.$existente->status().')',
+                'Não foi possível verificar si el usuario já existe en Entra ID (HTTP '.$existente->status().')',
                 $existente->json() ?? [],
             );
         }
@@ -273,14 +273,14 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
             if (str_contains($mensajeGraph, 'password must be specified')) {
                 return SubsystemOperationResult::fail(
-                    'No se pudo crear el usuario en Entra ID porque falta la contraseña general (password_general) para el alta.',
+                    'Não foi possível crear el usuario en Entra ID porque falta la contraseña general (password_general) para el alta.',
                     $response->json() ?? [],
                 );
             }
 
-            if (str_contains($mensajeGraph, 'already exists') || str_contains($mensajeGraph, 'ya existe')) {
+            if (str_contains($mensajeGraph, 'already exists') || str_contains($mensajeGraph, 'já existe')) {
                 return SubsystemOperationResult::fail(
-                    "No se pudo crear '{$upn}' en Entra ID porque ese userPrincipalName ya está reservado. "
+                    "Não foi possível crear '{$upn}' en Entra ID porque ese userPrincipalName ya está reservado. "
                     .'Si el usuario está en la papelera de reciclaje, restáurelo o elimínelo '
                     .'permanentemente antes de volver a crear la cuenta.',
                     $response->json() ?? [],
@@ -321,7 +321,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
         if ($id === '') {
             return SubsystemOperationResult::fail(
-                "El usuario '{$upn}' está eliminado en Entra ID, pero no se pudo obtener su identificador para restaurarlo.",
+                "El usuario '{$upn}' está eliminado en Entra ID, pero não foi possível obtener su identificador para restaurarlo.",
                 ['usuario_eliminado' => $eliminado],
             );
         }
@@ -331,7 +331,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
         if ($restauracion->failed()) {
             return SubsystemOperationResult::fail(
-                "El usuario '{$upn}' está eliminado en Entra ID y no se pudo restaurar "
+                "El usuario '{$upn}' está eliminado en Entra ID y não foi possível restaurar "
                 .'(HTTP '.$restauracion->status().'). Restáurelo manualmente o elimínelo '
                 .'permanentemente antes de reintentar el alta.',
                 array_merge($restauracion->json() ?? [], ['usuario_eliminado' => $eliminado]),
@@ -385,7 +385,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
             if ($habilitacion === null || $habilitacion->failed()) {
                 return SubsystemOperationResult::fail(
-                    "El usuario '{$upn}' se restauró en Entra ID, pero no se pudo habilitar "
+                    "El usuario '{$upn}' se restauró en Entra ID, pero não foi possível habilitar "
                     .'('.($habilitacion === null ? 'sin respuesta de Graph' : 'HTTP '.$habilitacion->status()).'). '
                     .'Habilítelo manualmente antes de reintentar el alta.',
                     array_merge($habilitacion?->json() ?? [], [
@@ -540,7 +540,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
         // PATCH exitoso en Graph devuelve 204 sin body.
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo suspender el usuario en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível suspender el usuario en Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'suspendido');
@@ -553,7 +553,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo reactivar el usuario en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível reactivar el usuario en Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo');
@@ -566,7 +566,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo deshabilitar el usuario en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível deshabilitar el usuario en Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'deshabilitado');
@@ -583,7 +583,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
             ->delete('/v1.0/users/'.rawurlencode((string) $account->external_account_id));
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo eliminar el usuario en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível eliminar el usuario en Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'eliminado');
@@ -596,7 +596,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo consultar el estado en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível consultar el estado en Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(
@@ -634,7 +634,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo restablecer la contraseña en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível restablecer la contraseña en Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo');
@@ -681,7 +681,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         try {
             [$config] = $this->configuracionDeEmpresa($subsystem, $empresa);
         } catch (RuntimeException $exception) {
-            $this->log('No se pudo resolver la configuración de Entra ID para comprobar el login', [
+            $this->log('Não foi possível resolver la configuración de Entra ID para comprobar el login', [
                 'login' => $login,
                 'empresa' => $empresa,
                 'error' => $exception->getMessage(),
@@ -702,7 +702,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
                 ['$select' => 'id'],
             );
         } catch (Throwable $exception) {
-            $this->log('No se pudo comprobar la disponibilidad del login en Entra ID', [
+            $this->log('Não foi possível comprobar la disponibilidad del login en Entra ID', [
                 'login' => $login,
                 'error' => $exception->getMessage(),
             ]);

@@ -102,7 +102,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
      *
      * A diferencia de existsByEmail() —que es una búsqueda de usuario y por eso
      * devuelve false si falla—, aquí un fallo se devuelve como **null**
-     * ("no se pudo comprobar"). Ver UsernameAvailabilityInterface: leer un 500
+     * ("não foi possível comprobar"). Ver UsernameAvailabilityInterface: leer un 500
      * como "login libre" haría proponer al generador un login ya ocupado.
      */
     public function loginEnUso(string $login, ?string $empresa, Subsystem $subsystem): ?bool
@@ -125,7 +125,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             // RuntimeException se escapaba hacia el controlador en vez de
             // devolverse el null de «no comprobable» que promete el contrato.
         } catch (\Throwable $exception) {
-            $this->log('No se pudo comprobar la disponibilidad del login en Adagio', [
+            $this->log('Não foi possível comprobar la disponibilidad del login en Adagio', [
                 'login' => $login,
                 'error' => $exception->getMessage(),
             ]);
@@ -153,7 +153,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
     {
         $documento = $this->limpiarDocumento($userData['cpf'] ?? '');
 
-        // Idempotente: si ya existe un propietario con ese documento, se reutiliza.
+        // Idempotente: si já existe un propietario con ese documento, se reutiliza.
         $existente = $this->mapearPropietarioRaw(
             $this->request($subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento]),
         );
@@ -163,7 +163,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
                 credencialUsuario: $existente['email'] ?? $userData['usuario'],
                 externalAccountId: (string) $existente['id'],
                 estado: 'activo',
-                mensaje: 'Usuario ya existía en Adagio, se reutilizó',
+                mensaje: 'Usuário já existia no Adagio; a conta foi reutilizada',
                 raw: $existente,
             );
         }
@@ -173,7 +173,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
         if (! $email) {
             return SubsystemOperationResult::fail(
-                'No se pudo determinar el email a crear en Adagio: indica la empresa del usuario, configura api_config.dominio del subsistema o email_personal del usuario',
+                'Não foi possível determinar el email a crear en Adagio: indica la empresa del usuario, configura api_config.dominio del subsistema o email_personal del usuario',
             );
         }
 
@@ -226,7 +226,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
             if ($email === null) {
                 return SubsystemOperationResult::fail(
-                    'No se pudo determinar el email del propietario en Adagio: la credencial no incluye dominio y api_config.dominio no está configurado',
+                    'Não foi possível determinar el email del propietario en Adagio: la credencial no incluye dominio y api_config.dominio no está configurado',
                 );
             }
 
@@ -283,7 +283,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         }
 
         $mensaje = match ($response->status()) {
-            404 => 'Usuario no encontrado en Adagio (documento y email deben existir ambos)',
+            404 => 'Usuário não encontrado em Adagio (documento y email deben existir ambos)',
             403 => $activar
                 ? 'Adagio no pudo activar: el usuario no está desactivado'
                 : 'Adagio no pudo desactivar: el usuario ya está desactivado',
@@ -309,7 +309,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
     public function getUserStatus(UserSubsystemAccount $account): SubsystemOperationResult
     {
-        // La relación del modelo se llama user(); gestorUser no existe y
+        // La relación del modelo se llama user(); gestorUser não existe y
         // devolvía siempre null, de ahí el "Falta el CPF" en cada confirmación.
         $documento = $this->limpiarDocumento((string) ($account->user?->cpf ?? ''));
 
@@ -335,7 +335,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         if (empty($usuario)) {
             return SubsystemOperationResult::ok(
                 estado: 'suspendido',
-                mensaje: 'Usuario no encontrado en Adagio',
+                mensaje: 'Usuário não encontrado em Adagio',
                 raw: $response->json() ?? [],
             );
         }
@@ -525,7 +525,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             ->post('kliosAnalise/login');
 
         if ($response->failed() || empty($response->json('token'))) {
-            throw new RuntimeException('[Adagio] No se pudo autenticar: '.$response->body());
+            throw new RuntimeException('[Adagio] Não foi possível autenticar: '.$response->body());
         }
 
         return $response->json('token');

@@ -29,7 +29,7 @@ class UserSuspensionService
     /**
      * Localiza al usuario por CPF o por login, que es como llega desde la API.
      *
-     * firstOrFail() a propósito: si no existe, la API responde 404, que es
+     * firstOrFail() a propósito: si não existe, la API responde 404, que es
      * más útil que un 500.
      *
      * @param  array{cpf?: ?string, usuario?: ?string}  $payload

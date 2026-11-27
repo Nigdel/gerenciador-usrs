@@ -26,7 +26,7 @@ class AuditService
     | Nombres en `recurso.accion`, en minúsculas y con punto. El prefijo dice
     | qué se tocó y el verbo qué se le hizo, que es como se busca después en un
     | log. El login fallido es el único que no encaja: no hay recurso al que
-    | atribuirlo, porque el usuario todavía no existe.
+    | atribuirlo, porque el usuario todavía não existe.
     */
 
     public const LOGIN_FALLIDO = 'auth.login.failed';

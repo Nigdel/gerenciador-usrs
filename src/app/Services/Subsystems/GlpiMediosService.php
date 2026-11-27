@@ -333,7 +333,7 @@ class GlpiMediosService extends GlpiService
                     ->withHeaders(['Accept' => '*/*'])
                     ->get("/Document/{$documentoId}", ['alt' => 'media']);
             } catch (Throwable $exception) {
-                $this->log('No se pudo descargar un documento de GLPI', [
+                $this->log('Não foi possível descargar un documento de GLPI', [
                     'documento' => $documentoId,
                     'error' => $exception->getMessage(),
                 ]);
@@ -424,7 +424,7 @@ class GlpiMediosService extends GlpiService
         try {
             $response = $this->http($subsistema)->get('/Document/'.$id);
         } catch (Throwable $exception) {
-            $this->log('No se pudo leer un documento de GLPI', [
+            $this->log('Não foi possível leer un documento de GLPI', [
                 'documento' => $id,
                 'error' => $exception->getMessage(),
             ]);
@@ -458,7 +458,7 @@ class GlpiMediosService extends GlpiService
         try {
             $response = $this->http($subsistema)->get('/'.$tipo.'/'.$id);
         } catch (Throwable $exception) {
-            $this->log('No se pudo comprobar la atribución de un medio en GLPI', [
+            $this->log('Não foi possível comprobar la atribución de un medio en GLPI', [
                 'tipo' => $tipo,
                 'id' => $id,
                 'error' => $exception->getMessage(),
@@ -753,7 +753,7 @@ class GlpiMediosService extends GlpiService
                 'expand_dropdowns' => 'true',
             ]);
         } catch (Throwable $exception) {
-            $this->log('No se pudo leer el detalle de un medio en GLPI', [
+            $this->log('Não foi possível leer el detalle de un medio en GLPI', [
                 'tipo' => $tipo,
                 'id' => $id,
                 'error' => $exception->getMessage(),

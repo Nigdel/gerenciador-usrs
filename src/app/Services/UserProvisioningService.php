@@ -20,7 +20,7 @@ use RuntimeException;
  *
  *  1. Consulta Adagio (proveedor de identidad) por CPF.
  *     - Si existe: reutiliza nombre_completo, email_personal y cpf ya cadastrados.
- *     - Si no existe: usa los datos del payload y propone un "usuario"
+ *     - Si não existe: usa los datos del payload y propone un "usuario"
  *       (login) validado contra Adagio (ver UsernameGeneratorService).
  *  2. Crea/actualiza el GestorUser local.
  *  3. Devuelve los subsistemas donde hay que darlo de alta, ya resueltos.
@@ -44,7 +44,7 @@ class UserProvisioningService
      * @param  array  $payload  Formato esperado:
      *                          [
      *                          'cpf' => '123.456.789-09',
-     *                          'nombre_completo' => 'Juan Carlos Perez Gomez', // requerido si no existe en Adagio
+     *                          'nombre_completo' => 'Juan Carlos Perez Gomez', // requerido si não existe en Adagio
      *                          'email_personal' => '...', 'telefono_personal' => '...', 'telefono_trabajo' => '...',
      *                          'direccion_particular' => '...', 'empresa' => 'Acme', 'password_general' => '...',
      *                          'subsistemas' => ['adagio', 'glpi', ...], // opcional: si falta, se usan todos los activos
@@ -84,7 +84,7 @@ class UserProvisioningService
         $encontradoEnAdagio = $adagio instanceof IdentityProviderInterface ? $adagio->findByCpf($cpf) : null;
 
         if ($encontradoEnAdagio) {
-            // El usuario ya existe en Adagio: se reutilizan sus datos como fuente de verdad.
+            // El usuario já existe en Adagio: se reutilizan sus datos como fuente de verdad.
             return array_merge($payload, [
                 'nombre_completo' => $encontradoEnAdagio['nombre_completo'] ?? $payload['nombre_completo'],
                 'email_personal' => $encontradoEnAdagio['email_personal'] ?? ($payload['email_personal'] ?? null),
@@ -93,9 +93,9 @@ class UserProvisioningService
             ]);
         }
 
-        // No existe en Adagio: se generan los datos a partir del payload y se propone login.
+        // Não existe en Adagio: se generan los datos a partir del payload y se propone login.
         if (empty($payload['nombre_completo']) || empty($payload['empresa'])) {
-            throw new ProvisioningException('nombre_completo y empresa son obligatorios cuando el CPF no existe en Adagio');
+            throw new ProvisioningException('nombre_completo y empresa son obligatorios cuando el CPF não existe en Adagio');
         }
 
         $propuesta = $this->proponerUsuario($payload);
@@ -371,7 +371,7 @@ class UserProvisioningService
 
         if (! $resultado->success) {
             return SubsystemOperationResult::fail(
-                $resultado->mensaje ?? 'No se pudo restablecer la contraseña.',
+                $resultado->mensaje ?? 'Não foi possível restablecer la contraseña.',
                 $resultado->raw ?? [],
             );
         }

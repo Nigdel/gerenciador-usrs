@@ -29,7 +29,7 @@ class EmailRemoteAccountEnumerator extends EmailService implements RemoteAccount
         $response = $this->http($subsystem)->get('/mailboxes', ['limit' => 200]);
 
         if ($response->failed()) {
-            throw new RuntimeException('No se pudo listar las casillas de correo del servicio de email (HTTP '.$response->status().').');
+            throw new RuntimeException('Não foi possível listar las casillas de correo del servicio de email (HTTP '.$response->status().').');
         }
 
         $mailboxes = $response->json();

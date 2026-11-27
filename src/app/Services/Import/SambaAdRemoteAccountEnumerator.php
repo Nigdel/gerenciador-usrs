@@ -39,14 +39,14 @@ class SambaAdRemoteAccountEnumerator extends SambaAdService implements RemoteAcc
 
             if (! $search) {
                 throw new RuntimeException(
-                    'No se pudo buscar en Samba AD: '.$this->ldapError($ldap),
+                    'Não foi possível buscar en Samba AD: '.$this->ldapError($ldap),
                 );
             }
 
             $entries = @ldap_get_entries($ldap, $search);
 
             if ($entries === false) {
-                throw new RuntimeException('No se pudo leer los resultados de Samba AD.');
+                throw new RuntimeException('Não foi possível leer los resultados de Samba AD.');
             }
 
             $cuentas = [];

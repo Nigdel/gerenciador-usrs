@@ -61,7 +61,7 @@ class EntraIdRemoteAccountEnumerator extends EntraIdService implements RemoteAcc
 
             if ($response->failed()) {
                 throw new RuntimeException(
-                    'No se pudo listar los usuarios de Entra ID'
+                    'Não foi possível listar los usuarios de Entra ID'
                     .($empresa ? " para la empresa '{$empresa}'" : '')
                     .' (HTTP '.$response->status().').',
                 );

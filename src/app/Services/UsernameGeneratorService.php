@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Propone el login/usuario para un usuario nuevo (que no existe en Adagio
+ * Propone el login/usuario para un usuario nuevo (que não existe en Adagio
  * por CPF), siguiendo la convención nombre.segundoApellido@empresa.com.br y,
  * si está ocupado, nombre.primerApellido@empresa.com.br.
  *
@@ -253,7 +253,7 @@ class UsernameGeneratorService
             return null;
         }
 
-        return 'No se pudo comprobar la disponibilidad del login en: '.implode(', ', $noVerificados)
+        return 'Não foi possível comprobar la disponibilidad del login en: '.implode(', ', $noVerificados)
             .'. Se propone igualmente, pero conviene confirmarlo antes de crear la cuenta.';
     }
 

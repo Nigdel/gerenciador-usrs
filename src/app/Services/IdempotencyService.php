@@ -169,7 +169,7 @@ class IdempotencyService
         if ($status === null) {
             report(new \RuntimeException("Fila de idempotencia {$fila->key} sin código de respuesta guardado."));
 
-            return new JsonResponse(['message' => 'No se pudo recuperar la respuesta de la petición anterior.'], 500);
+            return new JsonResponse(['message' => 'Não foi possível recuperar la respuesta de la petición anterior.'], 500);
         }
 
         // Los bytes guardados se vuelven a enviar tal cual, con setContent() y

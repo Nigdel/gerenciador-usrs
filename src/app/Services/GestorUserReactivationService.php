@@ -82,7 +82,7 @@ class GestorUserReactivationService
                 ->firstOrFail();
 
             if (! $usuario->estaSuspendido()) {
-                throw new ProvisioningException('El gestor no está suspendido.');
+                throw new ProvisioningException('O gestor não está suspenso.');
             }
 
             // La fecha se vuelve a comprobar dentro del lock cuando el que

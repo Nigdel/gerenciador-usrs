@@ -230,7 +230,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
      * Flujo: buscar por sAMAccountName en todo el dominio -> si existe, se
      * devuelven los datos de esa cuenta para que se provisione el
      * UserSubsystemAccount (no se modifica nada en el directorio).
-     * Si no existe: add (cuenta deshabilitada) -> set unicodePwd -> habilitar (512).
+     * Si não existe: add (cuenta deshabilitada) -> set unicodePwd -> habilitar (512).
      * Si algún paso posterior al add falla, se elimina la cuenta parcial.
      */
     public function createUser(array $userData, Subsystem $subsystem): SubsystemOperationResult
@@ -290,7 +290,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
             if (! @ldap_add($ldap, $userDn, $entry)) {
                 $error = $this->ldapError($ldap);
 
-                // Carrera o rechazo por "ya existe": se vuelve a buscar desde la raíz.
+                // Carrera o rechazo por "já existe": se vuelve a buscar desde la raíz.
                 // Solo se reutiliza si la cuenta existe de verdad por sAMAccountName.
                 $existente = $this->buscarPorSam($ldap, $baseDn, $samAccountName);
                 if ($existente !== null) {
@@ -308,7 +308,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
                 @ldap_delete($ldap, $userDn); // rollback
 
                 return SubsystemOperationResult::fail(
-                    "Usuario creado pero no se pudo fijar la contraseña (se revirtió la creación): {$error}"
+                    "Usuario creado pero não foi possível fijar la contraseña (se revirtió la creación): {$error}"
                 );
             }
 
@@ -318,7 +318,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
                 @ldap_delete($ldap, $userDn); // rollback
 
                 return SubsystemOperationResult::fail(
-                    "No se pudo habilitar la cuenta (se revirtió la creación): {$error}"
+                    "Não foi possível habilitar la cuenta (se revirtió la creación): {$error}"
                 );
             }
 
@@ -349,7 +349,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
 
             if (! @ldap_mod_replace($ldap, $userDn, ['unicodePwd' => $this->encodePassword($newPassword)])) {
                 return SubsystemOperationResult::fail(
-                    'No se pudo resetear la contraseña en Samba AD: '.$this->ldapError($ldap)
+                    'Não foi possível resetear la contraseña en Samba AD: '.$this->ldapError($ldap)
                 );
             }
 
@@ -390,7 +390,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
 
             $search = @ldap_read($ldap, $userDn, '(objectClass=*)', ['userAccountControl']);
             if (! $search) {
-                return SubsystemOperationResult::fail('Usuario no encontrado en Samba AD');
+                return SubsystemOperationResult::fail('Usuário não encontrado em Samba AD');
             }
 
             $entries = @ldap_get_entries($ldap, $search);
@@ -425,7 +425,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
 
             if (! @ldap_delete($ldap, $userDn)) {
                 return SubsystemOperationResult::fail(
-                    'No se pudo eliminar el usuario en Samba AD: '.$this->ldapError($ldap)
+                    'Não foi possível eliminar el usuario en Samba AD: '.$this->ldapError($ldap)
                 );
             }
 
@@ -509,7 +509,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
 
             if (! @ldap_mod_replace($ldap, $nuevoDn, ['cn' => $nombre])) {
                 return SubsystemOperationResult::fail(
-                    'No se pudo actualizar el CN en Samba AD: '.$this->ldapError($ldap),
+                    'Não foi possível actualizar el CN en Samba AD: '.$this->ldapError($ldap),
                 );
             }
 
@@ -565,7 +565,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
             if ($caCertPath !== '') {
                 if (! is_readable($caCertPath)) {
                     throw new RuntimeException(
-                        "El certificado CA '{$caCertPath}' no existe o no es legible por el usuario del proceso PHP."
+                        "El certificado CA '{$caCertPath}' não existe o no es legible por el usuario del proceso PHP."
                     );
                 }
                 ldap_set_option(null, LDAP_OPT_X_TLS_CACERTFILE, $caCertPath);
@@ -580,7 +580,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
         $ldap = @ldap_connect($ldapUri);
         if (! $ldap) {
             throw new RuntimeException(
-                "No se pudo conectar al DC Active Directory: {$host} (URI: '{$ldapUri}', longitud: ".strlen($ldapUri).')'
+                "Não foi possível conectar al DC Active Directory: {$host} (URI: '{$ldapUri}', longitud: ".strlen($ldapUri).')'
             );
         }
 
@@ -603,7 +603,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
 
     /**
      * Busca una cuenta de usuario por sAMAccountName desde $baseDn (raíz del
-     * dominio) y devuelve sus datos normalizados, o null si no existe.
+     * dominio) y devuelve sus datos normalizados, o null si não existe.
      *
      * El sAMAccountName es único en todo el dominio, por eso la búsqueda no se
      * limita a una OU. El DN devuelto es el real, estén donde estén (Usuarios, Users...).

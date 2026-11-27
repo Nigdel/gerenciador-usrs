@@ -19,7 +19,7 @@ use Throwable;
  *
  * Un fallo puntual no detiene al resto: cada subsistema se prueba dentro de su
  * propio try/catch, porque un Adagio caído no debe impedir saber que GLPI
- * responde. Un subsistema que no se pudo probar NO se cuenta como conexión
+ * responde. Un subsistema que não foi possível probar NO se cuenta como conexión
  * fallida, sino como no probada: `last_connection_test_*` guarda lo que la
  * última prueba real dio, y un driver inexistente o que no admite pruebas no
  * debe sobrescribir ese dato con un `false` que nadie midió.
@@ -74,7 +74,7 @@ class SubsystemsTestConection
         }
 
         $mensaje = $resultado->mensaje
-            ?: ($resultado->success ? 'Conexión exitosa' : 'No se pudo completar la prueba de conexión.');
+            ?: ($resultado->success ? 'Conexão bem-sucedida' : 'Não foi possível completar la prueba de conexión.');
 
         $this->registrarResultado($subsistema, $resultado->success, $mensaje);
 

@@ -22,7 +22,7 @@ class SubsystemServiceRegistry
         $drivers = config('subsystems.drivers', []);
 
         if (! isset($drivers[$slug])) {
-            throw new InvalidArgumentException("No existe un driver registrado para el subsistema [{$slug}]");
+            throw new InvalidArgumentException("Não existe un driver registrado para el subsistema [{$slug}]");
         }
 
         $service = App::make($drivers[$slug]);

@@ -51,7 +51,7 @@ class GlpiRemoteAccountEnumerator extends GlpiService implements RemoteAccountEn
             $detalle = $this->http($subsystem)->get('/User/'.$id);
 
             if ($detalle->failed()) {
-                $this->log('Import GLPI: no se pudo leer el detalle del usuario; se omite', ['id' => $id]);
+                $this->log('Import GLPI: não foi possível leer el detalle del usuario; se omite', ['id' => $id]);
 
                 continue;
             }
@@ -102,7 +102,7 @@ class GlpiRemoteAccountEnumerator extends GlpiService implements RemoteAccountEn
             }
 
             if ($response->failed()) {
-                throw new RuntimeException('No se pudo listar los usuarios de GLPI (HTTP '.$response->status().').');
+                throw new RuntimeException('Não foi possível listar los usuarios de GLPI (HTTP '.$response->status().').');
             }
 
             $lote = $response->json();

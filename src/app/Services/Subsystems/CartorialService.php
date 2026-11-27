@@ -352,7 +352,7 @@ class CartorialService extends BaseSubsystemService implements SubsystemConnecti
             ->post('kliosAnalise/login');
 
         if ($response->failed() || empty($response->json('token'))) {
-            throw new RuntimeException('[Cartorial] No se pudo autenticar: '.$response->body());
+            throw new RuntimeException('[Cartorial] Não foi possível autenticar: '.$response->body());
         }
 
         return $response->json('token');

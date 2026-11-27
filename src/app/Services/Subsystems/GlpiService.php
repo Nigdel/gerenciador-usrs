@@ -88,7 +88,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
 
     public function createUser(array $userData, Subsystem $subsystem): SubsystemOperationResult
     {
-        // Idempotente: si ya existe un login igual en GLPI, se reutiliza en vez de duplicar.
+        // Idempotente: si já existe un login igual en GLPI, se reutiliza en vez de duplicar.
         $existente = $this->http($subsystem)->get('/search/User', [
             'criteria[0][field]' => 1,
             'criteria[0][searchtype]' => 'contains',
@@ -103,7 +103,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
 
             if ($detalle->failed()) {
                 return SubsystemOperationResult::fail(
-                    'No se pudo verificar el estado del usuario existente en GLPI',
+                    'Não foi possível verificar el estado del usuario existente en GLPI',
                     $detalle->json() ?? [],
                 );
             }
@@ -117,8 +117,8 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
                 externalAccountId: $externalAccountId,
                 estado: $estado,
                 mensaje: $estado === 'borrado'
-                    ? 'Usuario ya existía en GLPI, pero está borrado'
-                    : 'Usuario ya existía en GLPI, se reutilizó',
+                    ? 'Usuário já existia no GLPI, mas está excluído'
+                    : 'Usuário já existia no GLPI; a conta foi reutilizada',
                 raw: array_merge($existente->json() ?? [], ['detalle' => $detalle->json() ?? []]),
             );
         }
@@ -155,7 +155,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo suspender el usuario en GLPI', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível suspender el usuario en GLPI', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'suspendido', raw: $response->json() ?? []);
@@ -168,7 +168,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo reactivar el usuario en GLPI', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível reactivar el usuario en GLPI', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo', raw: $response->json() ?? []);
@@ -181,7 +181,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo deshabilitar el usuario en GLPI', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível deshabilitar el usuario en GLPI', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'deshabilitado', raw: $response->json() ?? []);
@@ -200,7 +200,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo eliminar el usuario en GLPI', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível eliminar el usuario en GLPI', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'eliminado', raw: $response->json() ?? []);
@@ -211,7 +211,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
         $response = $this->http($account->subsystem)->get('/User/'.$account->external_account_id);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo consultar el estado en GLPI', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível consultar el estado en GLPI', $response->json() ?? []);
         }
 
         if ((int) $response->json('is_deleted') === 1) {
@@ -233,7 +233,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
         $consulta = $this->http($subsystem)->get('/User/'.$externalAccountId);
 
         if ($consulta->failed()) {
-            return SubsystemOperationResult::fail('No se pudo consultar el usuario en GLPI', $consulta->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível consultar el usuario en GLPI', $consulta->json() ?? []);
         }
 
         $comentarioActual = (string) $consulta->json('comment', '');
@@ -247,7 +247,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
         $response = $this->http($subsystem)->put('/User/'.$externalAccountId, ['input' => ['comment' => $comentarioNuevo]]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo registrar el CPF en GLPI', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível registrar el CPF en GLPI', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(mensaje: 'CPF registrado en GLPI');
@@ -266,7 +266,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo restablecer la contraseña en GLPI', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível restablecer la contraseña en GLPI', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(raw: $response->json() ?? []);
@@ -313,7 +313,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
                 'range' => '0-20',
             ]);
         } catch (\Throwable $exception) {
-            $this->log('No se pudo comprobar la disponibilidad del login en GLPI', [
+            $this->log('Não foi possível comprobar la disponibilidad del login en GLPI', [
                 'login' => $login,
                 'error' => $exception->getMessage(),
             ]);

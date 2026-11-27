@@ -111,7 +111,7 @@ class AccountReactivationService
         }
 
         // Cuando el subsistema devuelve un id nuevo (Chatwoot recrea al agente
-        // cuando ya no existe) se apunta antes de confirmar: la confirmación
+        // cuando ya não existe) se apunta antes de confirmar: la confirmación
         // se consulta sobre ese id.
         if (! blank($resultado->externalAccountId)) {
             $cuenta->external_account_id = $resultado->externalAccountId;

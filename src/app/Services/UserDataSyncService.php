@@ -20,7 +20,7 @@ use Throwable;
  * nombre disparase una sorpresa que nadie pidió.
  *
  * A diferencia de la suspensión, la baja y el reset, aquí **no se confirma**
- * contra el subsistema con getUserStatus(): no existe un estado que comprobar
+ * contra el subsistema con getUserStatus(): não existe un estado que comprobar
  * después de actualizar el nombre de alguien. La confirmación de que la
  * operación ocurrió es la propia respuesta del driver.
  *
@@ -80,7 +80,7 @@ class UserDataSyncService
         $servicio = $this->resolver($cuenta);
 
         if ($servicio === null) {
-            return $this->resultado($cuenta, false, 'No hay ningún driver registrado para el subsistema '.$subsistema->slug.'.');
+            return $this->resultado($cuenta, false, 'Não há nenhum driver registrado para o subsistema '.$subsistema->slug.'.');
         }
 
         // No se informa como fallo: el subsistema nunca iba a aceptar la

@@ -55,7 +55,7 @@ class UserOffboardingService
     public function validarBaja(GestorUser $gestorUser): void
     {
         if ($gestorUser->estaDadoDeBaja()) {
-            throw new ProvisioningException('El usuario ya está dado de baja.');
+            throw new ProvisioningException('O usuário já está desligado.');
         }
 
         if ($gestorUser->estaSuspendido()) {
@@ -73,7 +73,7 @@ class UserOffboardingService
     public function validarReactivacion(GestorUser $gestorUser): void
     {
         if (! $gestorUser->estaDadoDeBaja()) {
-            throw new ProvisioningException('El usuario no está dado de baja.');
+            throw new ProvisioningException('O usuário não está desligado.');
         }
     }
 
@@ -112,13 +112,13 @@ class UserOffboardingService
         // Una cuenta ya borrada no tiene nada que deshabilitar. No se cuenta
         // como fallo: el objetivo (que no exista acceso) ya se cumple.
         if ($cuenta->estado === SubsystemAccountStatus::Borrado) {
-            return $this->resultado($cuenta, true, 'La cuenta ya estaba eliminada en el subsistema.');
+            return $this->resultado($cuenta, true, 'A conta já estava excluída no subsistema.');
         }
 
         $servicio = $this->resolver($cuenta);
 
         if ($servicio === null) {
-            return $this->resultado($cuenta, false, 'No hay ningún driver registrado para el subsistema '.$subsistema->slug.'.');
+            return $this->resultado($cuenta, false, 'Não há nenhum driver registrado para o subsistema '.$subsistema->slug.'.');
         }
 
         try {
@@ -130,13 +130,13 @@ class UserOffboardingService
         }
 
         if (! $resultado->success) {
-            return $this->resultado($cuenta, false, $resultado->mensaje ?? 'El subsistema no deshabilitó la cuenta.');
+            return $this->resultado($cuenta, false, $resultado->mensaje ?? 'O subsistema não desabilitou a conta.');
         }
 
         $confirmacion = $this->confirmaciones->confirmar($servicio, $cuenta, ['deshabilitado', 'suspendido'], $resultado->estado);
 
         if (! $confirmacion['confirmado']) {
-            return $this->resultado($cuenta, false, $this->mensajeDeConfirmacion('El subsistema no confirmó que la cuenta quedara deshabilitada.', $confirmacion['detalle']));
+            return $this->resultado($cuenta, false, $this->mensajeDeConfirmacion('O subsistema não confirmou que a conta ficou desabilitada.', $confirmacion['detalle']));
         }
 
         // Se marca 'borrado' y no 'deshabilitado' porque para el usuario final
@@ -150,7 +150,7 @@ class UserOffboardingService
             'meta' => $resultado->raw,
         ]);
 
-        return $this->resultado($cuenta, true, 'Cuenta deshabilitada en el subsistema.');
+        return $this->resultado($cuenta, true, 'Conta desabilitada no subsistema.');
     }
 
     /**
@@ -170,7 +170,7 @@ class UserOffboardingService
         $servicio = $this->resolver($cuenta);
 
         if ($servicio === null) {
-            return $this->resultado($cuenta, false, 'No hay ningún driver registrado para el subsistema '.$cuenta->subsystem?->slug.'.');
+            return $this->resultado($cuenta, false, 'Não há nenhum driver registrado para o subsistema '.$cuenta->subsystem?->slug.'.');
         }
 
         try {
@@ -182,13 +182,13 @@ class UserOffboardingService
         }
 
         if (! $resultado->success) {
-            return $this->resultado($cuenta, false, $resultado->mensaje ?? 'El subsistema no deshabilitó la cuenta.');
+            return $this->resultado($cuenta, false, $resultado->mensaje ?? 'O subsistema não desabilitou a conta.');
         }
 
         $confirmacion = $this->confirmaciones->confirmar($servicio, $cuenta, ['deshabilitado', 'suspendido'], $resultado->estado);
 
         if (! $confirmacion['confirmado']) {
-            return $this->resultado($cuenta, false, $this->mensajeDeConfirmacion('El subsistema no confirmó que la cuenta quedara deshabilitada.', $confirmacion['detalle']));
+            return $this->resultado($cuenta, false, $this->mensajeDeConfirmacion('O subsistema não confirmou que a conta ficou desabilitada.', $confirmacion['detalle']));
         }
 
         $cuenta->update([
@@ -213,7 +213,7 @@ class UserOffboardingService
         $servicio = $this->resolver($cuenta);
 
         if ($servicio === null) {
-            return $this->resultado($cuenta, false, 'No hay ningún driver registrado para el subsistema '.$subsistema->slug.'.');
+            return $this->resultado($cuenta, false, 'Não há nenhum driver registrado para o subsistema '.$subsistema->slug.'.');
         }
 
         try {
@@ -225,7 +225,7 @@ class UserOffboardingService
         }
 
         if (! $resultado->success) {
-            return $this->resultado($cuenta, false, $resultado->mensaje ?? 'El subsistema no reactivó la cuenta.');
+            return $this->resultado($cuenta, false, $resultado->mensaje ?? 'O subsistema não reativou a conta.');
         }
 
         // Cuando el subsistema devuelve un externalAccountId se apunta el id
@@ -252,14 +252,14 @@ class UserOffboardingService
         $confirmacion = $this->confirmaciones->confirmar($servicio, $cuenta, ['activo'], $resultado->estado);
 
         if (! $confirmacion['confirmado']) {
-            return $this->resultado($cuenta, false, $this->mensajeDeConfirmacion('El subsistema no confirmó que la cuenta quedara activa.', $confirmacion['detalle']));
+            return $this->resultado($cuenta, false, $this->mensajeDeConfirmacion('O subsistema não confirmou que a conta ficou ativa.', $confirmacion['detalle']));
         }
 
         // atributosAlReactivar() (Fase 2.5) deja la cuenta en 'activo' y limpia
         // el rastro de la suspensión; se reutiliza en vez de repetirlo aquí.
         $cuenta->update($atributos);
 
-        return $this->resultado($cuenta, true, 'Cuenta reactivada en el subsistema.');
+        return $this->resultado($cuenta, true, 'Conta reativada no subsistema.');
     }
 
     /**

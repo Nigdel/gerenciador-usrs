@@ -76,7 +76,7 @@ class TermoService
 
         if ($dispositivo === null) {
             throw ValidationException::withMessages([
-                'item_id' => 'No se pudo leer el medio en el inventario de GLPI.',
+                'item_id' => 'Não foi possível leer el medio en el inventario de GLPI.',
             ]);
         }
 
@@ -230,7 +230,7 @@ class TermoService
 
         if ($ruta === false) {
             throw ValidationException::withMessages([
-                'pdf_firmado' => 'No se pudo guardar el PDF firmado.',
+                'pdf_firmado' => 'Não foi possível guardar el PDF firmado.',
             ]);
         }
 

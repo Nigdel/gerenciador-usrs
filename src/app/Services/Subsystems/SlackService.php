@@ -75,7 +75,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo reactivar el usuario en Slack', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível reactivar el usuario en Slack', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo', raw: $response->json() ?? []);
@@ -96,7 +96,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo deshabilitar el usuario en Slack', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível deshabilitar el usuario en Slack', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'deshabilitado', raw: $response->json() ?? []);
@@ -113,7 +113,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
      * El email es el userName del usuario SCIM — su identidad — así que no se
      * toca. Sin SCIM habilitado no hay nada que actualizar: el mismo criterio
      * que usan disableUser() y reactivateUser() para no llamar a un recurso que
-     * no existe.
+     * não existe.
      */
     public function updateUser(UserSubsystemAccount $account, array $userData): SubsystemOperationResult
     {
@@ -126,7 +126,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo actualizar el usuario en Slack', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível actualizar el usuario en Slack', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo', raw: $response->json() ?? []);
@@ -141,7 +141,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
         $response = $this->http($account->subsystem)->get('/scim/v1/Users/'.$account->external_account_id);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudo consultar el estado en Slack', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível consultar el estado en Slack', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: $response->json('active') ? 'activo' : 'deshabilitado', raw: $response->json() ?? []);
@@ -186,7 +186,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
                 'count' => 1,
             ]);
         } catch (\Throwable $exception) {
-            $this->log('No se pudo comprobar la disponibilidad del login en Slack', [
+            $this->log('Não foi possível comprobar la disponibilidad del login en Slack', [
                 'login' => $login,
                 'error' => $exception->getMessage(),
             ]);
