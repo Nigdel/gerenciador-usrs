@@ -12,7 +12,14 @@
         'borrado', 'eliminado' => ['icon-trash', 'account-status-deleted'],
         default => ['icon-ban', 'account-status-unknown'],
     };
-    $statusLabel = $statusValue === 'pendiente' ? 'Suspensión programada' : ucfirst($statusValue);
+    $statusLabel = match ($statusValue) {
+        'activo' => 'Ativo',
+        'pendiente' => 'Suspensão programada',
+        'deshabilitado' => 'Desabilitado',
+        'suspendido' => 'Suspenso',
+        'borrado', 'eliminado' => 'Excluído',
+        default => ucfirst($statusValue),
+    };
 @endphp
 
 <span class="inline-flex items-center justify-center {{ $color }}" title="{{ $statusLabel }}">

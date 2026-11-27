@@ -36,7 +36,7 @@
             @if ($fallos->isNotEmpty())
                 <div class="toast toast-error fixed top-4 right-4 z-50">
                     @foreach ($fallos as $result)
-                        <div>{{ $result['subsistema'] ?? 'Unknown' }}: {{ $result['mensaje'] }}</div>
+                        <div>{{ $result['subsistema'] ?? 'Desconhecido' }}: {{ $result['mensaje'] }}</div>
                     @endforeach
                 </div>
             @endif

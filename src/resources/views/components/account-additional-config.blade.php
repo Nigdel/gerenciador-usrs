@@ -6,7 +6,7 @@
     // sin asumir una forma concreta.
     $formatearValor = function ($valor) use (&$formatearValor): string {
         if (is_bool($valor)) {
-            return $valor ? 'Sí' : 'No';
+            return $valor ? 'Sim' : 'Não';
         }
 
         if ($valor === null || $valor === '') {

@@ -21,7 +21,7 @@ function initializeToasts() {
         const closeButton = document.createElement('button');
         closeButton.type = 'button';
         closeButton.className = 'toast-close';
-        closeButton.setAttribute('aria-label', 'Cerrar notificación');
+        closeButton.setAttribute('aria-label', 'Fechar notificação');
         closeButton.textContent = '×';
 
         let timeoutId;
