@@ -63,7 +63,7 @@ class DashboardPageTest extends TestCase
             ->assertSee('27/10/2026')
             ->assertSee(route('gestor-users.show', $gestorUser))
             ->assertSee(route('gestor-users.reactivate-manager', $gestorUser))
-            ->assertSee('Reactivar');
+            ->assertSee('Reativar');
     }
 
     public function test_el_dashboard_no_ofrece_reactivar_a_quien_no_puede_hacerlo(): void

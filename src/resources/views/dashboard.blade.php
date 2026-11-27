@@ -37,9 +37,10 @@
                 </div>
                 <div class="p-5">
                     <div class="space-y-3">
+                        @php($rotulosStatus = ['activo' => 'Ativo', 'suspendido' => 'Suspenso', 'baja' => 'Desligado'])
                         @forelse($metrics['users']['by_status'] ?? [] as $status => $count)
                             <div class="flex justify-between items-center text-sm">
-                                <span class="text-[#68756d] capitalize">{{ $status }}</span>
+                                <span class="text-[#68756d]">{{ $rotulosStatus[$status] ?? $status }}</span>
                                 <span class="font-mono font-bold text-[#17211b]">{{ $count }}</span>
                             </div>
                         @empty
@@ -132,9 +133,9 @@
                         <div class="flex shrink-0 items-center gap-2">
                             <a class="inline-flex items-center justify-center rounded-lg border border-[#d9e2dc] bg-white px-4 py-2 text-sm font-bold text-[#17211b] transition hover:bg-[#f7faf8] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2" href="{{ $gestor['url'] }}">Ver ficha</a>
                             @if ($gestor['can_reactivate'])
-                                <form action="{{ $gestor['reactivate_url'] }}" method="POST" onsubmit="return confirm('¿Reactivar el gestor y las cuentas que estaban activas antes de la suspensión?');">
+                                <form action="{{ $gestor['reactivate_url'] }}" method="POST" onsubmit="return confirm('Reativar o gestor e as contas que estavam ativas antes da suspensão?');">
                                     @csrf
-                                    <button class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2" type="submit">Reactivar</button>
+                                    <button class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2" type="submit">Reativar</button>
                                 </form>
                             @endif
                         </div>
