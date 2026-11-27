@@ -276,8 +276,8 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
                 return SubsystemOperationResult::ok(
                     estado: $deseado,
                     mensaje: $activar
-                        ? 'El usuario ya estaba activo en Adagio'
-                        : 'El usuario ya estaba desactivado en Adagio',
+                        ? 'O usuário já estava ativo no Adagio'
+                        : 'O usuário já estava desativado no Adagio',
                 );
             }
         }

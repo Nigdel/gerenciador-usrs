@@ -118,7 +118,7 @@ class UsernameGeneratorService
         }
 
         throw new ProvisioningException(sprintf(
-            'Não foi encontrado ningún login libre para "%s" tras %d intentos. Revisa los homónimos existentes o indica el usuario manualmente.',
+            'Não foi encontrado nenhum login livre para "%s" após %d tentativas. Verifique os homônimos existentes ou informe o usuário manualmente.',
             $nombreCompleto,
             self::MAX_INTENTOS,
         ));

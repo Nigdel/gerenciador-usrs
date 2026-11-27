@@ -80,6 +80,11 @@ class SubsystemController extends Controller
     {
         $this->authorize('view', $subsystem);
 
+        if (! $subsystem->exists) {
+            $raw = $request->route('subsystem');
+            $subsystem = Subsystem::query()->findOrFail(is_object($raw) ? $raw->getRouteKey() : $raw);
+        }
+
         if ($subsystem->slug !== 'chatwoot') {
             return response()->json([
                 'message' => 'Este endpoint se aplica apenas ao Chatwoot.',

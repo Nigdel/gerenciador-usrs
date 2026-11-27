@@ -257,7 +257,7 @@ class TermoService
     {
         if (! $termo->permiteAnular()) {
             throw ValidationException::withMessages([
-                'motivo_anulacion' => 'Este termo ya não é possível anular.',
+                'motivo_anulacion' => 'Este termo já não pode ser anulado.',
             ]);
         }
 

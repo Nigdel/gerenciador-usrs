@@ -652,7 +652,7 @@ class GestorUserController extends Controller
         ?string $aviso = null,
     ): RedirectResponse {
         $mensaje = sprintf(
-            '%s (%d cuenta(s) en cola). El resultado aparecerá en esta misma ficha.',
+            '%s (%d conta(s) na fila). O resultado aparecerá nesta mesma ficha.',
             $operacion->tipo->aviso(),
             $operacion->cuentas()->count(),
         );

@@ -239,7 +239,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
         $comentarioActual = (string) $consulta->json('comment', '');
 
         if (str_contains($comentarioActual, 'CPF: '.$cpf)) {
-            return SubsystemOperationResult::ok(mensaje: 'CPF ya estaba registrado en GLPI');
+            return SubsystemOperationResult::ok(mensaje: 'CPF já estava registrado no GLPI');
         }
 
         $comentarioNuevo = trim($comentarioActual."\nCPF: ".$cpf);

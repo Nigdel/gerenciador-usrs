@@ -157,15 +157,15 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
 
         $mensaje = match (true) {
             ! $asignacion->success && ! $asignacionEquipos->success => $reutilizado
-                ? 'El agente ya existía en Chatwoot, pero não foi possível añadir a la caja de entrada ni a los equipos.'
+                ? 'O agente já existia no Chatwoot, mas não foi possível adicioná-lo à caixa de entrada nem às equipes.'
                 : 'Agente creado, pero não foi possível añadir a la caja de entrada ni a los equipos.',
             ! $asignacion->success => $reutilizado
-                ? 'El agente ya existía en Chatwoot, pero não foi possível añadir a la caja de entrada.'
+                ? 'O agente já existia no Chatwoot, mas não foi possível adicioná-lo à caixa de entrada.'
                 : 'Agente creado, pero não foi possível añadir a la caja de entrada.',
             ! $asignacionEquipos->success => $reutilizado
-                ? 'El agente ya existía en Chatwoot, pero não foi possível añadir a uno o más equipos.'
+                ? 'O agente já existia no Chatwoot, mas não foi possível adicioná-lo a uma ou mais equipes.'
                 : 'Agente creado, pero não foi possível añadir a uno o más equipos.',
-            default => $reutilizado ? 'El agente ya existía en Chatwoot, se reutilizó.' : null,
+            default => $reutilizado ? 'O agente já existia no Chatwoot; a conta foi reutilizada.' : null,
         };
 
         return SubsystemOperationResult::ok(

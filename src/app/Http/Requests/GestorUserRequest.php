@@ -31,8 +31,8 @@ class GestorUserRequest extends FormRequest
 
     public function rules(): array
     {
-        /** @var GestorUser|null $gestorUser */
         $gestorUser = $this->route('gestorUser');
+        $gestorUserId = $gestorUser instanceof GestorUser ? $gestorUser->id : $gestorUser;
 
         return [
             'nombre_completo' => ['required', 'string', 'max:255'],
@@ -41,9 +41,9 @@ class GestorUserRequest extends FormRequest
                 'string',
                 'max:20',
                 new Cpf,
-                Rule::unique('gestor_users', 'cpf')->ignore($gestorUser?->id),
+                Rule::unique('gestor_users', 'cpf')->ignore($gestorUserId),
             ],
-            'password_general' => [$gestorUser ? 'nullable' : 'required', 'string', 'min:8'],
+            'password_general' => [$gestorUserId ? 'nullable' : 'required', 'string', 'min:8'],
             'telefono_personal' => ['nullable', 'string', 'max:30'],
             'telefono_trabajo' => ['nullable', 'string', 'max:30'],
             'email_personal' => ['nullable', 'email', 'max:255'],
@@ -55,10 +55,10 @@ class GestorUserRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:255',
-                Rule::unique('gestor_users', 'usuario')->ignore($gestorUser?->id),
+                Rule::unique('gestor_users', 'usuario')->ignore($gestorUserId),
             ],
             'empresa' => ['required', 'string', 'max:255'],
-            'subsistemas' => [$gestorUser ? 'nullable' : 'required', 'array', 'min:1'],
+            'subsistemas' => [$gestorUserId ? 'nullable' : 'required', 'array', 'min:1'],
             'subsistemas.*' => [
                 'string',
                 Rule::exists('subsystems', 'slug')->where(fn ($query) => $query->where('activo', true)),
