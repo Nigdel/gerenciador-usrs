@@ -265,15 +265,15 @@ class ProvisioningOperationService
         $operacion = $fila->operacion()->first();
 
         if (! $operacion instanceof ProvisioningOperation) {
-            throw new ProvisioningException('La cuenta no pertenece a ninguna operación.');
+            throw new ProvisioningException('A conta não pertence a nenhuma operação.');
         }
 
         if ($fila->estado !== OperationAccountStatus::Error) {
-            throw new ProvisioningException('Solo se puede reintentar una cuenta que terminó con error.');
+            throw new ProvisioningException('Só é possível retentar uma conta que terminou com erro.');
         }
 
         if (! $operacion->estaTerminada()) {
-            throw new ProvisioningException('La operación todavía está em andamento: no hay nada que reintentar.');
+            throw new ProvisioningException('A operação ainda está em andamento: não há nada para retentar.');
         }
 
         $fila->update([
