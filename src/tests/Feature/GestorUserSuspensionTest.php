@@ -101,7 +101,7 @@ class GestorUserSuspensionTest extends TestCase
             // Desde la Fase 3.2 la respuesta habla de lo encolado, no de lo
             // hecho: en este punto los jobs ya han corrido en línea por
             // QUEUE_CONNECTION=sync, pero en producción no lo han hecho todavía.
-            ->assertSessionHas('success', 'La suspensión está en curso (2 cuenta(s) en cola). El resultado aparecerá en esta misma ficha.');
+            ->assertSessionHas('success', 'A suspensão está em andamento (2 conta(s) na fila). O resultado aparecerá nesta mesma ficha.');
 
         $this->assertSame(1, $email->user->operaciones()->count());
         $this->assertSame(OperationStatus::Completada, $email->user->operaciones()->sole()->estado);

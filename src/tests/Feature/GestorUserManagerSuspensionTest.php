@@ -108,9 +108,9 @@ class GestorUserManagerSuspensionTest extends TestCase
         $this->assertSame(SubsystemAccountStatus::Deshabilitado, $yaDeshabilitada->fresh()->estado);
         $this->get(route('gestor-users.show', $gestorUser))
             ->assertOk()
-            ->assertSee('Gestor suspendido')
+            ->assertSee('Gestor suspenso')
             ->assertSee($gestorUser->fresh()->fin_suspension_gestor->format('d/m/Y'))
-            ->assertSee('Reactivar gestor');
+            ->assertSee('Reativar gestor');
 
         $this->post(route('gestor-users.reactivate-manager', $gestorUser))
             ->assertRedirect(route('gestor-users.show', $gestorUser));
@@ -131,7 +131,7 @@ class GestorUserManagerSuspensionTest extends TestCase
 
         $this->get(route('gestor-users.show', $gestorUser))
             ->assertOk()
-            ->assertDontSee('Gestor suspendido');
+            ->assertDontSee('Gestor suspenso');
     }
 
     public function test_estado_del_gestor_no_cambia_si_falla_una_cuenta_y_se_conserva_la_captura_para_reintentar(): void

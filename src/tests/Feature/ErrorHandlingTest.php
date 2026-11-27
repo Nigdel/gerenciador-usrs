@@ -110,7 +110,7 @@ class ErrorHandlingTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())
             ->from(route('gestor-users.show', $this->usuario))
             ->post(route('gestor-users.offboard', $this->usuario), ['motivo_baja' => 'Renuncia'])
-            ->assertSessionHas('error', 'El usuario ya está dado de baja.');
+            ->assertSessionHas('error', 'O usuário já está desligado.');
     }
 
     public function test_el_409_no_se_convierte_en_502(): void
@@ -146,7 +146,7 @@ class ErrorHandlingTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())
             ->from(route('gestor-users.create'))
             ->post(route('gestor-users.store'), $this->payloadAltaValido())
-            ->assertSessionHas('error', 'Ocurrió un error inesperado. Inténtalo de nuevo o avisa a sistemas.');
+            ->assertSessionHas('error', 'Ocorreu um erro inesperado. Tente novamente ou avise o time de TI.');
 
         // El texto que no se enseñó sí tiene que estar en el log, o no habría
         // forma de averiguar qué pasó.
@@ -185,7 +185,7 @@ class ErrorHandlingTest extends TestCase
             // existe no va a funcionar nunca. Es un 422: los datos eran
             // válidos y la situación no lo permite.
             ->assertStatus(422)
-            ->assertJsonPath('message', 'No se encontró ningún usuario con el identificador indicado.');
+            ->assertJsonPath('message', 'Não foi encontrado nenhum usuário com o identificador informado.');
     }
 
     public function test_un_error_de_infraestructura_responde_502_en_la_api(): void

@@ -77,7 +77,7 @@ class ProvisioningOperationListTest extends TestCase
             ->get(route('operaciones.index'))
             ->assertOk()
             ->assertSee('Operações de Provisionamento')
-            ->assertSee('Alta')
+            ->assertSee('Cadastro')
             ->assertSee('Ana Silva');
     }
 

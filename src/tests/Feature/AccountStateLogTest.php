@@ -70,7 +70,7 @@ class AccountStateLogTest extends TestCase
         $this->assertSame('scheduler', $entrada->origen);
         $this->assertNull($entrada->actor_id);
         $this->assertSame('activo', $entrada->cambios['estado']['hasta']);
-        $this->assertStringContainsString('Crea la cuenta', $entrada->descripcion);
+        $this->assertStringContainsString('Cria a conta', $entrada->descripcion);
     }
 
     public function test_suspender_registra_el_cambio_de_estado_y_el_motivo(): void
@@ -180,7 +180,7 @@ class AccountStateLogTest extends TestCase
         $email->delete();
 
         $entrada = AccountStateLog::where('evento', AccountStateLog::DELETED)->sole();
-        $this->assertStringContainsString('Elimina la cuenta', $entrada->descripcion);
+        $this->assertStringContainsString('Exclui a conta', $entrada->descripcion);
 
         // SET NULL, no CASCADE: el alta sigue existiendo.
         $alta = AccountStateLog::where('evento', AccountStateLog::CREATED)->sole();
@@ -222,7 +222,7 @@ class AccountStateLogTest extends TestCase
             'nombre' => 'Adagio',
             'slug' => 'adagio',
             'api_url' => 'https://adagio.test',
-            'api_config' => ['email' => 'a@b.com', 'password' => 'secret'],
+            'api_config' => ['email' => 'a@b.com', 'password' => 'secret', 'entidad_default' => 'klios'],
             'activo' => true,
             'es_proveedor_identidad' => true,
         ]);

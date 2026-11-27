@@ -176,7 +176,7 @@ class ResetPasswordTest extends TestCase
         $siguiente = $this->followingRedirects()
             ->post(route('gestor-users.reset-password', $gestorUser))
             ->assertOk()
-            ->assertSee('Contraseña temporal');
+            ->assertSee('Senha temporária');
 
         $this->assertMatchesRegularExpression('/Klios#[0-9a-f]{8}!/', $siguiente->getContent());
 

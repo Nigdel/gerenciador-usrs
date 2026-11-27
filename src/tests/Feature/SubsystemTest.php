@@ -67,7 +67,7 @@ class SubsystemTest extends TestCase
 
         $this->get(route('subsystems.show', $subsystem))
             ->assertOk()
-            ->assertSee('Probar disponibilidad');
+            ->assertSee('Testar disponibilidade');
     }
 
     public function test_connection_button_is_available_for_chatwoot(): void
@@ -82,7 +82,7 @@ class SubsystemTest extends TestCase
 
         $this->get(route('subsystems.show', $subsystem))
             ->assertOk()
-            ->assertSee('Probar disponibilidad');
+            ->assertSee('Testar disponibilidade');
     }
 
     public function test_connection_button_is_available_for_multi_tenant_entra_id(): void
@@ -112,7 +112,7 @@ class SubsystemTest extends TestCase
 
         $this->get(route('subsystems.show', $subsystem))
             ->assertOk()
-            ->assertSee('Probar disponibilidad');
+            ->assertSee('Testar disponibilidade');
     }
 
     public function test_chatwoot_connection_can_be_tested(): void
@@ -167,8 +167,8 @@ class SubsystemTest extends TestCase
         $this->get(route('subsystems.show', $subsystem))
             ->assertOk()
             ->assertSee('Ana Pérez')
-            ->assertSee('Deshabilitar')
-            ->assertSee('Eliminar');
+            ->assertSee('Desabilitar')
+            ->assertSee('Excluir');
     }
 
     public function test_account_state_is_updated_only_when_subsystem_confirms_it(): void
@@ -204,7 +204,7 @@ class SubsystemTest extends TestCase
         $this->post(route('subsystems.accounts.action', [$subsystem, $account]), [
             'operation' => 'disable',
         ])->assertRedirect(route('subsystems.show', $subsystem))
-            ->assertSessionHas('error', 'El subsistema no confirmó el cambio de estado de la cuenta.');
+            ->assertSessionHas('error', 'O subsistema não confirmou a mudança de status da conta.');
 
         $this->assertDatabaseHas('user_subsystem_accounts', [
             'id' => $account->id,
@@ -508,7 +508,7 @@ class SubsystemTest extends TestCase
 
     public function test_deshabilitar_no_limpia_el_rastro_de_la_suspension(): void
     {
-        // Deshabilitar no viene de una suspensión nuestra: si la cuenta tenía
+        // Desabilitar no viene de una suspensión nuestra: si la cuenta tenía
         // datos de suspensión, se conservan para no perder la trazabilidad.
         $subsystem = Subsystem::create([
             'nombre' => 'GLPI',

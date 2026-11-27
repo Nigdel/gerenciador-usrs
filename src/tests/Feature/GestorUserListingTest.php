@@ -86,7 +86,7 @@ class GestorUserListingTest extends TestCase
 
         $this->get(route('gestor-users.index', ['q' => 'zzzzz']))
             ->assertOk()
-            ->assertSee('Ningún usuario coincide con el filtro.');
+            ->assertSee('Nenhum usuário corresponde ao filtro.');
     }
 
     /**
@@ -124,7 +124,7 @@ class GestorUserListingTest extends TestCase
         $this->get(route('gestor-users.index', ['estado' => 'suspendido']))
             ->assertOk()
             ->assertSee('Bruno Suspendido')
-            ->assertSee('Gestor suspendido')
+            ->assertSee('Gestor suspenso')
             ->assertDontSee('Ana Activa');
     }
 
@@ -241,7 +241,7 @@ class GestorUserListingTest extends TestCase
 
         $this->get(route('gestor-users.index'))
             ->assertOk()
-            ->assertSee('Suspendido')
+            ->assertSee('Suspenso')
             ->assertSee('Atestado médico')
             ->assertSee('26/10/2026')
             ->assertSee('27/10/2026');

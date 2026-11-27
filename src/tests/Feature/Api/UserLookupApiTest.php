@@ -174,7 +174,7 @@ class UserLookupApiTest extends TestCase
         $this->conToken()
             ->getJson('/api/usuarios/consultar?cpf=12345678909')
             ->assertStatus(503)
-            ->assertJsonPath('message', 'No se pudo consultar el CPF en Adagio.');
+            ->assertJsonPath('message', 'Não foi possível consultar o CPF no Adagio.');
     }
 
     public function test_la_consulta_exige_la_ability_de_consultar_usuarios(): void

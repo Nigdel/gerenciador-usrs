@@ -294,9 +294,9 @@ class OffboardingTest extends TestCase
         // La ficha lo dice y ofrece la vuelta atrás.
         $this->get(route('gestor-users.show', $gestorUser))
             ->assertOk()
-            ->assertSee('Usuario dado de baja')
+            ->assertSee('Usuário desligado')
             ->assertSee('Fin de contrato')
-            ->assertSee('Reactivar usuario');
+            ->assertSee('Reativar usuário');
     }
 
     public function test_en_chatwoot_la_baja_le_quita_el_acceso_al_agente_y_la_reactivacion_se_lo_devuelve(): void
@@ -318,6 +318,8 @@ class OffboardingTest extends TestCase
             // de sus equipos.
             'https://chatwoot.test/api/v1/accounts/77/inbox_members' => Http::response([]),
             'https://chatwoot.test/api/v1/accounts/77/teams/4/team_members' => Http::response([]),
+            // La reactivación busca al agente por listado antes de devolverle acceso.
+            'https://chatwoot.test/api/v1/accounts/77/agents' => Http::response([['id' => 42]]),
             // El agente sigue existiendo, así que la reactivación solo tiene
             // que devolverle esos mismos accesos.
             'https://chatwoot.test/api/v1/accounts/77/agents/42' => Http::response(['id' => 42]),

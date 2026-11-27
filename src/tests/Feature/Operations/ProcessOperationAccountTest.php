@@ -192,7 +192,7 @@ class ProcessOperationAccountTest extends TestCase
         // but leaving the row pending would keep the operation 'in course'
         // forever.
         $this->assertSame(OperationAccountStatus::Error, $fila->estado);
-        $this->assertStringContainsString('ya no existe', (string) $fila->mensaje);
+        $this->assertStringContainsString('não existe mais', (string) $fila->mensaje);
         $this->assertSame(OperationStatus::Fallida, $operacion->fresh()->estado);
 
         Http::assertNothingSent();
@@ -213,7 +213,7 @@ class ProcessOperationAccountTest extends TestCase
         $fila->refresh();
 
         $this->assertSame(OperationAccountStatus::Error, $fila->estado);
-        $this->assertStringContainsString('ya no existe', (string) $fila->mensaje);
+        $this->assertStringContainsString('não existe mais', (string) $fila->mensaje);
         $this->assertSame(OperationStatus::Fallida, $operacion->fresh()->estado);
 
         Http::assertNothingSent();

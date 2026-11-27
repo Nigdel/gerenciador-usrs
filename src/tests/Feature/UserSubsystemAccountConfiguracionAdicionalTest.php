@@ -304,10 +304,10 @@ class UserSubsystemAccountConfiguracionAdicionalTest extends TestCase
 
         $this->get(route('gestor-users.show', $gestorUser))
             ->assertOk()
-            ->assertSee('Configuración adicional')
+            ->assertSee('Configuração adicional')
             ->assertSee('team_ids')
             ->assertSee('4, 8')
             ->assertSee('Super-Admin')
-            ->assertSee('Sí');
+            ->assertSee('Sim');
     }
 }

@@ -279,8 +279,8 @@ class GestorUserCartorialTest extends TestCase
         // propia pestaña.
         $html = $this->ficha($this->gestor());
 
-        $this->assertStringContainsString('Cuentas en subsistemas', $html);
-        $this->assertStringContainsString('Operaciones', $html);
+        $this->assertStringContainsString('Contas em subsistemas', $html);
+        $this->assertStringContainsString('Operações', $html);
         $this->assertStringContainsString('Histórico', $html);
     }
 
@@ -294,7 +294,7 @@ class GestorUserCartorialTest extends TestCase
         $panel = $this->panel($html, 'panel-cartorial');
 
         $this->assertStringContainsString('Identificação', $panel);
-        $this->assertStringNotContainsString('Cuentas en subsistemas', $panel);
+        $this->assertStringNotContainsString('Contas em subsistemas', $panel);
         $this->assertStringNotContainsString('Histórico', $panel);
     }
 

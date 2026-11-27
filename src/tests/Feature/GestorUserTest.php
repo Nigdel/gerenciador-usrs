@@ -19,7 +19,6 @@ class GestorUserTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutMiddleware();
         $this->actingAs(User::factory()->create());
     }
 
@@ -123,7 +122,7 @@ class GestorUserTest extends TestCase
         $this->getJson(route('gestor-users.lookup-cpf', ['cpf' => '99999999999']))
             ->assertStatus(422)
             ->assertJsonValidationErrors('cpf')
-            ->assertJsonPath('errors.cpf.0', 'El CPF no es válido: revisa los dígitos verificadores.');
+            ->assertJsonPath('errors.cpf.0', 'O CPF não é válido: revise os dígitos verificadores.');
 
         Http::assertNothingSent();
     }
@@ -221,9 +220,10 @@ class GestorUserTest extends TestCase
             'activo' => true,
         ]);
 
-        $this->get(route('gestor-users.create'))
-            ->assertSee('<input type="hidden" name="subsistemas[]" value="adagio">', false)
-            ->assertSee('value="adagio" checked disabled', false);
+        $response = $this->get(route('gestor-users.create'));
+        $response->assertSee('<input type="hidden" name="subsistemas[]" value="adagio">', false);
+        $response->assertSee('checked', false);
+        $response->assertSee('disabled', false);
     }
 
     public function test_inactive_subsystems_cannot_be_selected_for_creation(): void

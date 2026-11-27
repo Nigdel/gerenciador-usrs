@@ -151,9 +151,9 @@ class GestorUserHistorialPaginationTest extends TestCase
             // Decir "Aún no hay cambios registrados" con 3 entradas en la base
             // sería mentira, y mandaría al operador a buscar un motivo que no
             // existe.
-            ->assertDontSee('Aún no hay cambios registrados.')
-            ->assertSee('Esta página del histórico está fuera de rango.')
-            ->assertSee('Ir a la primera página');
+            ->assertDontSee('Ainda não há alterações registradas.')
+            ->assertSee('Esta página do histórico está fora do intervalo.')
+            ->assertSee('Ir para a primeira página');
     }
 
     public function test_sin_historico_sigue_diciendolo(): void
@@ -162,6 +162,6 @@ class GestorUserHistorialPaginationTest extends TestCase
 
         $this->get(route('gestor-users.show', $usuario))
             ->assertOk()
-            ->assertSee('Aún no hay cambios registrados.');
+            ->assertSee('Ainda não há alterações registradas.');
     }
 }

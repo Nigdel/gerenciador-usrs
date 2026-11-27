@@ -79,7 +79,7 @@ class TestAllSubsystemsConnectionTest extends TestCase
 
         $this->post(route('subsystems.test-connections'))
             ->assertRedirect(route('subsystems.index'))
-            ->assertSessionHas('success', 'Conectaron 2 de 2 subsistemas probados.');
+            ->assertSessionHas('success', 'Conectaram 2 de 2 subsistemas testados.');
 
         $this->assertTrue($sano->fresh()->last_connection_test_success);
         $this->assertTrue($otro->fresh()->last_connection_test_success);
@@ -98,7 +98,7 @@ class TestAllSubsystemsConnectionTest extends TestCase
 
         $this->post(route('subsystems.test-connections'))
             ->assertRedirect(route('subsystems.index'))
-            ->assertSessionHas('error', 'Sin conexión con roto.');
+            ->assertSessionHas('error', 'Sem conexão com roto.');
 
         $this->assertFalse($roto->fresh()->last_connection_test_success);
         $this->assertTrue($sano->fresh()->last_connection_test_success);
@@ -112,7 +112,7 @@ class TestAllSubsystemsConnectionTest extends TestCase
 
         $this->post(route('subsystems.test-connections'))
             ->assertRedirect(route('subsystems.index'))
-            ->assertSessionHas('warning', 'No hay subsistemas activos que probar.');
+            ->assertSessionHas('warning', 'Não há subsistemas ativos para testar.');
 
         Http::assertNothingSent();
     }

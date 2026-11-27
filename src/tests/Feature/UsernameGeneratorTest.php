@@ -245,7 +245,7 @@ class UsernameGeneratorTest extends TestCase
         }
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('No se encontró ningún login libre');
+        $this->expectExceptionMessage('Não foi encontrado nenhum login livre');
 
         $this->generar()->proponer('Juan Perez', 'klios');
     }
