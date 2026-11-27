@@ -51,26 +51,26 @@
 
         {{-- Cuentas en subsistemas --}}
         <div class="mt-8 border-t border-[#d9e2dc] pt-8">
-            <h2 class="mb-4 text-xl font-bold text-[#17211b]">Cuentas en subsistemas</h2>
+            <h2 class="mb-4 text-xl font-bold text-[#17211b]">Contas em subsistemas</h2>
             @if ($user->subsystemAccounts->isEmpty())
-                <div class="rounded-lg border border-dashed border-[#d9e2dc] bg-[#f7faf8] px-5 py-8 text-center text-sm text-[#68756d]">Este usuario no tiene cuentas vinculadas a subsistemas.</div>
+                <div class="rounded-lg border border-dashed border-[#d9e2dc] bg-[#f7faf8] px-5 py-8 text-center text-sm text-[#68756d]">Este usuário não tem contas vinculadas a subsistemas.</div>
             @else
                 <div class="overflow-x-auto rounded-xl border border-[#d9e2dc]">
                     <table class="min-w-full border-collapse text-left text-sm">
                         <thead class="border-b border-[#d9e2dc] bg-[#f7faf8] text-xs uppercase tracking-[0.06em] text-[#68756d]">
                             <tr>
                                 <th class="{{ $th }}">Subsistema</th>
-                                <th class="{{ $th }}">Usuario</th>
+                                <th class="{{ $th }}">Usuário</th>
                                 <th class="{{ $th }}">ID externo</th>
-                                <th class="{{ $th }}">Estado</th>
+                                <th class="{{ $th }}">Status</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-[#e8eee9]">
                             @foreach ($user->subsystemAccounts as $account)
                                 <tr class="align-middle transition hover:bg-[#f7faf8]">
-                                    <td class="px-4 py-3.5 font-bold text-[#17211b]">{{ $account->subsystem?->nombre ?: 'Subsistema no disponible' }}</td>
+                                    <td class="px-4 py-3.5 font-bold text-[#17211b]">{{ $account->subsystem?->nombre ?: 'Subsistema indisponível' }}</td>
                                     <td class="px-4 py-3.5 font-mono text-[#17211b]">{{ $account->credencial_usuario }}</td>
-                                    <td class="px-4 py-3.5 font-mono {{ !$account->external_account_id ? 'text-[#a3b0a8]' : 'text-[#17211b]' }}">{{ $account->external_account_id ?: 'No informado' }}</td>
+                                    <td class="px-4 py-3.5 font-mono {{ !$account->external_account_id ? 'text-[#a3b0a8]' : 'text-[#17211b]' }}">{{ $account->external_account_id ?: 'Não informado' }}</td>
                                     <td class="px-4 py-3.5">@include('components.account-status', ['status' => $account->estado])</td>
                                 </tr>
                             @endforeach

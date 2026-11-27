@@ -23,7 +23,7 @@
 
         @if ($errors->any())
             <div class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700" role="alert">
-                Revisa los campos destacados.
+                Revise os campos destacados.
             </div>
         @endif
 
@@ -38,7 +38,7 @@
                 </div>
 
                 <div class="">
-                    <label class="{{ $label }}" for="email">Email <span aria-hidden="true" class="text-red-500">*</span></label>
+                    <label class="{{ $label }}" for="email">E-mail <span aria-hidden="true" class="text-red-500">*</span></label>
                     <input type="email" name="email" id="email" class="{{ $input }}" value="{{ old('email') }}" required>
                     @error('email')<small class="{{ $err }}">{{ $message }}</small>@enderror
                 </div>
@@ -50,7 +50,7 @@
                 </div>
 
                 <div class="">
-                    <label class="{{ $label }}" for="password_confirmation">Confirmar Senha <span aria-hidden="true" class="text-red-500">*</span></label>
+                    <label class="{{ $label }}" for="password_confirmation">Confirmar senha <span aria-hidden="true" class="text-red-500">*</span></label>
                     <input type="password" name="password_confirmation" id="password_confirmation" class="{{ $input }}" required>
                 </div>
 

@@ -20,19 +20,19 @@
 
         @if ($users->isEmpty())
             <div class="grid gap-2 border border-dashed border-[#d9e2dc] px-6 py-11 text-center text-[#68756d]">
-                <strong class="text-[#17211b]">No hay usuarios registrados.</strong>
-                <span>Agrega el primero para comenzar.</span>
+                <strong class="text-[#17211b]">Nenhum usuário cadastrado.</strong>
+                <span>Adicione o primeiro para começar.</span>
             </div>
         @else
             <div class="overflow-x-auto rounded-lg border border-[#d9e2dc]">
                 <table class="min-w-full border-collapse text-left">
                     <thead class="bg-[#f7faf8] text-xs uppercase tracking-[0.04em] text-[#68756d]">
                         <tr>
-                            <th class="px-4 py-3.5 font-bold">Nombre</th>
+                            <th class="px-4 py-3.5 font-bold">Nome</th>
                             <th class="px-4 py-3.5 font-bold">E-mail</th>
                             <th class="px-4 py-3.5 font-bold">Empresa</th>
                             <th class="px-4 py-3.5 font-bold">Tipo</th>
-                            <th class="px-4 py-3.5 font-bold"><span class="sr-only">Acciones</span></th>
+                            <th class="px-4 py-3.5 font-bold"><span class="sr-only">Ações</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -49,10 +49,10 @@
                                             <a class="inline-flex min-h-9 items-center justify-center rounded-md bg-amber-500 px-3 py-2 text-sm font-bold text-white no-underline transition hover:bg-amber-600 focus:outline-none focus:ring-4 focus:ring-amber-500/25" href="{{ route('users.edit', $user) }}" aria-label="Editar {{ $user->name }}" title="Editar"><svg class="h-4 w-4" aria-hidden="true"><use href="#icon-edit"></use></svg><span class="sr-only">Editar</span></a>
                                         @endcan
                                         @can('delete', $user)
-                                            <form class="inline-flex" action="{{ route('users.destroy', $user) }}" method="POST" onsubmit="return confirm('¿Eliminar este usuario?');">
+                                            <form class="inline-flex" action="{{ route('users.destroy', $user) }}" method="POST" onsubmit="return confirm('Excluir este usuário?');">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button class="inline-flex min-h-9 items-center justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-bold text-white transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-600/25" type="submit" aria-label="Eliminar {{ $user->name }}" title="Eliminar"><svg class="h-4 w-4" aria-hidden="true"><use href="#icon-trash"></use></svg><span class="sr-only">Eliminar</span></button>
+                                                <button class="inline-flex min-h-9 items-center justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-bold text-white transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-600/25" type="submit" aria-label="Excluir {{ $user->name }}" title="Excluir"><svg class="h-4 w-4" aria-hidden="true"><use href="#icon-trash"></use></svg><span class="sr-only">Excluir</span></button>
                                             </form>
                                         @endcan
                                     </div>
