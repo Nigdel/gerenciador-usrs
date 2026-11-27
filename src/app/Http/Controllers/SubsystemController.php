@@ -220,7 +220,7 @@ class SubsystemController extends Controller
         }
 
         return $this->accountActionRedirect($request, $subsystem, $userSubsystemAccount)
-            ->with($result->success ? 'success' : 'error', $result->mensaje ?? ($result->success ? 'Operación completada.' : 'No se pudo completar la operación.'));
+            ->with($result->success ? 'success' : 'error', $result->mensaje ?? ($result->success ? 'Operação concluída.' : 'Não foi possível concluir a operação.'));
     }
 
     private function accountActionRedirect(Request $request, Subsystem $subsystem, UserSubsystemAccount $account): RedirectResponse
@@ -286,7 +286,7 @@ class SubsystemController extends Controller
             $service = $this->registry->resolve($subsystem->slug);
 
             if (! $service instanceof SubsystemConnectionInterface) {
-                throw new \InvalidArgumentException('Este subsistema no admite pruebas de conexión.');
+                throw new \InvalidArgumentException('Este subsistema não suporta testes de conexão.');
             }
 
             $result = $service->testConnection($subsystem);
