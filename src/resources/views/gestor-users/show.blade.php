@@ -21,7 +21,7 @@ $card = 'rounded-xl border border-[#d9e2dc] bg-white';
 
 // Operações aún abiertas (las consulta el polling de Alpine)
 $abiertas = $operaciones
-->filter(fn ($o) => ! $o->estaConcluída())
+->filter(fn ($o) => ! $o->estaTerminada())
 ->map(fn ($o) => ['url' => route('gestor-users.operaciones.show', [$gestorUser, $o->uuid])])
 ->values();
 
@@ -54,16 +54,16 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
                 <use href="#icon-arrow-left"></use>
             </svg><span class="sr-only">Voltar aos usuários</span></a>
             @can('update', $gestorUser)
-            <a class="{{ $btnSecondary }} {{ $btnIcon }}" href="{{ route('gestor-users.edit', $gestorUser) }}" aria-label="Editar datos de {{ $gestorUser->nombre_completo }}" title="Editar datos"><svg class="h-4 w-4" aria-hidden="true">
+            <a class="{{ $btnSecondary }} {{ $btnIcon }}" href="{{ route('gestor-users.edit', $gestorUser) }}" aria-label="Editar dados de {{ $gestorUser->nombre_completo }}" title="Editar dados"><svg class="h-4 w-4" aria-hidden="true">
                     <use href="#icon-edit"></use>
-                </svg><span class="sr-only">Editar datos</span></a>
+                </svg><span class="sr-only">Editar dados</span></a>
             @endcan
             @can('offboard', $gestorUser)
             <button type="button"
                 @click="showOffboard = ! showOffboard"
                 class="{{ $btnDanger }} {{ $btnIcon }}"
-                aria-label="Mostrar/ocultar sección de baja"
-                title="Mostrar/ocultar sección de baja">
+                aria-label="Mostrar/ocultar seção de baixa"
+                title="Mostrar/ocultar seção de baixa">
                 <svg class="h-4 w-4" aria-hidden="true">
                     <use href="#icon-user-minus"></use>
                 </svg>
@@ -455,7 +455,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
             <li class="px-4 py-3.5">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
                     <span class="font-bold text-[#17211b]">{{ $operacion->tipo->etiqueta() }}</span>
-                    @if ($operacion->estaConcluída())
+                    @if ($operacion->estaTerminada())
                     <span class="text-sm text-[#68756d]">{{ $operacion->estado->etiqueta() }} · {{ $operacion->resumen() }}</span>
                     @else
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700">
@@ -482,7 +482,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
                         @if ($cuenta->mensaje)
                         <span class="text-[#68756d]">— {{ $cuenta->mensaje }}</span>
                         @endif
-                        @if ($cuenta->estado->value === 'error' && $operacion->estaConcluída())
+                        @if ($cuenta->estado->value === 'error' && $operacion->estaTerminada())
                         {{-- Se autoriza con la ability del tipo de operación, igual
                                                  que el POST: el botón y el controlador no pueden
                                                  discrepar. --}}
@@ -515,13 +515,13 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
         @if ($historial->total() === 0)
         <div class="rounded-lg border border-dashed border-[#d9e2dc] bg-[#f7faf8] px-5 py-8 text-center text-sm text-[#68756d]">Ainda não há alterações registradas.</div>
         @else
-        {{-- Página fuera de rango: hay historial, pero no en esta página.
+        {{-- Página fora do intervalo: há histórico, mas não nesta página.
                      Decir aquí "Aún no hay cambios registrados" sería mentira: el
                      total va en cientos y el operador buscaría un motivo que no
                      existe. --}}
         <div class="rounded-lg border border-dashed border-[#d9e2dc] bg-[#f7faf8] px-5 py-8 text-center text-sm text-[#68756d]">
-            <p>Esta página del histórico está fuera de rango.</p>
-            <a class="mt-3 inline-flex font-bold text-emerald-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" href="{{ route('gestor-users.show', $gestorUser) }}">Ir a la primera página</a>
+            <p>Esta página do histórico está fora do intervalo.</p>
+            <a class="mt-3 inline-flex font-bold text-emerald-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" href="{{ route('gestor-users.show', $gestorUser) }}">Ir para a primeira página</a>
         </div>
         @endif
         @else
@@ -657,7 +657,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
 
     {{-- Suspender contas --}}
     @can('suspend', $gestorUser)
-    @if ($gestorUser->subsystemAccounts->isNãotEmpty())
+    @if ($gestorUser->subsystemAccounts->isNotEmpty())
     <div x-show="showSuspension"
         x-cloak
         x-transition
