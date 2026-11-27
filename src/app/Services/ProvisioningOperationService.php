@@ -235,7 +235,7 @@ class ProvisioningOperationService
         // Antes de despachar, no después: con QUEUE_CONNECTION=sync los jobs
         // corren dentro de este mismo bucle y cerrar() deja la operación en
         // Completada/Fallida. Marcarla EnCurso al final pisaría ese resultado
-        // y la operación se quedaría 'en curso' para siempre.
+        // y la operación se quedaría 'em andamento' para siempre.
         $operacion->forceFill(['estado' => OperationStatus::EnCurso])->save();
 
         $operacion->cuentas()
@@ -251,7 +251,7 @@ class ProvisioningOperationService
      * Solo se acepta una fila en 'error' de una operación ya terminada. Las
      * demás quedarían en un estado inconsistente: una fila correcta ya hizo su
      * trabajo y repetirla tocaría el subsistema por segunda vez, y una operación
-     * en curso ya tiene su propia cola —meter una fila dentro alteraría
+     * em andamento ya tiene su propia cola —meter una fila dentro alteraría
      * el orden con el que se resolveu y su resultado.
      *
      * `intentos` no se pone a cero a propósito: es el número de veces que se
@@ -273,7 +273,7 @@ class ProvisioningOperationService
         }
 
         if (! $operacion->estaTerminada()) {
-            throw new ProvisioningException('La operación todavía está en curso: no hay nada que reintentar.');
+            throw new ProvisioningException('La operación todavía está em andamento: no hay nada que reintentar.');
         }
 
         $fila->update([

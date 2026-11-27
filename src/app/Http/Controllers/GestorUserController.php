@@ -122,7 +122,7 @@ class GestorUserController extends Controller
             report($exception);
 
             return response()->json([
-                'message' => 'No se pudo consultar el CPF en Adagio.',
+                'message' => 'Não foi possível consultar o CPF no Adagio.',
             ], 503);
         }
 
@@ -147,7 +147,7 @@ class GestorUserController extends Controller
      * Se guarda el usuario y se propone el login de forma síncrona —una
      * consulta a Adagio y un INSERT, y el operador necesita la ficha ya
      * creada para poder redirigir— y se encola el alta en cada subsistema. La
-     * respuesta dice "en curso", nunca "creado": en este punto ninguna cuenta
+     * respuesta dice "em andamento", nunca "creado": en este punto ninguna cuenta
      * se ha tocado todavía.
      */
     public function store(GestorUserRequest $request): RedirectResponse
@@ -212,7 +212,7 @@ class GestorUserController extends Controller
         return view('gestor-users.show', [
             'gestorUser' => $gestorUser,
             // Solo se pueden vincular subsistemas activos en los que el gestor
-            // todavía no tiene cuenta: el alta de una cuenta es única por
+            // todavía não tem conta: el alta de una cuenta es única por
             // gestor y subsistema.
             'subsistemasDisponibles' => Subsystem::query()
                 ->activos()
@@ -357,7 +357,7 @@ class GestorUserController extends Controller
      * se encola una cuenta por job. El usuario **no** queda marcado de baja
      * todavía —eso ocurre cuando la operación se cierra sin errores, en
      * ProvisioningOperationService::cerrar()—, así que el mensaje dice
-     * "en curso" y no "dado de baja".
+     * "em andamento" y no "dado de baja".
      */
     public function offboard(OffboardGestorUserRequest $request, GestorUser $gestorUser): RedirectResponse
     {
@@ -642,7 +642,7 @@ class GestorUserController extends Controller
     /**
      * Redirección común de las cuatro acciones encoladas.
      *
-     * El mensaje es deliberadamente «en curso» y no «hecho»: en este punto
+     * El mensaje es deliberadamente «em andamento» y no «hecho»: en este punto
      * ningún subsistema se ha tocado todavía, y decir lo contrario sería
      * mentirle al operador sobre el estado real de sus cuentas.
      */
@@ -721,7 +721,7 @@ class GestorUserController extends Controller
      *
      * `password_general` queda fuera a propósito, y no solo por no escribir la
      * contraseña nueva: la anterior tampoco se puede registrar, porque en el
-     * modelo ya está hasheada y el hash es exactamente igual de secreto que la
+     * modelo já está hasheada y el hash es exactamente igual de secreto que la
      * clave. Anotarlo convertiría la bitácora en una segunda copia de la
      * credencial, solo que ilegible. Se anota que cambió, sin más.
      *

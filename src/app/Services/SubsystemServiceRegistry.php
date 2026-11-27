@@ -46,7 +46,7 @@ class SubsystemServiceRegistry
 
         if (! $subsystem) {
             throw new RuntimeException(
-                'No hay ningún subsistema marcado como es_proveedor_identidad=true (ej. Adagio) o está inactivo',
+                'Não há nenhum subsistema marcado como es_proveedor_identidad=true (ej. Adagio) o está inactivo',
             );
         }
 

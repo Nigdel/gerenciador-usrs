@@ -8,7 +8,7 @@ use RuntimeException;
 /**
  * Ya hay una operación sin terminar para este usuario (Sprint 1.4).
  *
- * Una operación en curso está tocando sus subsistemas ahora mismo. Encadenar
+ * Una operación em andamento está tocando sus subsistemas ahora mismo. Encadenar
  * otra sobre la misma persona no es solo ruido: dos jobs pueden llegar al mismo
  * subsistema a la vez y pelearse por la misma cuenta, y el que pierda deja el
  * estado local mintiendo sobre el remoto — que es exactamente la discrepancia

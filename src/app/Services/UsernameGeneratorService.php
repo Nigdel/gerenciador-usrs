@@ -118,7 +118,7 @@ class UsernameGeneratorService
         }
 
         throw new ProvisioningException(sprintf(
-            'No se encontró ningún login libre para "%s" tras %d intentos. Revisa los homónimos existentes o indica el usuario manualmente.',
+            'Não foi encontrado ningún login libre para "%s" tras %d intentos. Revisa los homónimos existentes o indica el usuario manualmente.',
             $nombreCompleto,
             self::MAX_INTENTOS,
         ));
@@ -168,7 +168,7 @@ class UsernameGeneratorService
             try {
                 $servicio = $this->registry->resolve($subsystem->slug);
             } catch (Throwable $exception) {
-                // Un slug sin driver no se puede consultar. No es un error del
+                // Un slug sin driver não é possível consultar. No es un error del
                 // alta: simplemente no aporta información.
                 Log::info('[gestor:username] sin driver registrado, se omite la comprobación', [
                     'subsistema' => $subsystem->slug,

@@ -19,7 +19,7 @@ interface RemoteAccountEnumerator
     /**
      * @return list<RemoteAccount>
      *
-     * @throws \RuntimeException si la plataforma no se puede consultar: "no
+     * @throws \RuntimeException si la plataforma não é possível consultar: "no
      *                           puedo listar" no es lo mismo que "no hay cuentas", así que se
      *                           lanza y el importador decide si abortar o continuar.
      */

@@ -280,7 +280,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
             if (str_contains($mensajeGraph, 'already exists') || str_contains($mensajeGraph, 'já existe')) {
                 return SubsystemOperationResult::fail(
-                    "Não foi possível crear '{$upn}' en Entra ID porque ese userPrincipalName ya está reservado. "
+                    "Não foi possível crear '{$upn}' en Entra ID porque ese userPrincipalName já está reservado. "
                     .'Si el usuario está en la papelera de reciclaje, restáurelo o elimínelo '
                     .'permanentemente antes de volver a crear la cuenta.',
                     $response->json() ?? [],

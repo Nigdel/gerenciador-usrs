@@ -43,7 +43,7 @@ class CatalogController extends Controller
             ? Subsystem::query()->find((int) $subsistema)
             : Subsystem::query()->where('slug', $subsistema)->first();
 
-        abort_if($subsystem === null, 404, 'Subsistema no encontrado.');
+        abort_if($subsystem === null, 404, 'Subsistema não encontrado.');
 
         return response()->json([
             ...$this->catalog->resumen($subsystem),

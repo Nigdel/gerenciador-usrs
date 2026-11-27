@@ -120,7 +120,7 @@ class UserProvisioningService
         $existente = GestorUser::query()->where('cpf', $datos['cpf'])->first();
 
         if ($existente && $existente->estado !== GestorUserStatus::Activo) {
-            throw new ProvisioningException('No se puede provisionar una cuenta para un gestor que no está activo.');
+            throw new ProvisioningException('Não é possível provisionar una cuenta para un gestor que no está activo.');
         }
 
         return GestorUser::updateOrCreate(
@@ -312,7 +312,7 @@ class UserProvisioningService
             ['motivo' => 'Restablecimiento de contraseña solicitado por el operador'],
         );
 
-        // El trabajo ya está hecho: no se encola nada y las filas nacen
+        // El trabajo já está hecho: no se encola nada y las filas nacen
         // 'pendiente' solo porque es lo que hace describir(). Escribirlas con
         // el resultado que acaba de devolver cada driver es lo que convierte
         // un registro decorativo en un registro fiel —y cierra la operación,

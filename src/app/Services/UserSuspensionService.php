@@ -94,7 +94,7 @@ class UserSuspensionService
      * sin tocar el subsistema; aquí se ejecuta.
      *
      * Sigue siendo síncrono a propósito: lo llama el scheduler desde el
-     * contenedor `scheduler`, que ya está fuera de la petición. Encolar desde
+     * contenedor `scheduler`, que já está fuera de la petición. Encolar desde
      * aquí no aportaría nada y partiría la confirmación en dos sitios.
      *
      * suspenderCuenta() no lanza excepciones, así que una cuenta con error no

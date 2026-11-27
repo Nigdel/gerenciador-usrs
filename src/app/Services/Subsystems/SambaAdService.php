@@ -298,7 +298,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
                 }
 
                 return SubsystemOperationResult::fail(
-                    "Error al crear usuario en Samba AD: {$error} (DN: {$userDn})"
+                    "Erro ao criar usuario en Samba AD: {$error} (DN: {$userDn})"
                 );
             }
 
@@ -690,7 +690,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
 
             $search = @ldap_read($ldap, $userDn, '(objectClass=*)', ['userAccountControl']);
             if (! $search) {
-                return SubsystemOperationResult::fail('Usuario no encontrado');
+                return SubsystemOperationResult::fail('Usuário não encontrado');
             }
 
             $entries = @ldap_get_entries($ldap, $search);
@@ -702,7 +702,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
 
             if (! @ldap_mod_replace($ldap, $userDn, ['userAccountControl' => (string) $newUac])) {
                 return SubsystemOperationResult::fail(
-                    'Error al actualizar userAccountControl: '.$this->ldapError($ldap)
+                    'Erro ao atualizar userAccountControl: '.$this->ldapError($ldap)
                 );
             }
 

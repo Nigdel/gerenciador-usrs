@@ -26,8 +26,8 @@
         'route' => $chatwootTeamsRoute,
         'empresa' => $chatwootEmpresa ?? null,
         'empresaSelector' => $chatwootEmpresaSelector ?? null,
-        'initialStatus' => $chatwootInitialStatus ?? 'Selecciona una empresa y marca Chatwoot.',
-        'emptyEmpresaMessage' => $chatwootEmptyEmpresaMessage ?? 'Selecciona una empresa y marca Chatwoot.',
+        'initialStatus' => $chatwootInitialStatus ?? 'Selecione uma empresa e marque o Chatwoot.',
+        'emptyEmpresaMessage' => $chatwootEmptyEmpresaMessage ?? 'Selecione uma empresa e marque o Chatwoot.',
         'selectedTeams' => array_map('strval', is_array($chatwootSelectedTeams ?? null) ? $chatwootSelectedTeams : []),
     ];
 @endphp

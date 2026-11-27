@@ -58,7 +58,7 @@ trait RespondeErroresDeProvisionado
             // infraestructura. Localizarlo usa firstOrFail(), así que sin esto
             // caía en el 502 de abajo y la integración leía «el servicio no
             // está disponible» cuando lo único que pasa es que el CPF no
-            // existe — que además no se puede arreglar reintentando.
+            // existe — que además não é possível arreglar reintentando.
             //
             // Solo aquí: en OperationController, un firstOrFail() sí debe
             // seguir siendo 404, porque una operación que não existe no se

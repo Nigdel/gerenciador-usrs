@@ -133,7 +133,7 @@ class ProcessOperationAccount implements ShouldQueue
             // dejar que el match la resuelva por defecto. El restablecimiento
             // de contraseña se registra como operación ya cerrada (Sprint 2.2),
             // nunca se encola: hay que entregar la contraseña temporal al
-            // operador, y eso no se puede hacer desde un worker. Si algún día
+            // operador, y eso não é possível hacer desde un worker. Si algún día
             // se encola una de estas, esta rama lo dirá en vez de dejar la fila
             // pendiente para siempre.
             OperationType::ResetPassword => [
@@ -189,7 +189,7 @@ class ProcessOperationAccount implements ShouldQueue
             return [
                 'subsistema' => $fila->subsistema,
                 'exito' => true,
-                'mensaje' => 'La cuenta fue eliminada y no requiere cambios.',
+                'mensaje' => 'A conta foi eliminada y no requiere cambios.',
                 'cuenta' => null,
             ];
         }

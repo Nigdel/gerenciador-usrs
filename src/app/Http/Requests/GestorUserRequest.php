@@ -68,4 +68,23 @@ class GestorUserRequest extends FormRequest
             'subsystem_config.chatwoot.teams.*' => ['integer', 'min:1'],
         ];
     }
+
+    public function attributes(): array
+    {
+        return [
+            'nombre_completo' => 'nome completo',
+            'cpf' => 'CPF',
+            'password_general' => 'senha padrão',
+            'telefono_personal' => 'telefone pessoal',
+            'telefono_trabajo' => 'telefone corporativo',
+            'email_personal' => 'e-mail pessoal',
+            'direccion_particular' => 'endereço particular',
+            'usuario' => 'usuário',
+            'empresa' => 'empresa',
+            'subsistemas' => 'subsistemas',
+            'subsistemas.*' => 'subsistema',
+            'subsystem_config.chatwoot.teams' => 'equipes do Chatwoot',
+            'subsystem_config.chatwoot.teams.*' => 'equipe do Chatwoot',
+        ];
+    }
 }

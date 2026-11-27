@@ -28,7 +28,7 @@ class OperationController extends Controller
      * `serializar()` no filtra por usuario: expone el subsistema, el mensaje de
      * error y el estado de cada cuenta de cualquier operación de la base.
      *
-     * Lo que no se puede ver aquí tampoco es accesible de ninguna otra manera
+     * Lo que não é possível ver aquí tampoco es accesible de ninguna otra manera
      * por API, así que el 404 es coherente con lo que el 403 revealing sería:
      * que la operación existe ya es información de otro.
      *

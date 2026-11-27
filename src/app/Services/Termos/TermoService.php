@@ -54,7 +54,7 @@ class TermoService
      *
      * @return array{usuario: array<string, ?string>, empresa: array<string, ?string>, dispositivo: array<string, ?string>, tipos: list<array{valor: string, etiqueta: string}>, estado_conservacion: ?string}
      *
-     * @throws ValidationException si el gestor no tiene cuenta de GLPI o el medio no le pertenece
+     * @throws ValidationException si el gestor não tem conta de GLPI o el medio no le pertenece
      */
     public function formulario(GestorUser $gestorUser, string $itemType, int|string $itemId): array
     {
@@ -62,7 +62,7 @@ class TermoService
 
         if ($cuenta === null || $cuenta->subsystem === null) {
             throw ValidationException::withMessages([
-                'item_id' => 'El gestor no tiene cuenta en GLPI: no se pueden consultar sus medios.',
+                'item_id' => 'El gestor não tem conta en GLPI: no se pueden consultar sus medios.',
             ]);
         }
 
@@ -257,7 +257,7 @@ class TermoService
     {
         if (! $termo->permiteAnular()) {
             throw ValidationException::withMessages([
-                'motivo_anulacion' => 'Este termo ya no se puede anular.',
+                'motivo_anulacion' => 'Este termo ya não é possível anular.',
             ]);
         }
 

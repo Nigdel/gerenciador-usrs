@@ -10,7 +10,7 @@ use RuntimeException;
  *
  * Es la única clase cuyo mensaje se enseña al operador tal cual. Lo que llega
  * aquí describe una situación que un humano entiende y sobre la que puede
- * actuar —"el usuario ya está dado de baja"— y que además no dice nada de la
+ * actuar —"el usuario já está dado de baja"— y que además no dice nada de la
  * infraestructura.
  *
  * Cualquier otra excepción significa que algo se rompió por dentro, y su

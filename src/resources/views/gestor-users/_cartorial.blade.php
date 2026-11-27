@@ -133,7 +133,7 @@
 
     @if (empty($cartorial))
     <div class="rounded-lg border border-dashed border-[#d9e2dc] bg-[#f7faf8] px-5 py-8 text-center text-sm text-[#68756d]">
-        Todavía no hay nada registrado en el cartorial de este gestor.
+        Ainda não há nada registrado no cartorial deste gestor.
     </div>
     @else
     <div class="space-y-6">

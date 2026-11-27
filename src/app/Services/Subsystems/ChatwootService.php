@@ -298,7 +298,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
      * account de Chatwoot (DELETE /agents/{id}).
      *
      * Esto es distinto de disableUser(), que solo le quita el acceso: borrar
-     * al agente es definitivo y no se puede deshacer reactivando.
+     * al agente es definitivo y não é possível deshacer reactivando.
      */
     public function deleteUser(UserSubsystemAccount $account): SubsystemOperationResult
     {
@@ -459,7 +459,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
      * Chatwoot no expone GET /agents/{id} (solo index, create, update y
      * destroy), así que la existencia se comprueba listando.
      *
-     * Lanza RuntimeException si no se puede listar: "no pude listar" no es lo
+     * Lanza RuntimeException si não é possível listar: "no pude listar" no es lo
      * mismo que "não existe", y confundirlos haría recrear agentes que ya están.
      *
      * @param  array<int, string>  $emails
@@ -502,7 +502,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
      * Busca un agente existente por email sin romper el alta si el listado
      * falla.
      *
-     * Si Chatwoot no deja listar, no se puede afirmar que el agente no exista;
+     * Si Chatwoot no deja listar, não é possível afirmar que el agente no exista;
      * se devuelve null para que el llamador siga con el POST y sea la propia
      * respuesta del alta (o la búsqueda posterior) la que decida.
      *
@@ -936,7 +936,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         $teamIds = $this->teamIdsDe($configuracion);
 
         if ($inboxIds === []) {
-            return SubsystemOperationResult::fail('No hay ninguna caja de entrada configurada para esta empresa en Chatwoot');
+            return SubsystemOperationResult::fail('Não há nenhuma caja de entrada configurada para esta empresa en Chatwoot');
         }
 
         $fallos = [];
@@ -996,7 +996,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         $inboxIds = $this->inboxIdsDe($account, $configuracion);
 
         if ($inboxIds === []) {
-            return SubsystemOperationResult::fail('No hay ninguna caja de entrada configurada para esta empresa en Chatwoot');
+            return SubsystemOperationResult::fail('Não há nenhuma caja de entrada configurada para esta empresa en Chatwoot');
         }
 
         $resultado = $this->createUser([

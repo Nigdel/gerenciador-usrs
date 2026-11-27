@@ -50,7 +50,7 @@ class SubsystemCatalogService
                     'entidad' => [
                         'tipo' => 'string',
                         'obligatorio' => false,
-                        'descripcion' => 'Entidad de Adagio a la que pertenece la cuenta.',
+                        'descripcion' => 'Entidade do Adagio à qual a conta pertence.',
                         'valores' => $this->empresas(),
                     ],
                 ],
@@ -62,12 +62,12 @@ class SubsystemCatalogService
                     'teams' => [
                         'tipo' => 'array<integer>',
                         'obligatorio' => false,
-                        'descripcion' => 'IDs de los equipos de Chatwoot a los que se añadirá al agente.',
+                        'descripcion' => 'IDs das equipes do Chatwoot às quais o agente será adicionado.',
                     ],
                     'inbox_ids' => [
                         'tipo' => 'array<integer>',
                         'obligatorio' => false,
-                        'descripcion' => 'IDs de las cajas de entrada. Si se omite, se usa la configurada para la empresa.',
+                        'descripcion' => 'IDs das caixas de entrada. Se omitido, será usada a configurada para a empresa.',
                     ],
                 ],
             ],

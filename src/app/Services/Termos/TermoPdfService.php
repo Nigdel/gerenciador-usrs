@@ -37,7 +37,7 @@ class TermoPdfService
         }
 
         if (! is_file($plantilla)) {
-            throw new RuntimeException("No se encontró la plantilla del termo: {$plantilla}");
+            throw new RuntimeException("Não foi encontrado la plantilla del termo: {$plantilla}");
         }
 
         $directorio = $this->directorioTrabajo();

@@ -275,7 +275,7 @@ class CartorialService extends BaseSubsystemService implements SubsystemConnecti
 
             $mensaje = match ($response->status()) {
                 404 => "Cartorial no encontrado al {$accion}",
-                422 => "Datos inválidos al {$accion}",
+                422 => "Dados inválidos al {$accion}",
                 default => "Cartorial respondió HTTP {$response->status()} al {$accion}",
             };
 

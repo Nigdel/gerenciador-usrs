@@ -49,7 +49,7 @@ class UserOffboardingService
 
     /**
      * Precondición de la baja. Se comprueba antes de encolar, no en el job: si
-     * el usuario ya está dado de baja, el operador tiene que enterarse con el
+     * el usuario já está dado de baja, el operador tiene que enterarse con el
      * formulario delante, no horas después en un job que falla.
      */
     public function validarBaja(GestorUser $gestorUser): void
@@ -79,7 +79,7 @@ class UserOffboardingService
 
     /**
      * Cuentas a deshabilitar: todas las que tenga, sin importar el slug. La
-     * baja no se puede limitar a un subconjunto de subsistemas.
+     * baja não é possível limitar a un subconjunto de subsistemas.
      *
      * @return Collection<int, UserSubsystemAccount>
      */

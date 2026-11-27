@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
  * arma aquí y no en la vista: la vista solo pinta bloques, y cada bloque nuevo
  * es un método nuevo aquí.
  *
- * Los datos salen de lo que ya está guardado (la ficha del gestor y la cuenta
+ * Los datos salen de lo que já está guardado (la ficha del gestor y la cuenta
  * en Adagio con su respuesta original en `meta`), no de una llamada a Adagio:
  * esta página se abre en cada consulta y preguntar al exterior en cada visita
  * la haría depender de un sistema de terceros para pintar una tabla.
@@ -241,7 +241,7 @@ class GestorUserCartorialService
     /**
      * La cuenta en Adagio, que es donde el email es la credencial.
      *
-     * Cuando la persona todavía no tiene cuenta en Adagio se informa en vez de
+     * Cuando la persona todavía não tem conta en Adagio se informa en vez de
      * dejar huecos: un panel vacío se lee como un dato que falta, y aquí lo
      * que falta es que el alta en el proveedor de identidad no ha ocurrido.
      *

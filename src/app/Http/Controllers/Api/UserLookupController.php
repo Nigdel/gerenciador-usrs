@@ -37,7 +37,7 @@ class UserLookupController extends Controller
      *  - `{ source: "adagio", ... }` si solo existe en el proveedor de
      *    identidad.
      *
-     * Un fallo al consultar Adagio es un 503: no se puede afirmar que el CPF
+     * Un fallo al consultar Adagio es un 503: não é possível afirmar que el CPF
      * no exista, así que devolver `null` haría que la integración intentara un
      * alta que quizá duplique a alguien que sí está registrado.
      */

@@ -239,7 +239,7 @@ final class IndicesImportacion
 
     /**
      * Clave de empresa (minúsculas) del dominio corporativo declarado por un
-     * subsistema, o null si no se puede atribuir a ninguna empresa.
+     * subsistema, o null si não é possível atribuir a ninguna empresa.
      *
      * @param  array<string, Subsystem>  $subsistemas
      */

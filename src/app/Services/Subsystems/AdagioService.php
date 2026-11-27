@@ -264,7 +264,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             );
         }
 
-        // 403 = "el usuario ya está en el estado pedido" (no está desactivado al
+        // 403 = "el usuario já está en el estado pedido" (no está desactivado al
         // activar, o ya lo está al desactivar). Es el estado que se quería, así
         // que se confirma contra Adagio y, si coincide, se devuelve como éxito
         // idempotente. Si la consulta falla, el 403 era otra cosa y se informa.
@@ -286,7 +286,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             404 => 'Usuário não encontrado em Adagio (documento y email deben existir ambos)',
             403 => $activar
                 ? 'Adagio no pudo activar: el usuario no está desactivado'
-                : 'Adagio no pudo desactivar: el usuario ya está desactivado',
+                : 'Adagio no pudo desactivar: el usuario já está desactivado',
             default => "Adagio respondió HTTP {$response->status()}",
         };
 
