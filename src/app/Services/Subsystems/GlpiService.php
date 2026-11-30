@@ -296,6 +296,38 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
     }
 
     /**
+     * Crea un ticket en GLPI con el resumen de la candidatura.
+     *
+     * @param  array{titulo: string, contenido: string}  $datos
+     */
+    public function crearTicket(Subsystem $subsystem, array $datos): SubsystemOperationResult
+    {
+        $response = $this->http($subsystem)->post('/Ticket', [
+            'input' => [
+                'name' => $datos['titulo'],
+                'content' => $datos['contenido'],
+            ],
+        ]);
+
+        if ($response->failed()) {
+            return SubsystemOperationResult::fail('Não foi possível criar o ticket no GLPI', $response->json() ?? []);
+        }
+
+        $id = $response->json('id');
+        $ticketId = is_numeric($id) ? (string) (int) $id : null;
+
+        if ($ticketId === null) {
+            return SubsystemOperationResult::fail('GLPI não retornou o ID do ticket criado', $response->json() ?? []);
+        }
+
+        return SubsystemOperationResult::ok(
+            externalAccountId: $ticketId,
+            mensaje: 'Ticket criado no GLPI',
+            raw: $response->json() ?? [],
+        );
+    }
+
+    /**
      * En GLPI el login es el campo 'name'. La búsqueda del driver es
      * 'contains', así que devuelve también "jperez" para "jperez.gomez": los
      * resultados se comparan por igualdad aquí, porque de lo contrario el

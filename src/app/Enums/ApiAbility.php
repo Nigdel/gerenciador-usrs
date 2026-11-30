@@ -12,6 +12,7 @@ enum ApiAbility: string
     case Suspender = 'usuarios:suspender';
     case ConsultarUsuario = 'usuarios:consultar';
     case Consultar = 'operaciones:consultar';
+    case RegistrarIngreso = 'ingresos:registrar';
 
     /**
      * @return array<int, string>

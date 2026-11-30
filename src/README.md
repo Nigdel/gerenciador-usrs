@@ -35,6 +35,8 @@ operación](#el-flujo-de-una-operación).
   - [`POST /api/usuarios/provisionar`](#post-apiusuariosprovisionar)
   - [`POST /api/usuarios/suspender`](#post-apiusuariosuspender)
   - [`GET /api/operaciones/{uuid}`](#get-apioperacionesuuid)
+  - [`POST /api/ingresos`](#post-apiingresos)
+  - [`GET /api/ingresos/{uuid}`](#get-apiingresosuuid)
   - [Errores y códigos de respuesta](#errores-y-códigos-de-respuesta)
   - [Idempotencia](#idempotencia)
 - [4. Extender el proyecto](#4-extender-el-proyecto)
@@ -514,6 +516,110 @@ curl http://localhost:8085/api/operaciones/0f8b... \
   operación exista ya es información de otro.
 - Nunca devuelve el `payload` de la operación, que lleva la contraseña general en
   claro.
+
+### `POST /api/ingresos`
+
+Recibe una candidatura de un ATS externo como `multipart/form-data` com o campo
+`archivo` (arquivo `.zip`). Requer autenticação Sanctum, middleware
+`idempotencia` e ability `ingresos:registrar`. O token pode ser emitido com
+`php artisan api:token --abilities=ingresos:registrar,operaciones:consultar`.
+
+Contrato do zip:
+
+- `candidatura.json` na raiz
+- `documentos/` com os arquivos referenciados no manifesto
+
+Exemplo de `candidatura.json`:
+
+```json
+{
+  "candidatura": {
+    "id": "ATS-1234",
+    "puesto": "Analista",
+    "finalizada_at": "2026-11-30T09:00:00-03:00",
+    "observaciones": "Observações"
+  },
+  "candidato": {
+    "cpf": "123.456.789-09",
+    "nombre_completo": "Maria Silva",
+    "email_personal": "maria@example.com",
+    "telefono_personal": "11999990000",
+    "telefono_trabajo": null,
+    "direccion_particular": "Rua A, 1"
+  },
+  "empresa": {
+    "nombre": "Klios",
+    "entidad": "klios"
+  },
+  "documentos": [
+    {
+      "tipo": "contrato",
+      "archivo": "documentos/contrato.pdf",
+      "sha256": "<sha256-opcional>"
+    }
+  ]
+}
+```
+
+Validações principais:
+
+- `candidatura.id` é a chave natural de idempotência: reenvio com o mesmo
+  `candidatura_id` retorna o ingresso existente com `200`.
+- CPF validado e normalizado para dígitos.
+- Proteção contra zip-slip e zip bombs (quantidade de arquivos e tamanho
+  descomprimido).
+- Cada documento do manifesto deve existir, ter extensão permitida
+  (`pdf`, `jpg`, `jpeg`, `png`) e, quando informado, SHA-256 correspondente.
+- Os documentos são processados apenas em diretório temporário e descartados ao
+  final; nenhum conteúdo é persistido em disco nem anexado ao ticket GLPI.
+- Se o `GestorUser` associado ao CPF existir e não estiver ativo, responde
+  `422` antes de qualquer ação.
+
+Resposta `202`:
+
+```json
+{
+  "uuid": "e3afa74e-...",
+  "candidatura_id": "ATS-1234",
+  "gestor_user_id": 10,
+  "operacion_id": "0f8b...",
+  "glpi_ticket_id": null,
+  "estado": "ticket_pendiente",
+  "estado_ticket": "ticket_pendiente",
+  "error": null,
+  "documentos": [
+    {
+      "tipo": "contrato",
+      "nombre": "contrato.pdf",
+      "tamano": 12345,
+      "sha256": "..."
+    }
+  ],
+  "created_at": "2026-11-30T12:00:00.000000Z",
+  "updated_at": "2026-11-30T12:00:00.000000Z"
+}
+```
+
+Exemplo curl:
+
+```bash
+curl -X POST http://localhost:8085/api/ingresos \
+  -H "Authorization: Bearer 1|seu-token" \
+  -H "Accept: application/json" \
+  -H "Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000" \
+  -F "archivo=@/caminho/para/candidatura.zip;type=application/zip"
+```
+
+### `GET /api/ingresos/{uuid}`
+
+Consulta o estado do ingresso e do ticket GLPI. Requer a ability
+`operaciones:consultar`.
+
+```bash
+curl http://localhost:8085/api/ingresos/e3afa74e-... \
+  -H "Authorization: Bearer 1|seu-token" \
+  -H "Accept: application/json"
+```
 
 ### Errores y códigos de respuesta
 

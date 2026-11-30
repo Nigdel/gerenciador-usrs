@@ -15,10 +15,12 @@ error_log = /proc/self/fd/2
 error_reporting = E_ALL & ~E_DEPRECATED & ~E_STRICT
 
 ; Sube desde los 128M de la imagen porque las reconciliaciones cargan
-; colecciones enteras en memoria. post_max_size y upload_max_filesize se dejan
-; como vienen: no hay ningún flujo de subida que los pida.
+; colecciones enteras en memoria. El alta por ingreso recibe un .zip con
+; candidatura y documentos, por eso se habilitan límites de subida acordes.
 memory_limit = 512M
 max_execution_time = 120
+upload_max_filesize = 25M
+post_max_size = 25M
 
 [opcache]
 ; Sin esto PHP relee y recompila todos los ficheros en cada petición, que en un

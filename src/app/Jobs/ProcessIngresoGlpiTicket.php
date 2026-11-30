@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Enums\IngresoStatus;
+use App\Models\GestorUser;
+use App\Models\Ingreso;
+use App\Models\Subsystem;
+use App\Services\Subsystems\GlpiService;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Throwable;
+
+class ProcessIngresoGlpiTicket implements ShouldQueue
+{
+    use Dispatchable;
+    use InteractsWithQueue;
+    use Queueable;
+    use SerializesModels;
+
+    public int $tries = 3;
+
+    public int $timeout = 60;
+
+    /**
+     * @return array<int, int>
+     */
+    public function backoff(): array
+    {
+        return [30, 120, 300];
+    }
+
+    public function __construct(public readonly int $ingresoId)
+    {
+        $this->onQueue('subsistemas');
+    }
+
+    public function handle(GlpiService $glpiService): void
+    {
+        $ingreso = Ingreso::query()->find($this->ingresoId);
+        if (! $ingreso instanceof Ingreso) {
+            return;
+        }
+
+        if ($ingreso->estado === IngresoStatus::TicketCreado && filled($ingreso->glpi_ticket_id)) {
+            return;
+        }
+
+        $subsystem = Subsystem::query()->where('slug', 'glpi')->activos()->first();
+        if (! $subsystem instanceof Subsystem) {
+            $this->registrarFallo($ingreso, 'Subsistema GLPI não encontrado ou inativo.');
+
+            return;
+        }
+
+        $resultado = $glpiService->crearTicket($subsystem, $this->datosTicket($ingreso));
+
+        if (! $resultado->success) {
+            throw new \RuntimeException($resultado->mensaje ?? 'Falha ao criar ticket no GLPI.');
+        }
+
+        $ingreso->forceFill([
+            'glpi_ticket_id' => $resultado->externalAccountId,
+            'estado' => IngresoStatus::TicketCreado,
+            'error' => null,
+        ])->save();
+    }
+
+    public function failed(?Throwable $exception): void
+    {
+        $ingreso = Ingreso::query()->find($this->ingresoId);
+        if (! $ingreso instanceof Ingreso) {
+            return;
+        }
+
+        $this->registrarFallo($ingreso, $exception?->getMessage() ?: 'Falha desconhecida ao criar ticket no GLPI.');
+    }
+
+    private function registrarFallo(Ingreso $ingreso, string $mensaje): void
+    {
+        $ingreso->forceFill([
+            'estado' => IngresoStatus::TicketFallido,
+            'error' => $mensaje,
+        ])->save();
+    }
+
+    /**
+     * @return array{titulo: string, contenido: string}
+     */
+    private function datosTicket(Ingreso $ingreso): array
+    {
+        $documentos = collect($ingreso->documentos ?? [])
+            ->filter(fn ($d) => is_array($d))
+            ->map(function (array $d): string {
+                $tipo = (string) ($d['tipo'] ?? '-');
+                $nombre = (string) ($d['nombre'] ?? '-');
+                $sha = (string) ($d['sha256'] ?? '-');
+
+                return "- {$tipo}: {$nombre} (sha256: {$sha})";
+            })
+            ->implode("\n");
+
+        $candidaturaId = $ingreso->candidatura_id;
+        $gestorUser = $ingreso->gestorUser;
+
+        $nombreCompleto = $gestorUser instanceof GestorUser ? ($gestorUser->nombre_completo ?? '-') : '-';
+        $cpf = $gestorUser instanceof GestorUser ? ($gestorUser->cpf ?? '-') : '-';
+        $empresa = $gestorUser instanceof GestorUser ? ($gestorUser->empresa ?? '-') : '-';
+        $emailPersonal = $gestorUser instanceof GestorUser ? ($gestorUser->email_personal ?? '-') : '-';
+        $telefonoPersonal = $gestorUser instanceof GestorUser ? ($gestorUser->telefono_personal ?? '-') : '-';
+
+        $lineas = [
+            'Candidatura: '.$candidaturaId,
+            'Candidato: '.$nombreCompleto,
+            'CPF: '.$cpf,
+            'Empresa: '.$empresa,
+            'E-mail pessoal: '.$emailPersonal,
+            'Telefone pessoal: '.$telefonoPersonal,
+            '',
+            'Documentos recebidos:',
+            $documentos !== '' ? $documentos : '- Nenhum documento informado',
+        ];
+
+        return [
+            'titulo' => 'Ingresso ATS - '.$candidaturaId,
+            'contenido' => implode("\n", $lineas),
+        ];
+    }
+}

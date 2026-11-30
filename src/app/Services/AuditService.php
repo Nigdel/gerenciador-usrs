@@ -77,6 +77,8 @@ class AuditService
 
     public const TERMO_ANULADO = 'termo.anulado';
 
+    public const INGRESO_REGISTRADO = 'ingreso.registrado';
+
     /*
     |--------------------------------------------------------------------------
     | Claves que nunca se guardan

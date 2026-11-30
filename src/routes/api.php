@@ -4,6 +4,7 @@ use App\Enums\ApiAbility;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\EmailProposalController;
 use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Api\IngresoController;
 use App\Http\Controllers\Api\ManagerSuspensionController;
 use App\Http\Controllers\Api\OperationController;
 use App\Http\Controllers\Api\UserLookupController;
@@ -102,4 +103,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/operaciones/{uuid}', [OperationController::class, 'show'])
         ->middleware('abilities:'.ApiAbility::Consultar->value)
         ->name('api.operaciones.show');
+
+    Route::prefix('ingresos')->group(function () {
+        Route::post('/', [IngresoController::class, 'store'])
+            ->middleware([
+                'idempotencia',
+                'abilities:'.ApiAbility::RegistrarIngreso->value,
+            ])
+            ->name('api.ingresos.store');
+
+        Route::get('/{uuid}', [IngresoController::class, 'show'])
+            ->middleware('abilities:'.ApiAbility::Consultar->value)
+            ->name('api.ingresos.show');
+    });
 });

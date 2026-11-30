@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Contracts\DestinoDocumentosInterface;
 use App\Models\UserSubsystemAccount;
 use App\Observers\AccountStateLogObserver;
+use App\Services\Ingresos\NullDestinoDocumentos;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -16,7 +18,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(DestinoDocumentosInterface::class, NullDestinoDocumentos::class);
     }
 
     /**

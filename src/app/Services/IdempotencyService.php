@@ -6,6 +6,7 @@ use App\Models\IdempotencyKey;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -204,6 +205,10 @@ class IdempotencyService
      * orden darían huellas distintas y la segunda se trataría como conflicto.
      * La integración manda el mismo cuerpo byte a byte casi siempre, pero
      * serializarlo desde PHP es lo que hace el hashing estable aquí.
+     *
+     * Para multipart/form-data (uploads), php://input viene vacío: en ese caso
+     * se hashean los campos y la huella de cada archivo (nombre, tamaño y
+     * contenido) para que la misma clave con otro zip sea conflicto.
      */
     private function huella(Request $request): string
     {
@@ -212,9 +217,60 @@ class IdempotencyService
 
         if (json_last_error() === JSON_ERROR_NONE && is_array($decodificado)) {
             $cuerpo = json_encode($this->ordenar($decodificado));
+
+            return sha1((string) $cuerpo);
+        }
+
+        $archivos = $request->allFiles();
+        if ($cuerpo === '') {
+            $campos = $request->except(array_keys($archivos));
+            $cuerpo = json_encode($this->ordenar([
+                '__campos' => $campos,
+                '__archivos' => $this->huellaArchivos($archivos),
+            ]));
+
+            return sha1((string) $cuerpo);
+        }
+
+        // Cuerpo no JSON (p. ej. form-urlencoded crudo): se hashea tal cual.
+        if ($archivos !== []) {
+            $cuerpo = json_encode($this->ordenar([
+                '__cuerpo' => (string) $cuerpo,
+                '__archivos' => $this->huellaArchivos($archivos),
+            ]));
+
+            return sha1((string) $cuerpo);
         }
 
         return sha1((string) $cuerpo);
+    }
+
+    /**
+     * @param  array<mixed>  $archivos
+     * @return array<mixed>
+     */
+    private function huellaArchivos(array $archivos): array
+    {
+        $huellas = [];
+
+        foreach ($this->ordenar($archivos) as $clave => $valor) {
+            if ($valor instanceof UploadedFile) {
+                $ruta = $valor->getRealPath();
+                $huellas[$clave] = [
+                    'nombre' => $valor->getClientOriginalName(),
+                    'tamano' => $valor->getSize(),
+                    'sha256' => is_string($ruta) && is_file($ruta) ? hash_file('sha256', $ruta) : null,
+                ];
+
+                continue;
+            }
+
+            if (is_array($valor)) {
+                $huellas[$clave] = $this->huellaArchivos($valor);
+            }
+        }
+
+        return $huellas;
     }
 
     /**

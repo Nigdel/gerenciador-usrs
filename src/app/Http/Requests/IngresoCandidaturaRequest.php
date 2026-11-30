@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Enums\ApiAbility;
+use App\Rules\Cpf;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use ZipArchive;
+
+class IngresoCandidaturaRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->tokenCan(ApiAbility::RegistrarIngreso->value) ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->mergeCandidaturaDesdeZip();
+        $this->normalizarCpf();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        $maxKb = (int) ceil(config('ingresos.max_zip_bytes', 20 * 1024 * 1024) / 1024);
+
+        return [
+            'archivo' => ['required', 'file', 'mimes:zip', 'max:'.$maxKb],
+            'candidatura' => ['required', 'array'],
+            'candidatura.id' => ['required', 'string', 'max:255'],
+            'candidatura.puesto' => ['required', 'string', 'max:255'],
+            'candidatura.finalizada_at' => ['nullable', 'string', 'max:64'],
+            'candidatura.observaciones' => ['nullable', 'string'],
+            'candidato' => ['required', 'array'],
+            'candidato.cpf' => ['required', 'string', 'max:20', new Cpf],
+            'candidato.nombre_completo' => ['required', 'string', 'max:255'],
+            'candidato.email_personal' => ['nullable', 'email', 'max:255'],
+            'candidato.telefono_personal' => ['nullable', 'string', 'max:30'],
+            'candidato.telefono_trabajo' => ['nullable', 'string', 'max:30'],
+            'candidato.direccion_particular' => ['nullable', 'string', 'max:255'],
+            'empresa' => ['required', 'array'],
+            'empresa.nombre' => ['required', 'string', 'max:255'],
+            'empresa.entidad' => ['required', 'string', Rule::in(['klios', 'federal'])],
+            'documentos' => ['present', 'array'],
+            'documentos.*.tipo' => ['required', 'string', 'max:100'],
+            'documentos.*.archivo' => ['required', 'string', 'max:500'],
+            'documentos.*.sha256' => ['nullable', 'string', 'size:64'],
+        ];
+    }
+
+    public function candidaturaPayload(): array
+    {
+        return $this->validated();
+    }
+
+    private function mergeCandidaturaDesdeZip(): void
+    {
+        $archivo = $this->file('archivo');
+        if (! $archivo || ! $archivo->isValid()) {
+            return;
+        }
+
+        $zip = new ZipArchive;
+        $abierto = $zip->open($archivo->getRealPath());
+        if ($abierto !== true) {
+            return;
+        }
+
+        try {
+            $contenido = $zip->getFromName('candidatura.json');
+            if ($contenido === false) {
+                return;
+            }
+
+            $json = json_decode($contenido, true);
+            if (! is_array($json)) {
+                return;
+            }
+
+            $this->merge($json);
+        } finally {
+            $zip->close();
+        }
+    }
+
+    private function normalizarCpf(): void
+    {
+        $candidato = $this->input('candidato');
+        if (! is_array($candidato) || ! is_string($candidato['cpf'] ?? null)) {
+            return;
+        }
+
+        $candidato['cpf'] = preg_replace('/\D/', '', $candidato['cpf']);
+        $this->merge(['candidato' => $candidato]);
+    }
+}
