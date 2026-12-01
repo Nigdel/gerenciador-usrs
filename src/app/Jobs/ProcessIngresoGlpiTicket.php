@@ -95,38 +95,41 @@ class ProcessIngresoGlpiTicket implements ShouldQueue
         $documentos = collect($ingreso->documentos ?? [])
             ->filter(fn ($d) => is_array($d))
             ->map(function (array $d): string {
-                $tipo = (string) ($d['tipo'] ?? '-');
-                $nombre = (string) ($d['nombre'] ?? '-');
-                $sha = (string) ($d['sha256'] ?? '-');
+                $tipo = e((string) ($d['tipo'] ?? '-'));
+                $nombre = e((string) ($d['nombre'] ?? '-'));
 
-                return "- {$tipo}: {$nombre} (sha256: {$sha})";
+                return "<li>{$tipo}: {$nombre}</li>";
             })
-            ->implode("\n");
+            ->implode('');
 
         $candidaturaId = $ingreso->candidatura_id;
-        $gestorUser = $ingreso->gestorUser;
+        $gestorUser = $ingreso->gestorUser instanceof GestorUser ? $ingreso->gestorUser : null;
 
-        $nombreCompleto = $gestorUser instanceof GestorUser ? ($gestorUser->nombre_completo ?? '-') : '-';
-        $cpf = $gestorUser instanceof GestorUser ? ($gestorUser->cpf ?? '-') : '-';
-        $empresa = $gestorUser instanceof GestorUser ? ($gestorUser->empresa ?? '-') : '-';
-        $emailPersonal = $gestorUser instanceof GestorUser ? ($gestorUser->email_personal ?? '-') : '-';
-        $telefonoPersonal = $gestorUser instanceof GestorUser ? ($gestorUser->telefono_personal ?? '-') : '-';
+        $nombreCompleto = $gestorUser?->nombre_completo ?? '-';
+        $cpf = $gestorUser?->cpf ?? '-';
+        $empresa = $gestorUser?->empresa ?? '-';
+        $emailPersonal = $gestorUser?->email_personal ?? '-';
+        $telefonoPersonal = $gestorUser?->telefono_personal ?? '-';
 
-        $lineas = [
-            'Candidatura: '.$candidaturaId,
-            'Candidato: '.$nombreCompleto,
-            'CPF: '.$cpf,
-            'Empresa: '.$empresa,
-            'E-mail pessoal: '.$emailPersonal,
-            'Telefone pessoal: '.$telefonoPersonal,
-            '',
-            'Documentos recebidos:',
-            $documentos !== '' ? $documentos : '- Nenhum documento informado',
-        ];
+        $contenido = '<h2>Dados de Identificação</h2>'
+            .'<p>'
+            .'1) Candidatura: '.e((string) $candidaturaId).'<br>'
+            .'2) Empresa: '.e((string) $empresa).'<br>'
+            .'3) CPF: '.e((string) $cpf).'<br>'
+            .'4) Nome e sobrenome: '.e((string) $nombreCompleto)
+            .'</p>'
+            .'<h2>Dados de contato</h2>'
+            .'<p>'
+            .'1) E-mail pessoal: '.e((string) $emailPersonal).'<br>'
+            .'2) Telefone pessoal: '.e((string) $telefonoPersonal)
+            .'</p>'
+            .'<h2>Documentos recebidos</h2>'
+            .($documentos !== '' ? "<ul>{$documentos}</ul>" : '<p>Nenhum documento informado</p>');
 
         return [
             'titulo' => 'Ingresso ATS - '.$candidaturaId,
-            'contenido' => implode("\n", $lineas),
+            'contenido' => $contenido,
+            'categoria_id' => 82, // TI
         ];
     }
 }

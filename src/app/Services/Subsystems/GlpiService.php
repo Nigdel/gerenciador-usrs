@@ -302,12 +302,16 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
      */
     public function crearTicket(Subsystem $subsystem, array $datos): SubsystemOperationResult
     {
-        $response = $this->http($subsystem)->post('/Ticket', [
-            'input' => [
-                'name' => $datos['titulo'],
-                'content' => $datos['contenido'],
-            ],
-        ]);
+        $input = [
+            'name' => $datos['titulo'],
+            'content' => $datos['contenido'],
+        ];
+
+        if (! empty($datos['categoria_id'])) {
+            $input['itilcategories_id'] = (int) $datos['categoria_id'];
+        }
+
+        $response = $this->http($subsystem)->post('/Ticket', ['input' => $input]);
 
         if ($response->failed()) {
             return SubsystemOperationResult::fail('Não foi possível criar o ticket no GLPI', $response->json() ?? []);
