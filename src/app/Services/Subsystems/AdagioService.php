@@ -9,11 +9,11 @@ use App\DTO\SubsystemOperationResult;
 use App\Enums\GestorUserStatus;
 use App\Models\Subsystem;
 use App\Models\UserSubsystemAccount;
+use App\Services\Subsystems\CartorialService;
+use App\Services\Subsystems\Concerns\UsesKliosApi;
 use App\Support\DominioCorporativo;
-use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -43,6 +43,7 @@ use RuntimeException;
  */
 class AdagioService extends BaseSubsystemService implements IdentityProviderInterface, SubsystemConnectionInterface, UsernameAvailabilityInterface
 {
+    use UsesKliosApi;
     private const ENTIDAD_CONTEXTO = [
         'klios' => '64',
         'federal' => '72',
@@ -50,10 +51,10 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
     public function testConnection(Subsystem $subsystem): SubsystemOperationResult
     {
-        Cache::forget($this->tokenCacheKey($subsystem));
+        Cache::forget($this->kliosTokenCacheKey($subsystem));
 
         try {
-            $this->token($subsystem);
+            $this->kliosToken($subsystem);
         } catch (RuntimeException $exception) {
             return SubsystemOperationResult::fail($exception->getMessage());
         }
@@ -152,19 +153,32 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
     public function createUser(array $userData, Subsystem $subsystem): SubsystemOperationResult
     {
         $documento = $this->limpiarDocumento($userData['cpf'] ?? '');
+        $crearCartorial = (bool) ($userData['crear_cartorial'] ?? false);
 
         // Idempotente: si já existe un propietario con ese documento, se reutiliza.
-        $existente = $this->mapearPropietarioRaw(
-            $this->request($subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento]),
-        );
+        $respuestaExistente = $this->request($subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento]);
+        $existente = $this->mapearPropietarioRaw($respuestaExistente);
 
         if (! empty($existente['id'])) {
+            $idCartorialDado = $this->extraerIdCartorialDado($existente);
+            $mensaje = 'Usuário já existia no Adagio; a conta foi reutilizada';
+            $meta = [];
+
+            if ($idCartorialDado !== null) {
+                $meta['id_cartorial_dado'] = $idCartorialDado;
+            } elseif ($crearCartorial) {
+                // Decisión confirmada: si el usuario ya existe en Adagio sin cartorial,
+                // no se intenta crear automáticamente; el proceso queda manual.
+                $mensaje .= '. El usuario ya existía en Adagio sin cartorial; la creación del cartorial se omite y debe realizarse manualmente.';
+            }
+
             return SubsystemOperationResult::ok(
                 credencialUsuario: $existente['email'] ?? $userData['usuario'],
                 externalAccountId: (string) $existente['id'],
                 estado: 'activo',
-                mensaje: 'Usuário já existia no Adagio; a conta foi reutilizada',
+                mensaje: $mensaje,
                 raw: $existente,
+                meta: $meta,
             );
         }
 
@@ -177,18 +191,61 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             );
         }
 
-        $response = $this->request($subsystem, 'POST', 'proprietarios/internos', form: [
+        $cartorial = null;
+
+        if ($crearCartorial) {
+            $cartorial = $this->normalizarCartorial($userData['cartorial'] ?? []);
+            $faltantes = $this->camposFaltantesCartorial($cartorial);
+
+            if ($faltantes !== []) {
+                return SubsystemOperationResult::fail(
+                    'Faltan campos obligatorios del cartorial: '.implode(', ', $faltantes),
+                );
+            }
+        }
+
+        $payload = [
             'contexto_id' => $this->resolverContextoId($userData, $subsystem),
             'nome' => $userData['nombre_completo'],
             'documento' => $documento,
             'email' => $email,
-        ]);
+        ];
+
+        if ($crearCartorial) {
+            $payload['enviar_cartorial'] = (bool) ($userData['enviar_cartorial'] ?? true);
+            $payload['cartorial'] = $cartorial;
+
+            $response = $this->kliosRequest(
+                $subsystem,
+                'POST',
+                'proprietarios/internos',
+                json: $payload,
+                bodyFormat: 'json',
+            );
+        } else {
+            $response = $this->request($subsystem, 'POST', 'proprietarios/internos', form: $payload);
+        }
 
         if ($response->failed()) {
             return SubsystemOperationResult::fail('Adagio rechazó la creación del propietario', $response->json() ?? []);
         }
 
         $creado = $response->json('usuario') ?? $response->json() ?? [];
+        $meta = [];
+
+        if ($crearCartorial) {
+            $idCartorialDado = $this->extraerIdCartorialDado($creado);
+
+            if ($idCartorialDado === null) {
+                $consulta = $this->request($subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento]);
+                $usuarioConsultado = $this->extraerUsuario($consulta);
+                $idCartorialDado = $this->extraerIdCartorialDado($usuarioConsultado);
+            }
+
+            if ($idCartorialDado !== null) {
+                $meta['id_cartorial_dado'] = $idCartorialDado;
+            }
+        }
 
         return SubsystemOperationResult::ok(
             credencialUsuario: $creado['email'] ?? $email,
@@ -197,12 +254,13 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             // La contraseña autogenerada por Adagio viaja en $raw['password'];
             // el llamador decide qué hacer con ella (ej. notificar al usuario).
             raw: $creado,
+            meta: $meta,
         );
     }
 
     public function suspendUser(UserSubsystemAccount $account, array $suspensionData): SubsystemOperationResult
     {
-        return $this->cambiarEstado($account, $suspensionData, activar: false);
+        return $this->desactivarConCartorial($account, $suspensionData);
     }
 
     public function reactivateUser(UserSubsystemAccount $account): SubsystemOperationResult
@@ -304,7 +362,60 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
     public function disableUser(UserSubsystemAccount $account): SubsystemOperationResult
     {
-        return $this->cambiarEstado($account, [], activar: false);
+        return $this->desactivarConCartorial($account, []);
+    }
+
+    private function desactivarConCartorial(UserSubsystemAccount $account, array $data): SubsystemOperationResult
+    {
+        $falloCartorial = null;
+        $idCartorialDado = $this->resolverIdCartorialDado($account);
+
+        if ($idCartorialDado !== null) {
+            try {
+                $cartorialService = app(CartorialService::class);
+                $usuarioId = $account->external_account_id ?: $account->user?->id;
+                $resultadoCartorial = $cartorialService->inactivarCartorial(
+                    $idCartorialDado,
+                    $usuarioId,
+                    $data['motivo'] ?? null,
+                    $account->subsystem,
+                );
+
+                if (! $resultadoCartorial->success) {
+                    $falloCartorial = [
+                        'cartorial_inactivar' => [
+                            'success' => false,
+                            'mensaje' => $resultadoCartorial->mensaje,
+                            'raw' => $resultadoCartorial->raw,
+                        ],
+                    ];
+                }
+            } catch (\Throwable $exception) {
+                $falloCartorial = [
+                    'cartorial_inactivar' => [
+                        'success' => false,
+                        'mensaje' => $exception->getMessage(),
+                    ],
+                ];
+            }
+        }
+
+        $resultado = $this->cambiarEstado($account, $data, activar: false);
+
+        if ($falloCartorial !== null) {
+            return new SubsystemOperationResult(
+                $resultado->success,
+                $resultado->credencialUsuario,
+                $resultado->externalAccountId,
+                $resultado->estado,
+                $resultado->mensaje,
+                array_merge($resultado->raw, $falloCartorial),
+                $resultado->configuracionAdicional,
+                $resultado->meta,
+            );
+        }
+
+        return $resultado;
     }
 
     public function getUserStatus(UserSubsystemAccount $account): SubsystemOperationResult
@@ -346,10 +457,32 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             ? 'suspendido'
             : 'activo';
 
+        $meta = [];
+        $idCartorialDado = $this->extraerIdCartorialDado($usuario);
+
+        if ($idCartorialDado !== null) {
+            $meta['id_cartorial_dado'] = $idCartorialDado;
+        }
+
+        // Decisión: si el propietario tiene cartorial, su estado también se considera.
+        // Un cartorial con deleted_at o status inativo/desativado/suspendido se trata
+        // como suspendido. Para usuarios sin cartorial no se cambia el resultado.
+        $cartorial = $usuario['cartorial'] ?? null;
+
+        if ($estado === 'activo' && is_array($cartorial)) {
+            $cartorialInactivo = (isset($cartorial['deleted_at']) && $cartorial['deleted_at'] !== null)
+                || in_array(strtolower((string) ($cartorial['status'] ?? '')), ['inativo', 'inativado', 'desativado', 'suspendido'], true);
+
+            if ($cartorialInactivo) {
+                $estado = 'suspendido';
+            }
+        }
+
         return SubsystemOperationResult::ok(
             externalAccountId: isset($usuario['id']) ? (string) $usuario['id'] : null,
             estado: $estado,
             raw: $usuario,
+            meta: $meta,
         );
     }
 
@@ -365,38 +498,39 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
     /**
      * Actualiza los datos de contacto del propietario interno.
      *
-     * El email es aquí la credencial del usuario (se construye como
-     * usuario@dominio), así que NO se sincroniza: cambiarlo sería cambiarle el
-     * login. Solo el nombre.
+     * Adagio usa el email como credencial, así que aquí solo se sincroniza el
+     * nombre. El endpoint espera multipart/form-data.
      */
     public function updateUser(UserSubsystemAccount $account, array $userData): SubsystemOperationResult
     {
-        $gestorUser = $account->user;
+        $nombre = $userData['nombre_completo'] ?? null;
 
-        if ($gestorUser === null) {
-            return SubsystemOperationResult::fail('La cuenta no tiene un usuario del gestor asociado para sincronizar con Adagio');
+        if (blank($nombre)) {
+            return SubsystemOperationResult::fail('Falta nombre_completo para actualizar el usuario en Adagio');
         }
 
-        $statusResult = $this->getUserStatus($account);
+        $externalId = $account->external_account_id;
 
-        // Antes un fallo de consulta se devolvía como "no se requiere
-        // actualización", ocultando el error. Ahora se propaga.
-        if (! $statusResult->success) {
-            return $statusResult;
+        if (blank($externalId)) {
+            return SubsystemOperationResult::fail('La cuenta no tiene external_account_id para actualizar en Adagio');
         }
 
-        // estado es un enum (GestorUserStatus), no un string. Solo 'activo' del
-        // gestor debe dejar activo el propietario; suspendido y baja lo desactivan.
-        $estadoDeseado = $gestorUser->estado === GestorUserStatus::Activo ? 'activo' : 'suspendido';
+        $response = $this->request($account->subsystem, 'PUT', "proprietarios/internos/{$externalId}", form: [
+            'nome' => $nombre,
+        ]);
 
-        if ($statusResult->estado === $estadoDeseado) {
-            return SubsystemOperationResult::ok(
-                estado: $estadoDeseado,
-                mensaje: 'No se requiere actualización de usuario: estado del subsistema y estado del gestor coinciden',
+        if ($response->failed()) {
+            return SubsystemOperationResult::fail(
+                "Adagio respondió HTTP {$response->status()} al actualizar el usuario",
+                $response->json() ?? [],
             );
         }
 
-        return $this->cambiarEstado($account, [], activar: $estadoDeseado === 'activo');
+        return SubsystemOperationResult::ok(
+            estado: 'activo',
+            mensaje: 'Usuario actualizado en Adagio',
+            raw: $response->json() ?? [],
+        );
     }
 
     /**
@@ -454,86 +588,16 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         ?array $form = null,
         ?array $query = null,
     ): Response {
-        $response = $this->send($subsystem, $method, $endpoint, $form, $query, $this->token($subsystem));
+        $bodyFormat = $form !== null ? 'form' : ($query !== null ? 'query' : 'json');
 
-        if (in_array($response->status(), [401, 403], true)) {
-            // Token vencido o inválido: reautenticar una sola vez y reintentar.
-            Cache::forget($this->tokenCacheKey($subsystem));
-            $response = $this->send($subsystem, $method, $endpoint, $form, $query, $this->token($subsystem));
-        }
-
-        return $response;
-    }
-
-    private function send(Subsystem $subsystem, string $method, string $endpoint, ?array $form, ?array $query, string $token): Response
-    {
-        $client = $this->cliente($subsystem, $token);
-
-        if ($form !== null) {
-            foreach (array_filter($form, fn ($v) => $v !== null) as $nombre => $valor) {
-                $client = $client->attach($nombre, (string) $valor);
-            }
-        }
-
-        $url = trim($endpoint, '/');
-
-        return match (strtoupper($method)) {
-            'GET' => $client->get($url, $query ?? []),
-            'POST' => $client->post($url),
-            // PUT y no PATCH: es lo que manda updateUser(). Faltaba en el match
-            // y el `default` lo convertía en RuntimeException, así que la
-            // actualización del propietario en Adagio nunca funcionó — siempre
-            // 502. El Sprint 3.3 lo cubren los tests de Adagio\UpdateUserTest.
-            'PUT' => $client->put($url),
-            'PATCH' => $client->patch($url),
-            'DELETE' => $client->delete($url),
-            default => throw new RuntimeException("Método HTTP no soportado por AdagioService: {$method}"),
-        };
-    }
-
-    private function cliente(Subsystem $subsystem, string $token): PendingRequest
-    {
-        return Http::baseUrl(rtrim((string) $subsystem->api_url, '/').'/')
-            ->timeout($subsystem->api_config['timeout'] ?? 30)
-            ->withHeaders([
-                'Authorization' => "Bearer {$token}",
-                'Cache-Control' => 'no-cache, private',
-            ]);
-    }
-
-    private function token(Subsystem $subsystem): string
-    {
-        return Cache::remember($this->tokenCacheKey($subsystem), now()->addMinutes(15), function () use ($subsystem) {
-            return $this->login($subsystem);
-        });
-    }
-
-    private function login(Subsystem $subsystem): string
-    {
-        $email = $subsystem->api_config['email'] ?? null;
-        $password = $subsystem->api_config['password'] ?? null;
-
-        if (! $email || ! $password) {
-            throw new RuntimeException('Falta api_config.email / api_config.password del subsistema Adagio');
-        }
-
-        $response = Http::baseUrl(rtrim((string) $subsystem->api_url, '/').'/')
-            ->timeout($subsystem->api_config['timeout'] ?? 30)
-            ->withHeaders(['Cache-Control' => 'no-cache, private'])
-            ->attach('email', $email)
-            ->attach('password', $password)
-            ->post('kliosAnalise/login');
-
-        if ($response->failed() || empty($response->json('token'))) {
-            throw new RuntimeException('[Adagio] Não foi possível autenticar: '.$response->body());
-        }
-
-        return $response->json('token');
-    }
-
-    private function tokenCacheKey(Subsystem $subsystem): string
-    {
-        return "adagio:token:{$subsystem->id}";
+        return $this->kliosRequest(
+            $subsystem,
+            $method,
+            $endpoint,
+            form: $form ?? [],
+            query: $query ?? [],
+            bodyFormat: $bodyFormat,
+        );
     }
 
     // -----------------------------------------------------------------
@@ -579,6 +643,98 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
         // Adagio a veces anida el registro bajo "usuario", a veces lo devuelve plano.
         return is_array($body['usuario'] ?? null) ? $body['usuario'] : $body;
+    }
+
+    /**
+     * @param  array<string, mixed>  $cartorial
+     * @return array<string, mixed>
+     */
+    private function normalizarCartorial(array $cartorial): array
+    {
+        if (array_key_exists('uf', $cartorial)) {
+            $cartorial['uf'] = (int) $cartorial['uf'];
+        }
+
+        if (array_key_exists('cpf_condutor', $cartorial)) {
+            $cartorial['cpf_condutor'] = $this->limpiarDocumento((string) $cartorial['cpf_condutor']);
+        }
+
+        return $cartorial;
+    }
+
+    /**
+     * @param  array<string, mixed>  $cartorial
+     * @return array<int, string>
+     */
+    private function camposFaltantesCartorial(array $cartorial): array
+    {
+        $requeridos = [
+            'operacao',
+            'contratacao',
+            'nome_condutor',
+            'rg_condutor',
+            'cpf_condutor',
+            'nascimento_condutor',
+            'funcao',
+            'uf',
+            'celular',
+            'telefono',
+        ];
+
+        $faltantes = [];
+
+        foreach ($requeridos as $campo) {
+            if (! array_key_exists($campo, $cartorial) || blank($cartorial[$campo])) {
+                $faltantes[] = $campo;
+            }
+        }
+
+        return $faltantes;
+    }
+
+    /**
+     * @param  array<string, mixed>  $usuario
+     */
+    private function extraerIdCartorialDado(array $usuario): ?string
+    {
+        $cartorial = $usuario['cartorial'] ?? null;
+
+        if (! is_array($cartorial)) {
+            return null;
+        }
+
+        $id = $cartorial['id_cartorial_dado'] ?? null;
+
+        return filled($id) ? (string) $id : null;
+    }
+
+    /**
+     * Resuelve el id_cartorial_dado a demanda consultando Adagio por documento.
+     */
+    public function resolverIdCartorialDado(UserSubsystemAccount $account): ?string
+    {
+        $meta = $account->meta ?? [];
+
+        if (filled($meta['id_cartorial_dado'] ?? null)) {
+            return (string) $meta['id_cartorial_dado'];
+        }
+
+        $documento = $this->limpiarDocumento((string) ($account->user?->cpf ?? ''));
+        $subsystem = $account->subsystem;
+
+        if ($documento === '' || ! $subsystem instanceof Subsystem) {
+            return null;
+        }
+
+        $response = $this->request($subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento]);
+        $usuario = $this->extraerUsuario($response);
+        $id = $this->extraerIdCartorialDado($usuario);
+
+        if ($id !== null) {
+            $account->forceFill(['meta' => array_merge($meta, ['id_cartorial_dado' => $id])])->save();
+        }
+
+        return $id;
     }
 
     private function limpiarDocumento(string $documento): string

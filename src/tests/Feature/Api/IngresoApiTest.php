@@ -6,6 +6,7 @@ use App\Contracts\DestinoDocumentosInterface;
 use App\Enums\ApiAbility;
 use App\Enums\GestorUserStatus;
 use App\Enums\IngresoStatus;
+use App\Jobs\EnviarDocumentoCartorialJob;
 use App\Jobs\ProcessIngresoGlpiTicket;
 use App\Models\GestorUser;
 use App\Models\Ingreso;
@@ -27,7 +28,7 @@ class IngresoApiTest extends TestCase
     public function test_caso_feliz_crea_ingreso_provisiona_adagio_y_encola_ticket_glpi(): void
     {
         Storage::fake('local');
-        Queue::fake([ProcessIngresoGlpiTicket::class]);
+        Queue::fake([ProcessIngresoGlpiTicket::class, EnviarDocumentoCartorialJob::class]);
         Http::fake([
             'https://adagio.test/api/kliosAnalise/login' => Http::response(['token' => 'fake-token'], 200),
             'https://adagio.test/*' => Http::response(null, 404),
@@ -57,7 +58,9 @@ class IngresoApiTest extends TestCase
 
         Queue::assertPushed(ProcessIngresoGlpiTicket::class);
         $this->assertDirectoryDoesNotExist(storage_path('app/tmp/ingresos'));
-        $this->assertSame([], Storage::disk('local')->allFiles());
+        $files = Storage::disk('local')->allFiles();
+        $this->assertCount(1, $files);
+        $this->assertStringStartsWith('ingresos/ATS-1234/', $files[0]);
     }
 
     public function test_sin_token_o_sin_ability(): void
@@ -239,7 +242,9 @@ class IngresoApiTest extends TestCase
             });
 
         $this->assertDirectoryDoesNotExist(storage_path('app/tmp/ingresos'));
-        $this->assertSame([], Storage::disk('local')->allFiles());
+        $files = Storage::disk('local')->allFiles();
+        $this->assertNotEmpty($files);
+        $this->assertTrue(collect($files)->every(fn ($f) => str_starts_with($f, 'ingresos/')));
     }
 
     private function candidaturaPayload(): array
@@ -269,6 +274,18 @@ class IngresoApiTest extends TestCase
                     'archivo' => 'documentos/contrato.pdf',
                     'sha256' => hash('sha256', '%PDF-1.4 contrato'),
                 ],
+            ],
+            'cartorial' => [
+                'operacao' => 'inclusao',
+                'contratacao' => '2026-12-02',
+                'nome_condutor' => 'Maria Silva',
+                'rg_condutor' => '1234567',
+                'cpf_condutor' => '123.456.789-09',
+                'nascimento_condutor' => '1990-01-01',
+                'funcao' => 'Analista',
+                'uf' => 9,
+                'celular' => '11999990000',
+                'telefono' => '11999990000',
             ],
         ];
     }

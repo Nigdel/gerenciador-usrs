@@ -147,7 +147,7 @@ class UserOffboardingService
             'inicio_suspension' => null,
             'fin_suspension' => null,
             'motivo_suspension' => null,
-            'meta' => $resultado->raw,
+            'meta' => $resultado->meta !== [] ? array_merge($resultado->raw, $resultado->meta) : $resultado->raw,
         ]);
 
         return $this->resultado($cuenta, true, 'Conta desabilitada no subsistema.');
@@ -193,7 +193,7 @@ class UserOffboardingService
 
         $cuenta->update([
             'estado' => SubsystemAccountStatus::Deshabilitado,
-            'meta' => $resultado->raw,
+            'meta' => $resultado->meta !== [] ? array_merge($resultado->raw, $resultado->meta) : $resultado->raw,
         ]);
 
         return $this->resultado($cuenta, true, 'Cuenta deshabilitada por la suspensión del gestor.');
@@ -235,7 +235,7 @@ class UserOffboardingService
         // reportaría como fallida aunque haya funcionado. Solo se cambia en
         // memoria; la escritura en la BD viene después, si la operación se
         // confirma, como en el resto de los casos.
-        $atributos = $cuenta->atributosAlReactivar() + ['meta' => $resultado->raw];
+        $atributos = $cuenta->atributosAlReactivar() + ['meta' => $resultado->meta !== [] ? array_merge($resultado->raw, $resultado->meta) : $resultado->raw];
 
         // La configuración guardada de la cuenta (cajas de entrada y equipos) se
         // actualiza con lo que el subsistema devuelve al reactivar: si el

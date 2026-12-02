@@ -2,14 +2,10 @@
 
 namespace App\Services\Subsystems;
 
-use App\Contracts\SubsystemConnectionInterface;
 use App\DTO\SubsystemOperationResult;
 use App\Models\Subsystem;
-use App\Models\UserSubsystemAccount;
-use Illuminate\Http\Client\PendingRequest;
+use App\Services\Subsystems\Concerns\UsesKliosApi;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
@@ -31,14 +27,15 @@ use RuntimeException;
  *  - PUT  /proprietarios/internos/{id}/inativar                    inactivar
  *  - POST /proprietarios/internos/{id}/enviarDocumento             enviar documento
  */
-class CartorialService extends BaseSubsystemService implements SubsystemConnectionInterface
+class CartorialService
 {
+    use UsesKliosApi;
     public function testConnection(Subsystem $subsystem): SubsystemOperationResult
     {
-        Cache::forget($this->tokenCacheKey($subsystem));
+        Cache::forget($this->kliosTokenCacheKey($subsystem));
 
         try {
-            $this->token($subsystem);
+            $this->kliosToken($subsystem);
         } catch (RuntimeException $exception) {
             return SubsystemOperationResult::fail($exception->getMessage());
         }
@@ -214,40 +211,6 @@ class CartorialService extends BaseSubsystemService implements SubsystemConnecti
     }
 
     // -----------------------------------------------------------------
-    // SubsystemServiceInterface (contrato del orquestador)
-    // -----------------------------------------------------------------
-
-    public function createUser(array $userData, Subsystem $subsystem): SubsystemOperationResult
-    {
-        return SubsystemOperationResult::fail('La creación de usuarios en Cartorial no está implementada.');
-    }
-
-    public function suspendUser(UserSubsystemAccount $account, array $suspensionData): SubsystemOperationResult
-    {
-        return SubsystemOperationResult::fail('La suspensión de usuarios en Cartorial no está implementada.');
-    }
-
-    public function reactivateUser(UserSubsystemAccount $account): SubsystemOperationResult
-    {
-        return SubsystemOperationResult::fail('La reactivación de usuarios en Cartorial no está implementada.');
-    }
-
-    public function disableUser(UserSubsystemAccount $account): SubsystemOperationResult
-    {
-        return SubsystemOperationResult::fail('La deshabilitación de usuarios en Cartorial no está implementada.');
-    }
-
-    public function getUserStatus(UserSubsystemAccount $account): SubsystemOperationResult
-    {
-        return SubsystemOperationResult::fail('La consulta de estado en Cartorial no está implementada.');
-    }
-
-    public function resetPassword(UserSubsystemAccount $account, string $newPassword): SubsystemOperationResult
-    {
-        return SubsystemOperationResult::fail('El restablecimiento de contraseña en Cartorial no está implementada.');
-    }
-
-    // -----------------------------------------------------------------
     // HTTP + autenticación (mismo login y caché que AdagioService)
     // -----------------------------------------------------------------
 
@@ -257,7 +220,7 @@ class CartorialService extends BaseSubsystemService implements SubsystemConnecti
     private function ejecutar(Subsystem $subsystem, string $method, string $endpoint, array $json, string $accion): array
     {
         try {
-            $response = $this->request($subsystem, $method, $endpoint, $json);
+            $response = $this->kliosRequest($subsystem, $method, $endpoint, json: $json, bodyFormat: 'json');
         } catch (\Throwable $exception) {
             $this->log("Error de comunicación al {$accion}", ['error' => $exception->getMessage()]);
 
@@ -289,79 +252,6 @@ class CartorialService extends BaseSubsystemService implements SubsystemConnecti
         }
 
         return ['ok' => true, 'response' => $response];
-    }
-
-    private function request(Subsystem $subsystem, string $method, string $endpoint, array $json): Response
-    {
-        $response = $this->send($subsystem, $method, $endpoint, $json, $this->token($subsystem));
-
-        if (in_array($response->status(), [401, 403], true)) {
-            // Token vencido o inválido: reautenticar una sola vez y reintentar.
-            Cache::forget($this->tokenCacheKey($subsystem));
-            $response = $this->send($subsystem, $method, $endpoint, $json, $this->token($subsystem));
-        }
-
-        return $response;
-    }
-
-    private function send(Subsystem $subsystem, string $method, string $endpoint, array $json, string $token): Response
-    {
-        $client = $this->cliente($subsystem, $token)->asJson();
-        $url = trim($endpoint, '/');
-
-        return match (strtoupper($method)) {
-            'POST' => $client->post($url, $json),
-            'PUT' => $client->put($url, $json),
-            'GET' => $client->get($url, $json),
-            default => throw new RuntimeException("Método HTTP no soportado por CartorialService: {$method}"),
-        };
-    }
-
-    private function cliente(Subsystem $subsystem, string $token): PendingRequest
-    {
-        return Http::baseUrl(rtrim((string) $subsystem->api_url, '/').'/')
-            ->timeout($subsystem->api_config['timeout'] ?? 30)
-            ->acceptJson()
-            ->withHeaders([
-                'Authorization' => "Bearer {$token}",
-                'Cache-Control' => 'no-cache, private',
-            ]);
-    }
-
-    private function token(Subsystem $subsystem): string
-    {
-        return Cache::remember($this->tokenCacheKey($subsystem), now()->addMinutes(15), function () use ($subsystem) {
-            return $this->login($subsystem);
-        });
-    }
-
-    private function login(Subsystem $subsystem): string
-    {
-        $email = $subsystem->api_config['email'] ?? null;
-        $password = $subsystem->api_config['password'] ?? null;
-
-        if (! $email || ! $password) {
-            throw new RuntimeException('Falta api_config.email / api_config.password del subsistema');
-        }
-
-        $response = Http::baseUrl(rtrim((string) $subsystem->api_url, '/').'/')
-            ->timeout($subsystem->api_config['timeout'] ?? 30)
-            ->withHeaders(['Cache-Control' => 'no-cache, private'])
-            ->attach('email', $email)
-            ->attach('password', $password)
-            ->post('kliosAnalise/login');
-
-        if ($response->failed() || empty($response->json('token'))) {
-            throw new RuntimeException('[Cartorial] Não foi possível autenticar: '.$response->body());
-        }
-
-        return $response->json('token');
-    }
-
-    /** Misma clave que AdagioService: ambos servicios comparten el token. */
-    private function tokenCacheKey(Subsystem $subsystem): string
-    {
-        return "adagio:token:{$subsystem->id}";
     }
 
     // -----------------------------------------------------------------

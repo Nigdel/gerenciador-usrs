@@ -5,19 +5,17 @@ namespace Tests\Feature\Subsystems\Cartorial;
 use App\Models\Subsystem;
 use App\Models\User;
 use App\Services\Subsystems\CartorialService;
-use App\Services\SubsystemServiceRegistry;
 use Database\Seeders\SubsystemSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Middleware\PreventRequestForgery;
 use Tests\TestCase;
 
 /**
- * Cartorial: alta del subsistema en el catálogo de la web.
+ * Cartorial: presencia en catálogo y registro como extensión de Adagio.
  *
- * Lo que se comprueba es el cableado, que es lo que puede romperse en
- * silencio: que exista un driver registrado para el slug (sin él, el listado
- * muestra el subsistema pero ninguna acción puede ejecutarse) y que el seeder
- * deje la fila creada para que aparezca en el listado.
+ * Cartorial no es un driver de SubsystemServiceInterface: es una extensión
+ * del usuario de Adagio. Este test verifica que el seeder deja la fila y que
+ * el servicio sigue siendo resoluble en el contenedor.
  */
 class CartorialRegistrationTest extends TestCase
 {
@@ -29,11 +27,12 @@ class CartorialRegistrationTest extends TestCase
         $this->withoutMiddleware(PreventRequestForgery::class);
     }
 
-    public function test_existe_un_driver_registrado_para_el_slug_cartorial(): void
+    public function test_cartorial_no_es_un_driver_de_subsistema_sino_una_extension_de_adagio(): void
     {
-        $servicio = app(SubsystemServiceRegistry::class)->resolve('cartorial');
+        $drivers = config('subsystems.drivers', []);
 
-        $this->assertInstanceOf(CartorialService::class, $servicio);
+        $this->assertArrayNotHasKey('cartorial', $drivers);
+        $this->assertInstanceOf(CartorialService::class, app(CartorialService::class));
     }
 
     public function test_el_seeder_deja_creado_el_subsistema_cartorial(): void

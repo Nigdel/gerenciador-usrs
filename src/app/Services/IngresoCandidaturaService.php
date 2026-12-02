@@ -6,6 +6,7 @@ use App\Contracts\DestinoDocumentosInterface;
 use App\Exceptions\ProvisioningException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use ZipArchive;
 
@@ -28,6 +29,7 @@ class IngresoCandidaturaService
         try {
             $this->extraerZip($archivo, $directorioTemporal);
             $manifiesto = $this->validarDocumentos($directorioTemporal, $documentosEsperados);
+            $manifiesto = $this->almacenarDocumentos($manifiesto, $contexto);
             $this->destinoDocumentos->enviar($this->documentosParaDestino($directorioTemporal, $manifiesto), $contexto);
 
             return array_map(static fn (array $documento): array => [
@@ -35,6 +37,7 @@ class IngresoCandidaturaService
                 'nombre' => $documento['nombre'],
                 'tamano' => $documento['tamano'],
                 'sha256' => $documento['sha256'],
+                'archivo_path' => $documento['archivo_path'] ?? null,
             ], $manifiesto);
         } finally {
             File::deleteDirectory($directorioTemporal);
@@ -186,6 +189,24 @@ class IngresoCandidaturaService
                 'sha256' => $sha256,
                 'ruta_temporal' => $rutaAbsoluta,
             ];
+        }
+
+        return $manifiesto;
+    }
+
+    /**
+     * @param  array<int, array{tipo: string, nombre: string, tamano: int, sha256: ?string, ruta_temporal: string}>  $manifiesto
+     * @return array<int, array{tipo: string, nombre: string, tamano: int, sha256: ?string, ruta_temporal: string, archivo_path: string}>
+     */
+    private function almacenarDocumentos(array $manifiesto, array $contexto): array
+    {
+        $prefijo = 'ingresos/'.($contexto['candidatura_id'] ?? (string) Str::uuid());
+
+        foreach ($manifiesto as $i => $documento) {
+            $nombre = basename((string) $documento['nombre']);
+            $ruta = $prefijo.'/'.Str::uuid().'_'.$nombre;
+            Storage::put($ruta, File::get($documento['ruta_temporal']));
+            $manifiesto[$i]['archivo_path'] = $ruta;
         }
 
         return $manifiesto;

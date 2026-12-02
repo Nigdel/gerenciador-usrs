@@ -27,6 +27,7 @@ class IngresoCandidaturaRequest extends FormRequest
     public function rules(): array
     {
         $maxKb = (int) ceil(config('ingresos.max_zip_bytes', 20 * 1024 * 1024) / 1024);
+        $tieneDocumentos = is_array($this->input('documentos')) && count($this->input('documentos')) > 0;
 
         return [
             'archivo' => ['required', 'file', 'mimes:zip', 'max:'.$maxKb],
@@ -49,6 +50,17 @@ class IngresoCandidaturaRequest extends FormRequest
             'documentos.*.tipo' => ['required', 'string', 'max:100'],
             'documentos.*.archivo' => ['required', 'string', 'max:500'],
             'documentos.*.sha256' => ['nullable', 'string', 'size:64'],
+            'cartorial' => [$tieneDocumentos ? 'required' : 'nullable', 'array'],
+            'cartorial.operacao' => [$tieneDocumentos ? 'required' : 'nullable', 'string', 'max:100'],
+            'cartorial.contratacao' => [$tieneDocumentos ? 'required' : 'nullable', 'date'],
+            'cartorial.nome_condutor' => [$tieneDocumentos ? 'required' : 'nullable', 'string', 'max:255'],
+            'cartorial.rg_condutor' => [$tieneDocumentos ? 'required' : 'nullable', 'string', 'max:50'],
+            'cartorial.cpf_condutor' => [$tieneDocumentos ? 'required' : 'nullable', 'string', 'max:20'],
+            'cartorial.nascimento_condutor' => [$tieneDocumentos ? 'required' : 'nullable', 'date'],
+            'cartorial.funcao' => [$tieneDocumentos ? 'required' : 'nullable', 'string', 'max:255'],
+            'cartorial.uf' => [$tieneDocumentos ? 'required' : 'nullable'],
+            'cartorial.celular' => [$tieneDocumentos ? 'required' : 'nullable', 'string', 'max:30'],
+            'cartorial.telefono' => [$tieneDocumentos ? 'required' : 'nullable', 'string', 'max:30'],
         ];
     }
 

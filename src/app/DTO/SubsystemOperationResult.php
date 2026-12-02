@@ -17,6 +17,7 @@ class SubsystemOperationResult
         public readonly ?string $mensaje = null,
         public readonly array $raw = [],
         public readonly array $configuracionAdicional = [],
+        public readonly array $meta = [],
     ) {}
 
     public static function ok(
@@ -26,8 +27,9 @@ class SubsystemOperationResult
         ?string $mensaje = null,
         array $raw = [],
         array $configuracionAdicional = [],
+        array $meta = [],
     ): self {
-        return new self(true, $credencialUsuario, $externalAccountId, $estado, $mensaje, $raw, $configuracionAdicional);
+        return new self(true, $credencialUsuario, $externalAccountId, $estado, $mensaje, $raw, $configuracionAdicional, $meta);
     }
 
     public static function fail(string $mensaje, array $raw = [], array $configuracionAdicional = []): self

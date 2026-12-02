@@ -188,7 +188,7 @@ class UserProvisioningService
                 'external_account_id' => $resultado->externalAccountId,
                 'fecha_creacion' => now(),
                 'estado' => $resultado->success ? ($resultado->estado ?? 'activo') : 'deshabilitado',
-                'meta' => $resultado->raw,
+                'meta' => $resultado->meta !== [] ? array_merge($resultado->raw, $resultado->meta) : $resultado->raw,
                 'configuracion_adicional' => $configuracionAdicional ?: null,
             ],
         );

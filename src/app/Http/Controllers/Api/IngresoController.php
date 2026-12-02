@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\CartorialDocumentoEstado;
 use App\Enums\GestorUserStatus;
 use App\Enums\IngresoStatus;
 use App\Enums\OperationType;
@@ -10,7 +11,9 @@ use App\Http\Controllers\Api\Concerns\RespondeErroresDeProvisionado;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\IngresoCandidaturaRequest;
 use App\Http\Resources\IngresoResource;
+use App\Jobs\EnviarDocumentoCartorialJob;
 use App\Jobs\ProcessIngresoGlpiTicket;
+use App\Models\CartorialDocumento;
 use App\Models\GestorUser;
 use App\Models\Ingreso;
 use App\Models\Subsystem;
@@ -82,6 +85,12 @@ class IngresoController extends Controller
                 ],
             ];
 
+            if ($documentos !== []) {
+                $payloadProvision['crear_cartorial'] = true;
+                $payloadProvision['enviar_cartorial'] = true;
+                $payloadProvision['cartorial'] = (array) ($validado['cartorial'] ?? []);
+            }
+
             $provision = $this->provisioningService->provisionar($payloadProvision);
 
             /** @var Collection<int, Subsystem|UserSubsystemAccount> $subsistemas */
@@ -118,6 +127,36 @@ class IngresoController extends Controller
                 ProcessIngresoGlpiTicket::dispatch($ingreso->id)->onQueue('subsistemas');
             } catch (\Throwable) {
                 // El job ya registró el fallo en failed(); no debe afectar al alta.
+            }
+
+            if ($documentos !== []) {
+                $cuentaAdagio = UserSubsystemAccount::query()
+                    ->where('gestor_user_id', $provision['gestor_user']->id)
+                    ->whereHas('subsystem', fn ($q) => $q->where('slug', 'adagio'))
+                    ->first();
+
+                $idCartorialDado = $cuentaAdagio?->meta['id_cartorial_dado'] ?? null;
+
+                if ($cuentaAdagio instanceof UserSubsystemAccount && filled($idCartorialDado)) {
+                    foreach ($documentos as $documento) {
+                        $archivoPath = $documento['archivo_path'] ?? null;
+
+                        if (! is_string($archivoPath) || $archivoPath === '') {
+                            continue;
+                        }
+
+                        $cartorialDocumento = CartorialDocumento::query()->create([
+                            'user_subsystem_account_id' => $cuentaAdagio->id,
+                            'tipo' => (int) ($documento['tipo'] ?? 0),
+                            'data_vencimiento' => $documento['data_vencimiento'] ?? null,
+                            'archivo_path' => $archivoPath,
+                            'estado' => CartorialDocumentoEstado::Pendiente,
+                            'intentos' => 0,
+                        ]);
+
+                        EnviarDocumentoCartorialJob::dispatch($cartorialDocumento->id)->onQueue('cartorial-documentos');
+                    }
+                }
             }
 
             $this->audit->log(AuditService::INGRESO_REGISTRADO, [
