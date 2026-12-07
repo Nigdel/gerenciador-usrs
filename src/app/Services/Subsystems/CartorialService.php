@@ -6,6 +6,7 @@ use App\DTO\SubsystemOperationResult;
 use App\Models\Subsystem;
 use App\Services\Subsystems\Concerns\UsesKliosApi;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
 /**
