@@ -14,6 +14,6 @@ class ResetPasswordTest extends SubsystemTestCase
         $result = app(SambaAdService::class)->resetPassword($account, 'NewPassword123!');
 
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('Host de Samba AD vacío', $result->mensaje);
+        $this->assertStringContainsString('Host do Samba AD vazio', $result->mensaje);
     }
 }

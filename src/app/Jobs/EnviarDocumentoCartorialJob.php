@@ -57,17 +57,17 @@ class EnviarDocumentoCartorialJob implements ShouldQueue
         $account = $documento->account;
 
         if ($account === null || $account->subsystem === null) {
-            throw new RuntimeException('El documento cartorial no tiene una cuenta/subsistema asociado.');
+            throw new RuntimeException('O documento cartorial não tem uma conta/subsistema associado.');
         }
 
         $idCartorialDado = $adagioService->resolverIdCartorialDado($account);
 
         if (blank($idCartorialDado)) {
-            throw new RuntimeException('Aún no existe id_cartorial_dado para la cuenta; se reintentará cuando esté disponible.');
+            throw new RuntimeException('Ainda não existe id_cartorial_dado para a conta; a tentativa será repetida quando estiver disponível.');
         }
 
         if (! Storage::exists($documento->archivo_path)) {
-            throw new RuntimeException("No se encontró el archivo del documento cartorial: {$documento->archivo_path}");
+            throw new RuntimeException("Não foi encontrado o arquivo do documento cartorial: {$documento->archivo_path}");
         }
 
         $contenido = Storage::get($documento->archivo_path);
@@ -86,7 +86,7 @@ class EnviarDocumentoCartorialJob implements ShouldQueue
         $resultado = $cartorialService->enviarDocumento($idCartorialDado, $usuarioId, [$payloadDocumento], $account->subsystem);
 
         if (! $resultado->success) {
-            throw new RuntimeException($resultado->mensaje ?? 'Falló el envío del documento al cartorial.');
+            throw new RuntimeException($resultado->mensaje ?? 'Falhou o envio do documento ao cartorial.');
         }
 
         $documento->forceFill([

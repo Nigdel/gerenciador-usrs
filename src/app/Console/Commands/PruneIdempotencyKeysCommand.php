@@ -17,10 +17,10 @@ use Illuminate\Console\Command;
 class PruneIdempotencyKeysCommand extends Command
 {
     protected $signature = 'idempotency:prune
-                            {--dry-run : Cuenta las claves que se borrarían sin tocar nada}
-                            {--limit= : Máximo de claves a borrar en esta pasada}';
+                            {--dry-run : Conta as chaves que seriam apagadas sem alterar nada}
+                            {--limit= : Máximo de chaves a apagar nesta passagem}';
 
-    protected $description = 'Elimina las claves de idempotencia caducadas';
+    protected $description = 'Exclui as chaves de idempotência expiradas';
 
     public function handle(IdempotencyService $servicio): int
     {
@@ -34,14 +34,14 @@ class PruneIdempotencyKeysCommand extends Command
             ->count();
 
         if ($caducadas === 0) {
-            $this->components->info(sprintf('No hay claves caducadas (TTL: %d h).', $horas));
+            $this->components->info(sprintf('Não há chaves expiradas (TTL: %d h).', $horas));
 
             return self::SUCCESS;
         }
 
         if ($this->option('dry-run')) {
             $this->components->info(sprintf(
-                '%d clave(s) se borrarían (TTL: %d h).',
+                '%d chave(s) seriam apagadas (TTL: %d h).',
                 $caducadas,
                 $horas,
             ));
@@ -52,7 +52,7 @@ class PruneIdempotencyKeysCommand extends Command
         $borradas = $servicio->purgar($limite);
 
         $this->components->info(sprintf(
-            'Se han borrado %d de %d clave(s) caducadas.',
+            'Foram apagadas %d de %d chave(s) expiradas.',
             $borradas,
             $caducadas,
         ));

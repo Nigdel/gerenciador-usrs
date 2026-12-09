@@ -9,11 +9,11 @@ use Illuminate\Support\Facades\Validator;
 class CreateAdminCommand extends Command
 {
     protected $signature = 'users:create-admin
-                            {--name= : Nombre del administrador (por defecto "Administrador")}
-                            {--email= : Correo del administrador; si falta, lo pregunta}
-                            {--password= : Contraseña; si falta, la pregunta de forma oculta}';
+                            {--name= : Nome do administrador (por padrão "Administrador")}
+                            {--email= : E-mail do administrador; se faltar, será solicitado}
+                            {--password= : Senha; se faltar, será solicitada de forma oculta}';
 
-    protected $description = 'Crea el primer usuario administrador del sistema';
+    protected $description = 'Cria o primeiro usuário administrador do sistema';
 
     public function handle(): int
     {
@@ -22,8 +22,8 @@ class CreateAdminCommand extends Command
         $existente = User::query()->where('role', 'admin')->first();
 
         if ($existente instanceof User) {
-            $this->components->warn("Ya existe un administrador: {$existente->email}.");
-            $this->line('  Para crear otro, usa el módulo de usuarios desde la web.');
+            $this->components->warn("Já existe um administrador: {$existente->email}.");
+            $this->line('  Para criar outro, use o módulo de usuários pela web.');
 
             return self::FAILURE;
         }
@@ -51,8 +51,8 @@ class CreateAdminCommand extends Command
             'role' => 'admin',
         ]);
 
-        $this->components->info("Administrador creado: {$email}");
-        $this->components->twoColumnDetail('Nombre', $name);
+        $this->components->info("Administrador criado: {$email}");
+        $this->components->twoColumnDetail('Nome', $name);
         $this->components->twoColumnDetail('Rol', 'admin');
 
         return self::SUCCESS;
@@ -66,7 +66,7 @@ class CreateAdminCommand extends Command
             return (string) $email;
         }
 
-        $email = $this->ask('Correo del administrador');
+        $email = $this->ask('E-mail do administrador');
 
         return $email === null ? null : (string) $email;
     }
@@ -83,7 +83,7 @@ class CreateAdminCommand extends Command
             return (string) $password;
         }
 
-        $password = $this->secret('Contraseña (mín. 8, 1 mayúscula, 1 número, 1 símbolo)');
+        $password = $this->secret('Senha (mín. 8, 1 maiúscula, 1 número, 1 símbolo)');
 
         return $password === null ? null : (string) $password;
     }
@@ -115,7 +115,7 @@ class CreateAdminCommand extends Command
 
         // La app usa la regla propia del formulario de usuarios, no Password::defaults().
         if (preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).+$/', $password) !== 1) {
-            return 'La contraseña necesita al menos 8 caracteres, 1 minúscula, 1 mayúscula, 1 número y 1 símbolo.';
+            return 'A senha precisa de ao menos 8 caracteres, 1 minúscula, 1 maiúscula, 1 número e 1 símbolo.';
         }
 
         return null;

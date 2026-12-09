@@ -32,7 +32,7 @@ return new class extends Migration
                     $plano = json_decode(Crypt::decryptString((string) $subsistema->api_config), true);
 
                     if (! is_array($plano)) {
-                        $this->abortar($subsistema->id, 'no se pudo decodificar');
+                        $this->abortar($subsistema->id, 'não foi possível decodificar');
                     }
 
                     DB::table('subsystems')->where('id', $subsistema->id)->update([
@@ -94,8 +94,8 @@ return new class extends Migration
     private function abortar(int $id, string $motivo): never
     {
         throw new RuntimeException(
-            "No se pudo cifrar subsystems.api_config (id {$id}): {$motivo}. "
-            .'Corrige la fila a mano o restaura la tabla antes de migrar.'
+            "Não foi possível criptografar subsystems.api_config (id {$id}): {$motivo}. "
+            .'Corrija a linha manualmente ou restaure a tabela antes de migrar.'
         );
     }
 };

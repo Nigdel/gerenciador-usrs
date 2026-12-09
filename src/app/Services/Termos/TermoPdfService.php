@@ -37,7 +37,7 @@ class TermoPdfService
         }
 
         if (! is_file($plantilla)) {
-            throw new RuntimeException("Não foi encontrado la plantilla del termo: {$plantilla}");
+            throw new RuntimeException("Não foi encontrado o modelo do termo: {$plantilla}");
         }
 
         $directorio = $this->directorioTrabajo();
@@ -77,7 +77,7 @@ class TermoPdfService
             $contenido = file_get_contents($pdf);
 
             if ($contenido === false || ! Storage::disk('local')->put($ruta, $contenido)) {
-                throw new RuntimeException('Não foi possível guardar el PDF del termo.');
+                throw new RuntimeException('Não foi possível salvar o PDF do termo.');
             }
 
             return $ruta;
@@ -337,7 +337,7 @@ class TermoPdfService
         $binario = (string) config('termos.libreoffice_bin', '/usr/bin/libreoffice');
 
         if (! is_file($binario)) {
-            throw new RuntimeException("LibreOffice no está instalado en {$binario}.");
+            throw new RuntimeException("O LibreOffice não está instalado em {$binario}.");
         }
 
         $pdf = $directorio.'/termo.pdf';
@@ -359,7 +359,7 @@ class TermoPdfService
 
         if (! $proceso->isSuccessful() || ! is_file($pdf)) {
             throw new RuntimeException(
-                'Não foi possível convertir el termo a PDF: '.trim($proceso->getErrorOutput().' '.$proceso->getOutput()),
+                'Não foi possível converter o termo em PDF: '.trim($proceso->getErrorOutput().' '.$proceso->getOutput()),
             );
         }
 
@@ -380,7 +380,7 @@ class TermoPdfService
             .DIRECTORY_SEPARATOR.'termo-'.Str::uuid();
 
         if (! File::makeDirectory($directorio, 0700, true)) {
-            throw new RuntimeException('Não foi possível crear el directorio temporal del termo.');
+            throw new RuntimeException('Não foi possível criar o diretório temporário do termo.');
         }
 
         return $directorio;

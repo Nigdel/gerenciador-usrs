@@ -62,13 +62,13 @@ class TermoService
 
         if ($cuenta === null || $cuenta->subsystem === null) {
             throw ValidationException::withMessages([
-                'item_id' => 'El gestor não tem conta en GLPI: no se pueden consultar sus medios.',
+                'item_id' => 'O gestor não tem conta no GLPI: não é possível consultar seus meios.',
             ]);
         }
 
         if (! $this->medios->perteneceAlUsuario($cuenta->subsystem, $itemType, (string) $itemId, (string) $cuenta->external_account_id)) {
             throw ValidationException::withMessages([
-                'item_id' => 'El medio no está atribuido a este usuario en GLPI.',
+                'item_id' => 'O meio não está atribuído a este usuário no GLPI.',
             ]);
         }
 
@@ -76,7 +76,7 @@ class TermoService
 
         if ($dispositivo === null) {
             throw ValidationException::withMessages([
-                'item_id' => 'Não foi possível leer el medio en el inventario de GLPI.',
+                'item_id' => 'Não foi possível ler o meio no inventário do GLPI.',
             ]);
         }
 
@@ -122,7 +122,7 @@ class TermoService
 
         if ($this->vigentePara($gestorUser, $itemType, $itemId) !== null) {
             throw ValidationException::withMessages([
-                'item_id' => 'Este medio ya tiene un termo vigente. Anúlalo antes de emitir otro.',
+                'item_id' => 'Este meio já tem um termo vigente. Anule-o antes de emitir outro.',
             ]);
         }
 
@@ -197,7 +197,7 @@ class TermoService
     {
         if ($termo->estado !== TermoEstado::Generado) {
             throw ValidationException::withMessages([
-                'estado' => 'Solo un termo generado puede marcarse como enviado.',
+                'estado' => 'Apenas um termo gerado pode ser marcado como enviado.',
             ]);
         }
 
@@ -217,7 +217,7 @@ class TermoService
     {
         if (! $termo->permiteSubirFirmado()) {
             throw ValidationException::withMessages([
-                'pdf_firmado' => 'Un termo firmado o anulado no admite un nuevo PDF firmado.',
+                'pdf_firmado' => 'Um termo firmado ou anulado não aceita um novo PDF assinado.',
             ]);
         }
 
@@ -230,7 +230,7 @@ class TermoService
 
         if ($ruta === false) {
             throw ValidationException::withMessages([
-                'pdf_firmado' => 'Não foi possível guardar el PDF firmado.',
+                'pdf_firmado' => 'Não foi possível salvar o PDF assinado.',
             ]);
         }
 

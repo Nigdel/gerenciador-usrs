@@ -13,11 +13,11 @@ enum IngresoStatus: string
     public function etiqueta(): string
     {
         return match ($this) {
-            self::Pendiente => 'Pendiente',
-            self::Procesado => 'Procesado',
-            self::TicketPendiente => 'Ticket pendiente',
-            self::TicketCreado => 'Ticket creado',
-            self::TicketFallido => 'Ticket fallido',
+            self::Pendiente => 'Pendente',
+            self::Procesado => 'Processado',
+            self::TicketPendiente => 'Ticket pendente',
+            self::TicketCreado => 'Ticket criado',
+            self::TicketFallido => 'Ticket com falha',
         };
     }
 }

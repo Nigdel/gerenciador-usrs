@@ -71,7 +71,7 @@ class PendingSuspensionTest extends TestCase
         ]);
 
         $this->assertTrue($resultados[0]['exito']);
-        $this->assertStringContainsString('Suspensión programada', $resultados[0]['mensaje']);
+        $this->assertStringContainsString('Suspensão programada', $resultados[0]['mensaje']);
 
         $email->refresh();
         $this->assertSame(SubsystemAccountStatus::Pendiente, $email->estado);
@@ -113,7 +113,7 @@ class PendingSuspensionTest extends TestCase
 
         try {
             $this->artisan('accounts:apply-pending-suspensions')
-                ->expectsOutputToContain('Suspendidas 1 de 1 cuentas.')
+                ->expectsOutputToContain('Suspensas 1 de 1 contas.')
                 ->assertSuccessful();
         } finally {
             Carbon::setTestNow();
@@ -136,7 +136,7 @@ class PendingSuspensionTest extends TestCase
         ]);
 
         $this->artisan('accounts:apply-pending-suspensions')
-            ->expectsOutputToContain('No hay suspensiones agendadas pendientes de aplicar.')
+            ->expectsOutputToContain('Não há suspensões agendadas pendentes de aplicar.')
             ->assertSuccessful();
 
         $this->assertSame(SubsystemAccountStatus::Pendiente, $email->fresh()->estado);
@@ -161,7 +161,7 @@ class PendingSuspensionTest extends TestCase
 
         try {
             $this->artisan('accounts:apply-pending-suspensions')
-                ->expectsOutputToContain('El subsistema no confirmó la suspensión de la cuenta.')
+                ->expectsOutputToContain('O subsistema não confirmou a suspensão da conta.')
                 ->assertFailed();
         } finally {
             Carbon::setTestNow();
@@ -202,13 +202,13 @@ class PendingSuspensionTest extends TestCase
         try {
             // 1) Llega la fecha de inicio.
             $this->artisan('accounts:apply-pending-suspensions')
-                ->expectsOutputToContain('Suspendidas 1 de 1 cuentas.')
+                ->expectsOutputToContain('Suspensas 1 de 1 contas.')
                 ->assertSuccessful();
             $this->assertSame(SubsystemAccountStatus::Suspendido, $email->fresh()->estado);
 
             // 2) Todavía dentro del periodo de suspensión: no toca reactivar.
             $this->artisan('accounts:reactivate-expired')
-                ->expectsOutputToContain('No hay cuentas suspendidas con la suspensión vencida.')
+                ->expectsOutputToContain('Não há contas suspensas com a suspensão vencida.')
                 ->assertSuccessful();
 
             $this->assertSame(SubsystemAccountStatus::Suspendido, $email->fresh()->estado);
@@ -217,7 +217,7 @@ class PendingSuspensionTest extends TestCase
             Carbon::setTestNow(now()->addDays(8));
 
             $this->artisan('accounts:reactivate-expired')
-                ->expectsOutputToContain('Reactivadas 1 de 1 cuentas.')
+                ->expectsOutputToContain('Reativadas 1 de 1 contas.')
                 ->assertSuccessful();
 
             $this->assertSame(SubsystemAccountStatus::Activo, $email->fresh()->estado);

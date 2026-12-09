@@ -9,7 +9,7 @@ class TestSubsystemsConnectionCommand extends Command
 {
     protected $signature = 'subsystems:test-conection';
 
-    protected $description = 'Prueba la conexión con todos los subsistemas activos';
+    protected $description = 'Testa a conexão com todos os subsistemas ativos';
 
     /**
      * Alias con la ortografía correcta, para no atar el nombre del comando a un
@@ -24,7 +24,7 @@ class TestSubsystemsConnectionCommand extends Command
         $resultados = $subsistemas->ejecutar();
 
         if ($resultados->isEmpty()) {
-            $this->components->info('No hay subsistemas activos que probar.');
+            $this->components->info('Não há subsistemas ativos para testar.');
 
             return self::SUCCESS;
         }
@@ -44,13 +44,13 @@ class TestSubsystemsConnectionCommand extends Command
 
         if ($fallos->isNotEmpty()) {
             $this->components->error(sprintf(
-                'Sin conexión: %s.',
+                'Sem conexão: %s.',
                 $fallos->pluck('slug')->implode(', '),
             ));
         }
 
         $this->components->info(sprintf(
-            'Conectaron %d de %d subsistemas probados.',
+            'Conectaram %d de %d subsistemas testados.',
             $resultados->where('exito', true)->count(),
             $resultados->where('probada', true)->count(),
         ));

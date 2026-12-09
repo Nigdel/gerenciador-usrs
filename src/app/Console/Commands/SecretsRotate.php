@@ -15,7 +15,7 @@ class SecretsRotate extends Command
     /**
      * The console command description.
      */
-    protected $description = 'Rotate application secrets such as APP_KEY. Currently supports only the Laravel application key.';
+    protected $description = 'Rotaciona segredos da aplicação, como APP_KEY. Atualmente suporta apenas a chave da aplicação Laravel.';
 
     /**
      * Execute the console command.
@@ -25,17 +25,17 @@ class SecretsRotate extends Command
         $key = $this->option('key');
 
         if ($key !== 'app') {
-            $this->error('Only the Laravel APP_KEY rotation is supported at this time.');
+            $this->error('Apenas a rotação do APP_KEY do Laravel é suportada no momento.');
 
             return 1;
         }
 
-        $this->info('Rotating Laravel APP_KEY...');
+        $this->info('Rotacionando o APP_KEY do Laravel...');
         // Calls the built‑in key:generate command, which updates the .env file.
         Artisan::call('key:generate', ['--force' => true]);
         $output = Artisan::output();
         $this->line($output);
-        $this->info('APP_KEY rotated. Remember to restart the application containers if running in Docker.');
+        $this->info('APP_KEY rotacionado. Lembre-se de reiniciar os contêineres da aplicação se estiver usando Docker.');
 
         return 0;
     }

@@ -187,7 +187,7 @@ class OperationSecretsTest extends TestCase
         ])->save();
 
         $this->artisan('operations:prune-secrets --dry-run')
-            ->expectsOutputToContain('1 operación(es) se limpiarían')
+            ->expectsOutputToContain('1 operação(ões) seriam limpas')
             ->assertSuccessful();
 
         $this->assertSame('Password123!', $operacion->fresh()->payload['password_general']);

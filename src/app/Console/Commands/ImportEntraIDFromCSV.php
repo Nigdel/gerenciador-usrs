@@ -11,7 +11,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 #[Signature('app:import-entra-i-d-from-c-s-v')]
-#[Description('Importa cuentas de EntraID desde un CSV: solo las que tienen userPrincipalName @klios.com.br y accountEnabled=true')]
+#[Description('Importa contas do EntraID de um CSV: apenas as que têm userPrincipalName @klios.com.br e accountEnabled=true')]
 class ImportEntraIDFromCSV extends Command
 {
     public function handle(): int
@@ -32,20 +32,20 @@ class ImportEntraIDFromCSV extends Command
         }
 
         if ($csvPath === null) {
-            $this->error('Archivo CSV no encontrado en rutas esperadas: '.implode(', ', $csvPaths));
+            $this->error('Arquivo CSV não encontrado nos caminhos esperados: '.implode(', ', $csvPaths));
 
             return 1;
         }
 
         $subsystem = Subsystem::where('slug', 'entraid')->firstOrFail();
 
-        $this->info("Iniciando importación de EntraID desde CSV: {$csvPath}");
+        $this->info("Iniciando importação de EntraID do CSV: {$csvPath}");
         $this->info('Filtrando: accountEnabled=true + userPrincipalName @klios.com.br');
 
         // Detectar delimitador: el archivo klios_entraid.csv usa TAB y VERDADEIRO/FALSO
         $handle = fopen($csvPath, 'r');
         if (! $handle) {
-            $this->error('No se pudo abrir el CSV');
+            $this->error('Não foi possível abrir o CSV');
 
             return 1;
         }
@@ -55,7 +55,7 @@ class ImportEntraIDFromCSV extends Command
         $delim = $isTab ? "\t" : ',';
         fclose($handle);
 
-        $this->info('Delimitador detectado: '.($isTab ? 'TAB' : 'COMA'));
+        $this->info('Delimitador detectado: '.($isTab ? 'TAB' : 'VÍRGULA'));
 
         $handle = fopen($csvPath, 'r');
         // Header
@@ -99,7 +99,7 @@ class ImportEntraIDFromCSV extends Command
             $gestor = GestorUser::where('email_personal', $email)->first();
             if (! $gestor) {
                 $omitidos++;
-                $this->warn("Omitido (sin gestor): {$email}");
+                $this->warn("Omitido (sem gestor): {$email}");
 
                 continue;
             }
@@ -136,8 +136,8 @@ class ImportEntraIDFromCSV extends Command
                     ]);
                     $actualizados++;
                 } catch (\Throwable $e) {
-                    Log::error("Error creando cuenta EntraID para {$username}: ".$e->getMessage());
-                    $this->error("Error creando cuenta para {$username}: ".$e->getMessage());
+                    Log::error("Erro ao criar conta EntraID para {$username}: ".$e->getMessage());
+                    $this->error("Erro ao criar conta para {$username}: ".$e->getMessage());
                     $omitidos++;
                 }
             }
@@ -145,10 +145,10 @@ class ImportEntraIDFromCSV extends Command
 
         fclose($handle);
 
-        $this->info('=== Resumen importación CSV EntraID ===');
-        $this->info("Total líneas procesadas: {$total}");
-        $this->info("Actualizados/creados: {$actualizados}");
-        $this->info("Omitidos (no @klios.com.br / no VERDADEIRO / sin gestor): {$omitidos}");
+        $this->info('=== Resumo da importação do CSV EntraID ===');
+        $this->info("Total de linhas processadas: {$total}");
+        $this->info("Atualizados/criados: {$actualizados}");
+        $this->info("Omitidos (não @klios.com.br / não VERDADEIRO / sem gestor): {$omitidos}");
 
         return 0;
     }

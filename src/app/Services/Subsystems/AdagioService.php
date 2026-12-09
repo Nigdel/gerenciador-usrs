@@ -6,10 +6,8 @@ use App\Contracts\IdentityProviderInterface;
 use App\Contracts\SubsystemConnectionInterface;
 use App\Contracts\UsernameAvailabilityInterface;
 use App\DTO\SubsystemOperationResult;
-use App\Enums\GestorUserStatus;
 use App\Models\Subsystem;
 use App\Models\UserSubsystemAccount;
-use App\Services\Subsystems\CartorialService;
 use App\Services\Subsystems\Concerns\UsesKliosApi;
 use App\Support\DominioCorporativo;
 use Illuminate\Http\Client\Response;
@@ -45,6 +43,7 @@ use RuntimeException;
 class AdagioService extends BaseSubsystemService implements IdentityProviderInterface, SubsystemConnectionInterface, UsernameAvailabilityInterface
 {
     use UsesKliosApi;
+
     private const ENTIDAD_CONTEXTO = [
         'klios' => '64',
         'federal' => '72',
@@ -60,7 +59,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             return SubsystemOperationResult::fail($exception->getMessage());
         }
 
-        return SubsystemOperationResult::ok(mensaje: 'Autenticación contra Adagio exitosa');
+        return SubsystemOperationResult::ok(mensaje: 'Autenticação contra o Adagio bem-sucedida');
     }
 
     public function findByCpf(string $cpf): ?array
@@ -127,7 +126,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             // RuntimeException se escapaba hacia el controlador en vez de
             // devolverse el null de «no comprobable» que promete el contrato.
         } catch (\Throwable $exception) {
-            $this->log('Não foi possível comprobar la disponibilidad del login en Adagio', [
+            $this->log('Não foi possível verificar a disponibilidade do login no Adagio', [
                 'login' => $login,
                 'error' => $exception->getMessage(),
             ]);
@@ -170,7 +169,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             } elseif ($crearCartorial) {
                 // Decisión confirmada: si el usuario ya existe en Adagio sin cartorial,
                 // no se intenta crear automáticamente; el proceso queda manual.
-                $mensaje .= '. El usuario ya existía en Adagio sin cartorial; la creación del cartorial se omite y debe realizarse manualmente.';
+                $mensaje .= '. O usuário já existia no Adagio sem cartorial; a criação do cartorial é omitida e deve ser feita manualmente.';
             }
 
             return SubsystemOperationResult::ok(
@@ -188,7 +187,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
         if (! $email) {
             return SubsystemOperationResult::fail(
-                'Não foi possível determinar el email a crear en Adagio: indica la empresa del usuario, configura api_config.dominio del subsistema o email_personal del usuario',
+                'Não foi possível determinar o e-mail a criar no Adagio: informe a empresa do usuário, configure api_config.dominio do subsistema ou o email_personal do usuário',
             );
         }
 
@@ -200,7 +199,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
             if ($faltantes !== []) {
                 return SubsystemOperationResult::fail(
-                    'Faltan campos obligatorios del cartorial: '.implode(', ', $faltantes),
+                    'Faltam campos obrigatórios do cartorial: '.implode(', ', $faltantes),
                 );
             }
         }
@@ -228,7 +227,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         }
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Adagio rechazó la creación del propietario', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Adagio recusou a criação do proprietário', $response->json() ?? []);
         }
 
         $creado = $response->json('usuario') ?? $response->json() ?? [];
@@ -274,7 +273,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         $documento = $this->limpiarDocumento((string) ($data['cpf'] ?? $account->user?->cpf ?? ''));
 
         if ($documento === '') {
-            return SubsystemOperationResult::fail('Falta el CPF para cambiar el estado del propietario en Adagio');
+            return SubsystemOperationResult::fail('Falta o CPF para alterar o estado do proprietário no Adagio');
         }
 
         try {
@@ -285,7 +284,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
             if ($email === null) {
                 return SubsystemOperationResult::fail(
-                    'Não foi possível determinar el email del propietario en Adagio: la credencial no incluye dominio y api_config.dominio no está configurado',
+                    'Não foi possível determinar o e-mail do proprietário no Adagio: a credencial não inclui domínio e api_config.dominio não está configurado',
                 );
             }
 
@@ -295,12 +294,12 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
                 'status' => $activar ? 1 : 0,
             ]);
         } catch (\Throwable $exception) {
-            $this->log('Error de comunicación al cambiar estado en Adagio', [
+            $this->log('Erro de comunicação ao alterar estado no Adagio', [
                 'account_id' => $account->id,
                 'error' => $exception->getMessage(),
             ]);
 
-            return SubsystemOperationResult::fail('Error de comunicación con Adagio: '.$exception->getMessage());
+            return SubsystemOperationResult::fail('Erro de comunicação com o Adagio: '.$exception->getMessage());
         }
 
         if ($response->successful()) {
@@ -342,14 +341,14 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         }
 
         $mensaje = match ($response->status()) {
-            404 => 'Usuário não encontrado em Adagio (documento y email deben existir ambos)',
+            404 => 'Usuário não encontrado no Adagio (documento e e-mail devem existir ambos)',
             403 => $activar
-                ? 'Adagio no pudo activar: el usuario no está desactivado'
-                : 'Adagio no pudo desactivar: el usuario já está desactivado',
-            default => "Adagio respondió HTTP {$response->status()}",
+                ? 'Adagio não pôde ativar: o usuário não está desativado'
+                : 'Adagio não pôde desativar: o usuário já está desativado',
+            default => "Adagio respondeu HTTP {$response->status()}",
         };
 
-        $this->log('Adagio rechazó el cambio de estado', [
+        $this->log('Adagio recusou a mudança de estado', [
             'account_id' => $account->id,
             'http_status' => $response->status(),
             'body' => $response->body(),
@@ -426,13 +425,13 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         $documento = $this->limpiarDocumento((string) ($account->user?->cpf ?? ''));
 
         if ($documento === '') {
-            return SubsystemOperationResult::fail('Falta el CPF para consultar el estado en Adagio');
+            return SubsystemOperationResult::fail('Falta o CPF para consultar o estado no Adagio');
         }
 
         try {
             $response = $this->request($account->subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento]);
         } catch (\Throwable $exception) {
-            return SubsystemOperationResult::fail('Error de comunicación con Adagio: '.$exception->getMessage());
+            return SubsystemOperationResult::fail('Erro de comunicação com o Adagio: '.$exception->getMessage());
         }
 
         if ($response->failed()) {
@@ -507,13 +506,13 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         $nombre = $userData['nombre_completo'] ?? null;
 
         if (blank($nombre)) {
-            return SubsystemOperationResult::fail('Falta nombre_completo para actualizar el usuario en Adagio');
+            return SubsystemOperationResult::fail('Falta nombre_completo para atualizar o usuário no Adagio');
         }
 
         $externalId = $account->external_account_id;
 
         if (blank($externalId)) {
-            return SubsystemOperationResult::fail('La cuenta no tiene external_account_id para actualizar en Adagio');
+            return SubsystemOperationResult::fail('A conta não tem external_account_id para atualizar no Adagio');
         }
 
         $response = $this->request($account->subsystem, 'PUT', "proprietarios/internos/{$externalId}", form: [
@@ -522,14 +521,14 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
         if ($response->failed()) {
             return SubsystemOperationResult::fail(
-                "Adagio respondió HTTP {$response->status()} al actualizar el usuario",
+                "Adagio respondeu HTTP {$response->status()} ao atualizar o usuário",
                 $response->json() ?? [],
             );
         }
 
         return SubsystemOperationResult::ok(
             estado: 'activo',
-            mensaje: 'Usuario actualizado en Adagio',
+            mensaje: 'Usuário atualizado no Adagio',
             raw: $response->json() ?? [],
         );
     }
@@ -749,7 +748,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
         if (! isset(self::ENTIDAD_CONTEXTO[$entidad])) {
             throw new RuntimeException(
-                "[Adagio] entidad inválida o no informada: '{$entidad}'. Valores permitidos: "
+                "[Adagio] entidade inválida ou não informada: '{$entidad}'. Valores permitidos: "
                 .implode(', ', array_keys(self::ENTIDAD_CONTEXTO)),
             );
         }
@@ -783,13 +782,13 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
         if ($response->failed()) {
             return SubsystemOperationResult::fail(
-                'Adagio rechazó la solicitud de reset de contraseña',
+                'Adagio recusou a solicitação de redefinição de senha',
                 $response->json() ?? []
             );
         }
 
         return SubsystemOperationResult::ok(
-            mensaje: 'Solicitud de reset de contraseña enviada a Adagio',
+            mensaje: 'Solicitação de redefinição de senha enviada ao Adagio',
             raw: $response->json() ?? []
         );
     }

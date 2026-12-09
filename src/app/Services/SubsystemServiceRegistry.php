@@ -22,13 +22,13 @@ class SubsystemServiceRegistry
         $drivers = config('subsystems.drivers', []);
 
         if (! isset($drivers[$slug])) {
-            throw new InvalidArgumentException("Não existe un driver registrado para el subsistema [{$slug}]");
+            throw new InvalidArgumentException("Não existe um driver registrado para o subsistema [{$slug}]");
         }
 
         $service = App::make($drivers[$slug]);
 
         if (! $service instanceof SubsystemServiceInterface) {
-            throw new InvalidArgumentException("El driver del subsistema [{$slug}] no implementa SubsystemServiceInterface");
+            throw new InvalidArgumentException("O driver do subsistema [{$slug}] não implementa SubsystemServiceInterface");
         }
 
         return $service;
@@ -46,7 +46,7 @@ class SubsystemServiceRegistry
 
         if (! $subsystem) {
             throw new RuntimeException(
-                'Não há nenhum subsistema marcado como es_proveedor_identidad=true (ej. Adagio) o está inactivo',
+                'Não há nenhum subsistema marcado como es_proveedor_identidad=true (ex.: Adagio) ou ele está inativo',
             );
         }
 

@@ -59,11 +59,11 @@ class UserOffboardingService
         }
 
         if ($gestorUser->estaSuspendido()) {
-            throw new ProvisioningException('Reactiva al gestor antes de darlo de baja.');
+            throw new ProvisioningException('Reative o gestor antes de desligá-lo.');
         }
 
         if ($gestorUser->cuentasSuspendidasPorGestor()->exists()) {
-            throw new ProvisioningException('Resuelve la suspensión anterior del gestor antes de darlo de baja.');
+            throw new ProvisioningException('Resolva a suspensão anterior do gestor antes de desligá-lo.');
         }
     }
 
@@ -164,7 +164,7 @@ class UserOffboardingService
     public function suspenderCuentaPorGestor(UserSubsystemAccount $cuenta): array
     {
         if ($cuenta->estado !== SubsystemAccountStatus::Activo) {
-            return $this->resultado($cuenta, true, 'La cuenta ya no estaba activa; se conservó su estado actual.');
+            return $this->resultado($cuenta, true, 'A conta já não estava ativa; o estado atual foi mantido.');
         }
 
         $servicio = $this->resolver($cuenta);
@@ -196,7 +196,7 @@ class UserOffboardingService
             'meta' => $resultado->meta !== [] ? array_merge($resultado->raw, $resultado->meta) : $resultado->raw,
         ]);
 
-        return $this->resultado($cuenta, true, 'Cuenta deshabilitada por la suspensión del gestor.');
+        return $this->resultado($cuenta, true, 'Conta desabilitada pela suspensão do gestor.');
     }
 
     /**
@@ -207,7 +207,7 @@ class UserOffboardingService
         $subsistema = $cuenta->subsystem;
 
         if (! in_array($cuenta->estado, [SubsystemAccountStatus::Borrado, SubsystemAccountStatus::Deshabilitado], true)) {
-            return $this->resultado($cuenta, true, 'La cuenta no requiere reactivación.');
+            return $this->resultado($cuenta, true, 'A conta não requer reativação.');
         }
 
         $servicio = $this->resolver($cuenta);

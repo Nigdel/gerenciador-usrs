@@ -170,7 +170,7 @@ class UsernameGeneratorService
             } catch (Throwable $exception) {
                 // Un slug sin driver não é possível consultar. No es un error del
                 // alta: simplemente no aporta información.
-                Log::info('[gestor:username] sin driver registrado, se omite la comprobación', [
+                Log::info('[gestor:username] sem driver registrado, a verificação é omitida', [
                     'subsistema' => $subsystem->slug,
                 ]);
 
@@ -253,8 +253,8 @@ class UsernameGeneratorService
             return null;
         }
 
-        return 'Não foi possível comprobar la disponibilidad del login en: '.implode(', ', $noVerificados)
-            .'. Se propone igualmente, pero conviene confirmarlo antes de crear la cuenta.';
+        return 'Não foi possível verificar a disponibilidade do login em: '.implode(', ', $noVerificados)
+            .'. Propõe-se mesmo assim, mas convém confirmar antes de criar a conta.';
     }
 
     /**
@@ -265,7 +265,7 @@ class UsernameGeneratorService
         $partes = array_values(array_filter(explode(' ', trim($nombreCompleto))));
 
         if (count($partes) < 2) {
-            throw new ProvisioningException('El nombre completo debe incluir al menos nombre y un apellido');
+            throw new ProvisioningException('O nome completo deve incluir ao menos nome e um sobrenome');
         }
 
         if (count($partes) === 2) {

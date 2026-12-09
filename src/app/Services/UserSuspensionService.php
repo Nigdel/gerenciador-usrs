@@ -44,7 +44,7 @@ class UserSuspensionService
             return GestorUser::query()->where('usuario', $payload['usuario'])->firstOrFail();
         }
 
-        throw new ProvisioningException('Se requiere "cpf" o "usuario" para identificar al usuario a suspender');
+        throw new ProvisioningException('É necessário informar "cpf" ou "usuario" para identificar o usuário a suspender');
     }
 
     /**
@@ -150,7 +150,7 @@ class UserSuspensionService
             return [
                 'subsistema' => '(desconocido)',
                 'exito' => false,
-                'mensaje' => 'La cuenta no tiene subsistema asociado.',
+                'mensaje' => 'A conta não tem subsistema associado.',
                 'cuenta' => $account,
             ];
         }
@@ -183,7 +183,7 @@ class UserSuspensionService
             return [
                 'subsistema' => $subsystem->slug,
                 'exito' => true,
-                'mensaje' => 'Suspensión programada para el '
+                'mensaje' => 'Suspensão programada para o '
                     .$datosSuspension['inicio_suspension']->format('d/m/Y').'.',
                 'cuenta' => $account->fresh(),
             ];
@@ -200,7 +200,7 @@ class UserSuspensionService
                 'exito' => false,
                 'mensaje' => $exception->getMessage() !== ''
                     ? $exception->getMessage()
-                    : 'Error inesperado: '.$exception::class,
+                    : 'Erro inesperado: '.$exception::class,
                 'cuenta' => $account->fresh() ?? $account,
             ];
         }
@@ -250,7 +250,7 @@ class UserSuspensionService
             'subsistema' => $subsystem->slug,
             'exito' => $resultado->success && $confirmado,
             'mensaje' => $resultado->success && ! $confirmado
-                ? 'El subsistema no confirmó la suspensión de la cuenta.'
+                ? 'O subsistema não confirmou a suspensão da conta.'
                     .($detalleVerificacion ? " ({$detalleVerificacion})" : '')
                 : $resultado->mensaje,
             'cuenta' => $account->fresh(),

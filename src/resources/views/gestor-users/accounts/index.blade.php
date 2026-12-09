@@ -36,7 +36,7 @@
                                 <td class="px-4 py-3.5">@include('components.account-status', ['status' => $account->estado])</td>
                                 <td class="px-4 py-3.5">
                                     <div class="flex gap-3">
-                                        <a class="inline-flex items-center justify-center text-[#1f5d49]" href="{{ route('gestor-users.accounts.edit', [$gestorUser, $account]) }}" aria-label="Editar cuenta {{ $account->credencial_usuario }}" title="Editar"><svg class="h-5 w-5" aria-hidden="true"><use href="#icon-edit"></use></svg><span class="sr-only">Editar</span></a>
+                                        <a class="inline-flex items-center justify-center text-[#1f5d49]" href="{{ route('gestor-users.accounts.edit', [$gestorUser, $account]) }}" aria-label="Editar conta {{ $account->credencial_usuario }}" title="Editar"><svg class="h-5 w-5" aria-hidden="true"><use href="#icon-edit"></use></svg><span class="sr-only">Editar</span></a>
                                         <form action="{{ route('gestor-users.accounts.destroy', [$gestorUser, $account]) }}" method="POST" onsubmit="return confirm('Deseja excluir esta conta?');">
                                             @csrf
                                             @method('DELETE')

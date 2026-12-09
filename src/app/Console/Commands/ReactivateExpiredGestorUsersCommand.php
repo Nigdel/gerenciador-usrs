@@ -8,9 +8,9 @@ use Illuminate\Console\Command;
 class ReactivateExpiredGestorUsersCommand extends Command
 {
     protected $signature = 'gestor-users:reactivate-expired
-                            {--dry-run : Lista los gestores que se reactivarían sin tocar nada}';
+                            {--dry-run : Lista os gestores que seriam reativados sem alterar nada}';
 
-    protected $description = 'Reactiva a los gestores suspendidos cuya fecha de fin de suspensión ya venció';
+    protected $description = 'Reativa os gestores suspensos cuja data de fim da suspensão já venceu';
 
     public function handle(GestorUserReactivationService $service): int
     {
@@ -18,17 +18,17 @@ class ReactivateExpiredGestorUsersCommand extends Command
             $gestores = $service->gestoresVencidos();
 
             if ($gestores->isEmpty()) {
-                $this->components->info('No hay gestores suspendidos con la suspensión vencida.');
+                $this->components->info('Não há gestores suspensos com a suspensão vencida.');
 
                 return self::SUCCESS;
             }
 
-            $this->components->info("Gestores a reactivar: {$gestores->count()}");
+            $this->components->info("Gestores a reativar: {$gestores->count()}");
 
             $gestores->each(function ($gestor): void {
                 $this->components->twoColumnDetail(
                     $gestor->usuario ?? $gestor->nombre_completo,
-                    $gestor->fin_suspension_gestor?->format('Y-m-d H:i') ?? 'sin fecha',
+                    $gestor->fin_suspension_gestor?->format('Y-m-d H:i') ?? 'sem data',
                 );
             });
 
@@ -38,7 +38,7 @@ class ReactivateExpiredGestorUsersCommand extends Command
         $resultados = $service->reactivarVencidos();
 
         if ($resultados->isEmpty()) {
-            $this->components->info('No hay gestores suspendidos con la suspensión vencida.');
+            $this->components->info('Não há gestores suspensos com a suspensão vencida.');
 
             return self::SUCCESS;
         }
@@ -55,7 +55,7 @@ class ReactivateExpiredGestorUsersCommand extends Command
         });
 
         $this->components->info(sprintf(
-            'Reactivados %d de %d gestores.',
+            'Reativados %d de %d gestores.',
             $resultados->count() - $fallos->count(),
             $resultados->count(),
         ));

@@ -342,7 +342,7 @@ class GlpiMediosService extends GlpiService
             }
 
             if ($response->failed()) {
-                $this->log('GLPI rechazó la descarga de un documento', [
+                $this->log('GLPI recusou o download de um documento', [
                     'documento' => $documentoId,
                     'http_status' => $response->status(),
                 ]);
@@ -392,7 +392,7 @@ class GlpiMediosService extends GlpiService
                 'range' => '0-99',
             ]);
         } catch (Throwable $exception) {
-            $this->log('No se pudieron leer los documentos de un medio en GLPI', [
+            $this->log('Não foi possível ler os documentos de um meio no GLPI', [
                 'tipo' => $tipo,
                 'id' => $id,
                 'error' => $exception->getMessage(),
@@ -458,7 +458,7 @@ class GlpiMediosService extends GlpiService
         try {
             $response = $this->http($subsistema)->get('/'.$tipo.'/'.$id);
         } catch (Throwable $exception) {
-            $this->log('Não foi possível comprobar la atribución de un medio en GLPI', [
+            $this->log('Não foi possível verificar a atribuição de um meio no GLPI', [
                 'tipo' => $tipo,
                 'id' => $id,
                 'error' => $exception->getMessage(),
@@ -688,7 +688,7 @@ class GlpiMediosService extends GlpiService
         try {
             $response = $this->http($subsistema)->get('/search/'.$tipo, $criterios);
         } catch (Throwable $exception) {
-            $this->log('No se pudieron buscar los medios en GLPI', [
+            $this->log('Não foi possível buscar os meios no GLPI', [
                 'tipo' => $tipo,
                 'usuario' => $usuario,
                 'error' => $exception->getMessage(),
@@ -700,7 +700,7 @@ class GlpiMediosService extends GlpiService
         }
 
         if ($response->failed()) {
-            $this->log('GLPI rechazó la búsqueda de medios', [
+            $this->log('GLPI recusou a busca de meios', [
                 'tipo' => $tipo,
                 'usuario' => $usuario,
                 'http_status' => $response->status(),
@@ -753,7 +753,7 @@ class GlpiMediosService extends GlpiService
                 'expand_dropdowns' => 'true',
             ]);
         } catch (Throwable $exception) {
-            $this->log('Não foi possível leer el detalle de un medio en GLPI', [
+            $this->log('Não foi possível ler o detalhe de um meio no GLPI', [
                 'tipo' => $tipo,
                 'id' => $id,
                 'error' => $exception->getMessage(),
@@ -763,7 +763,7 @@ class GlpiMediosService extends GlpiService
         }
 
         if ($response->failed()) {
-            $this->log('GLPI rechazó la lectura de un medio', [
+            $this->log('GLPI recusou a leitura de um meio', [
                 'tipo' => $tipo,
                 'id' => $id,
                 'http_status' => $response->status(),
@@ -846,7 +846,7 @@ class GlpiMediosService extends GlpiService
             // justamente por donde se reconoce cada columna.
             $response = $this->http($subsistema)->get('/listSearchOptions/'.$tipo, ['raw' => 'true']);
         } catch (Throwable $exception) {
-            $this->log('No se pudieron leer las opciones de búsqueda de GLPI', [
+            $this->log('Não foi possível ler as opções de busca do GLPI', [
                 'tipo' => $tipo,
                 'error' => $exception->getMessage(),
             ]);
@@ -857,7 +857,7 @@ class GlpiMediosService extends GlpiService
         }
 
         if ($response->failed()) {
-            $this->log('GLPI rechazó la lectura de las opciones de búsqueda', [
+            $this->log('GLPI recusou a leitura das opções de busca', [
                 'tipo' => $tipo,
                 'http_status' => $response->status(),
             ]);

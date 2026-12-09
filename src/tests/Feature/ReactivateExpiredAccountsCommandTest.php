@@ -68,7 +68,7 @@ class ReactivateExpiredAccountsCommandTest extends TestCase
         $this->fakeEmailActivo();
 
         $this->artisan('accounts:reactivate-expired')
-            ->expectsOutputToContain('Reactivadas 1 de 1 cuentas.')
+            ->expectsOutputToContain('Reativadas 1 de 1 contas.')
             ->assertSuccessful();
 
         $this->assertSame(SubsystemAccountStatus::Activo, $email->fresh()->estado);
@@ -82,7 +82,7 @@ class ReactivateExpiredAccountsCommandTest extends TestCase
         $email = $this->cuentaSuspendida('email', now()->addWeek()->toDateString());
 
         $this->artisan('accounts:reactivate-expired')
-            ->expectsOutputToContain('No hay cuentas suspendidas con la suspensión vencida.')
+            ->expectsOutputToContain('Não há contas suspensas com a suspensão vencida.')
             ->assertSuccessful();
 
         $this->assertSame(SubsystemAccountStatus::Suspendido, $email->fresh()->estado);
@@ -93,7 +93,7 @@ class ReactivateExpiredAccountsCommandTest extends TestCase
         $email = $this->cuentaSuspendida('email', null);
 
         $this->artisan('accounts:reactivate-expired')
-            ->expectsOutputToContain('No hay cuentas suspendidas con la suspensión vencida.')
+            ->expectsOutputToContain('Não há contas suspensas com a suspensão vencida.')
             ->assertSuccessful();
 
         $this->assertSame(SubsystemAccountStatus::Suspendido, $email->fresh()->estado);
@@ -105,7 +105,7 @@ class ReactivateExpiredAccountsCommandTest extends TestCase
         $email->update(['estado' => 'activo']);
 
         $this->artisan('accounts:reactivate-expired')
-            ->expectsOutputToContain('No hay cuentas suspendidas con la suspensión vencida.')
+            ->expectsOutputToContain('Não há contas suspensas com a suspensão vencida.')
             ->assertSuccessful();
 
         $this->assertSame(SubsystemAccountStatus::Activo, $email->fresh()->estado);
@@ -152,7 +152,7 @@ class ReactivateExpiredAccountsCommandTest extends TestCase
         ]);
 
         $this->artisan('accounts:reactivate-expired')
-            ->expectsOutputToContain('Reactivadas 1 de 2 cuentas.')
+            ->expectsOutputToContain('Reativadas 1 de 2 contas.')
             ->assertFailed();
 
         $this->assertSame(SubsystemAccountStatus::Activo, $email->fresh()->estado);
@@ -166,7 +166,7 @@ class ReactivateExpiredAccountsCommandTest extends TestCase
 
         $this->artisan('accounts:reactivate-expired')->assertSuccessful();
         $this->artisan('accounts:reactivate-expired')
-            ->expectsOutputToContain('No hay cuentas suspendidas con la suspensión vencida.')
+            ->expectsOutputToContain('Não há contas suspensas com a suspensão vencida.')
             ->assertSuccessful();
     }
 
@@ -176,7 +176,7 @@ class ReactivateExpiredAccountsCommandTest extends TestCase
         Http::preventStrayRequests();
 
         $this->artisan('accounts:reactivate-expired --dry-run')
-            ->expectsOutputToContain('Cuentas a reactivar: 1')
+            ->expectsOutputToContain('Contas a reativar: 1')
             ->assertSuccessful();
 
         $this->assertSame(SubsystemAccountStatus::Suspendido, $email->fresh()->estado);

@@ -24,9 +24,9 @@ use Illuminate\Support\Carbon;
 class PruneOperationSecretsCommand extends Command
 {
     protected $signature = 'operations:prune-secrets
-                            {--dry-run : Lista las operaciones que se limpiarían sin tocar nada}';
+                            {--dry-run : Lista as operações que seriam limpas sem alterar nada}';
 
-    protected $description = 'Elimina la contraseña general del payload de las operaciones terminadas hace más del TTL';
+    protected $description = 'Exclui a senha geral do payload das operações terminadas há mais tempo que o TTL';
 
     public function handle(): int
     {
@@ -41,7 +41,7 @@ class PruneOperationSecretsCommand extends Command
 
         if ($pendientes->isEmpty()) {
             $this->components->info(sprintf(
-                'No hay operaciones con secretos caducados (TTL: %d h).',
+                'Não há operações com segredos expirados (TTL: %d h).',
                 $horas,
             ));
 
@@ -50,7 +50,7 @@ class PruneOperationSecretsCommand extends Command
 
         if ($this->option('dry-run')) {
             $this->components->info(sprintf(
-                '%d operación(es) se limpiarían (TTL: %d h):',
+                '%d operação(ões) seriam limpas (TTL: %d h):',
                 $pendientes->count(),
                 $horas,
             ));
@@ -75,7 +75,7 @@ class PruneOperationSecretsCommand extends Command
         }
 
         $this->components->info(sprintf(
-            'Se han limpiado %d de %d operación(es) caducadas.',
+            'Foram limpas %d de %d operação(ões) expiradas.',
             $limpiadas,
             $pendientes->count(),
         ));

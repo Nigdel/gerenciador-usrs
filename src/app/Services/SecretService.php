@@ -21,7 +21,7 @@ class SecretService
     {
         $key = config('app.key');
         if (empty($key)) {
-            throw new RuntimeException('APP_KEY is not set. Provide it via Docker secret or env var.');
+            throw new RuntimeException('APP_KEY não está definido. Informe-o via secret do Docker ou variável de ambiente.');
         }
 
         return $key;
@@ -34,7 +34,7 @@ class SecretService
     {
         $pwd = config('database.connections.mysql.password');
         if (empty($pwd)) {
-            throw new RuntimeException('DB_PASSWORD is not set.');
+            throw new RuntimeException('DB_PASSWORD não está definido.');
         }
 
         return $pwd;
@@ -47,7 +47,7 @@ class SecretService
     {
         $pwd = config('database.connections.mysql.password');
         if (empty($pwd)) {
-            throw new RuntimeException('DB_PASSWORD is not set.');
+            throw new RuntimeException('DB_PASSWORD não está definido.');
         }
 
         return $pwd;

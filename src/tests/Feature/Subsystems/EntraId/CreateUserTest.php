@@ -80,7 +80,7 @@ class CreateUserTest extends TestCase
         ], $subsystem);
 
         $this->assertFalse($result->success);
-        $this->assertSame('Entra ID rechazó la creación del usuario', $result->mensaje);
+        $this->assertSame('Entra ID recusou a criação do usuário', $result->mensaje);
     }
 
     public function test_entra_id_restores_and_enables_a_user_from_the_recycle_bin(): void
@@ -286,7 +286,7 @@ class CreateUserTest extends TestCase
         ], $subsystem);
 
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('no se pudo restaurar', (string) $result->mensaje);
+        $this->assertStringContainsString('não foi possível restaurar', (string) $result->mensaje);
         $this->assertStringContainsString('ana.silva@klios.test', (string) $result->mensaje);
     }
 
@@ -327,8 +327,8 @@ class CreateUserTest extends TestCase
         ], $subsystem);
 
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('userPrincipalName ya está reservado', (string) $result->mensaje);
-        $this->assertStringContainsString('papelera de reciclaje', (string) $result->mensaje);
+        $this->assertStringContainsString('userPrincipalName já está reservado', (string) $result->mensaje);
+        $this->assertStringContainsString('lixeira de reciclagem', (string) $result->mensaje);
     }
 
     public function test_entra_id_reports_a_missing_password_clearly(): void
@@ -367,6 +367,6 @@ class CreateUserTest extends TestCase
         ], $subsystem);
 
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('falta la contraseña general', (string) $result->mensaje);
+        $this->assertStringContainsString('falta a senha geral', (string) $result->mensaje);
     }
 }

@@ -36,7 +36,7 @@ class PruneIdempotencyKeysCommandTest extends TestCase
         $this->clave('vigente', now()->addHour());
 
         $this->artisan('idempotency:prune')
-            ->expectsOutputToContain('No hay claves caducadas')
+            ->expectsOutputToContain('Não há chaves expiradas')
             ->assertSuccessful();
 
         $this->assertSame(1, IdempotencyKey::count());
@@ -58,7 +58,7 @@ class PruneIdempotencyKeysCommandTest extends TestCase
         $this->clave('vieja', now()->subHour());
 
         $this->artisan('idempotency:prune --dry-run')
-            ->expectsOutputToContain('1 clave(s) se borrarían')
+            ->expectsOutputToContain('1 chave(s) seriam apagadas')
             ->assertSuccessful();
 
         $this->assertSame(1, IdempotencyKey::count());

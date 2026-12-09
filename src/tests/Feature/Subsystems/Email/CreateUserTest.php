@@ -52,6 +52,6 @@ class CreateUserTest extends TestCase
         ], $subsystem);
 
         $this->assertFalse($result->success);
-        $this->assertSame('No se pudo crear la casilla de correo', $result->mensaje);
+        $this->assertSame('Não foi possível criar a caixa de correio', $result->mensaje);
     }
 }

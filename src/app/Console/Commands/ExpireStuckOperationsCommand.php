@@ -28,9 +28,9 @@ use Illuminate\Support\Carbon;
 class ExpireStuckOperationsCommand extends Command
 {
     protected $signature = 'operations:expire-stuck
-                            {--dry-run : Lista las operaciones que se cerrarían sin tocar nada}';
+                            {--dry-run : Lista as operações que seriam encerradas sem alterar nada}';
 
-    protected $description = 'Cierra como fallidas las operaciones en curso sin actividad reciente';
+    protected $description = 'Encerra como falhas as operações em andamento sem atividade recente';
 
     public function handle(): int
     {
@@ -44,7 +44,7 @@ class ExpireStuckOperationsCommand extends Command
 
         if ($atascadas->isEmpty()) {
             $this->components->info(sprintf(
-                'No hay operaciones atascadas (umbral: %d min).',
+                'Não há operações travadas (limite: %d min).',
                 $minutos,
             ));
 
@@ -53,7 +53,7 @@ class ExpireStuckOperationsCommand extends Command
 
         if ($this->option('dry-run')) {
             $this->components->info(sprintf(
-                '%d operación(es) se cerrarían (umbral: %d min):',
+                '%d operação(ões) seriam encerradas (limite: %d min):',
                 $atascadas->count(),
                 $minutos,
             ));
@@ -61,7 +61,7 @@ class ExpireStuckOperationsCommand extends Command
             $atascadas->each(fn (ProvisioningOperation $operacion) => $this->components->twoColumnDetail(
                 $operacion->tipo->value,
                 sprintf(
-                    '%s · %s · sin actividad desde %s',
+                    '%s · %s · sem atividade desde %s',
                     $operacion->uuid,
                     $operacion->estado->value,
                     $operacion->updated_at->diffForHumans(),
@@ -80,7 +80,7 @@ class ExpireStuckOperationsCommand extends Command
 
     private function cerrar(ProvisioningOperation $operacion, int $minutos): void
     {
-        $motivo = sprintf('Sin actividad durante %d minutos: el trabajo se ha dado por perdido.', $minutos);
+        $motivo = sprintf('Sem atividade durante %d minutos: o trabalho foi considerado perdido.', $minutos);
 
         $operacion->cuentas()
             ->where('estado', OperationAccountStatus::Pendiente)
@@ -100,7 +100,7 @@ class ExpireStuckOperationsCommand extends Command
 
         $this->components->twoColumnDetail(
             $operacion->uuid,
-            sprintf('%s · cerrada como fallida · %s', $operacion->tipo->value, $motivo),
+            sprintf('%s · encerrada como falha · %s', $operacion->tipo->value, $motivo),
         );
     }
 }

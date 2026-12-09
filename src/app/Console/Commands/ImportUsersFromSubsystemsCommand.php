@@ -8,7 +8,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('users:import-remote {--dry-run} {--incluir-inactivos-glpi} {--subsystem=*} {--outdir=}')]
-#[Description('Importa cuentas existentes de GLPI/EntraID/SambaAD/Chatwoot/Email/Slack creando un gestor por usuario activo de GLPI y asociándole sus cuentas remotas')]
+#[Description('Importa contas existentes de GLPI/EntraID/SambaAD/Chatwoot/Email/Slack criando um gestor por usuário ativo do GLPI e associando suas contas remotas')]
 class ImportUsersFromSubsystemsCommand extends Command
 {
     /**
@@ -17,8 +17,8 @@ class ImportUsersFromSubsystemsCommand extends Command
     public function handle(UserImportService $importador): int
     {
         $this->components->info($this->option('dry-run')
-            ? 'Importación remota en modo DRY-RUN (no escribe en la base de datos).'
-            : 'Importación remota de cuentas.');
+            ? 'Importação remota em modo DRY-RUN (não grava no banco de dados).'
+            : 'Importação remota de contas.');
 
         $opciones = [
             'dry_run' => $this->option('dry-run'),
@@ -36,21 +36,21 @@ class ImportUsersFromSubsystemsCommand extends Command
             : $importador->rellenarCpfs();
 
         $this->newLine();
-        $this->components->info('Backfill CPF: '.(int) $reporteRellenos['procesados'].' usuarios sin CPF procesados · '.count($reporteRellenos['rellenados']).' rellenados · '.count($reporteRellenos['fallos']).' fallos.');
+        $this->components->info('Backfill CPF: '.(int) $reporteRellenos['procesados'].' usuários sem CPF processados · '.count($reporteRellenos['rellenados']).' rellenados · '.count($reporteRellenos['fallos']).' fallos.');
 
         // Resumen en pantalla.
         $this->newLine();
-        $this->components->twoColumnDetail('Usuarios GLPI recorridos', (string) $reporte['resumen']['glpi_recorridos']);
-        $this->components->twoColumnDetail('Gestores creados / actualizados', $reporte['resumen']['gestores_creados'].' / '.$reporte['resumen']['gestores_actualizados']);
-        $this->components->twoColumnDetail('Cuentas creadas / actualizadas', $reporte['resumen']['cuentas_creadas'].' / '.$reporte['resumen']['cuentas_actualizadas']);
-        $this->components->twoColumnDetail('Usuarios GLPI sin CPF', (string) $reporte['resumen']['glpi_sin_cpf']);
+        $this->components->twoColumnDetail('Usuários GLPI percorridos', (string) $reporte['resumen']['glpi_recorridos']);
+        $this->components->twoColumnDetail('Gestores criados / atualizados', $reporte['resumen']['gestores_creados'].' / '.$reporte['resumen']['gestores_actualizados']);
+        $this->components->twoColumnDetail('Contas criadas / atualizadas', $reporte['resumen']['cuentas_creadas'].' / '.$reporte['resumen']['cuentas_actualizadas']);
+        $this->components->twoColumnDetail('Usuários GLPI sem CPF', (string) $reporte['resumen']['glpi_sin_cpf']);
 
         foreach ($reporte['resumen']['remotas_por_subsistema'] as $slug => $cantidad) {
-            $this->components->twoColumnDetail("Cuentas remotas listadas ({$slug})", (string) $cantidad);
+            $this->components->twoColumnDetail("Contas remotas listadas ({$slug})", (string) $cantidad);
         }
 
         $this->newLine();
-        $this->components->info('Conflictos: '.count($reporte['conflictos']).' · Faltantes: '.count($reporte['faltantes']).' · Huérfanos: '.count($reporte['huerfanos']));
+        $this->components->info('Conflitos: '.count($reporte['conflictos']).' · Ausentes: '.count($reporte['faltantes']).' · Órfãos: '.count($reporte['huerfanos']));
 
         $archivos = $this->escribirCsv($reporte, (string) ($this->option('outdir') ?? ''));
 
@@ -60,7 +60,7 @@ class ImportUsersFromSubsystemsCommand extends Command
 
         if ($reporte['conflictos'] !== []) {
             $this->newLine();
-            $this->table(['Tipo', 'Detalle', 'Mensaje'], $reporte['conflictos']);
+            $this->table(['Tipo', 'Detalhe', 'Mensagem'], $reporte['conflictos']);
         }
 
         return self::SUCCESS;
@@ -77,7 +77,7 @@ class ImportUsersFromSubsystemsCommand extends Command
         $outdir = rtrim($outdirConfig !== '' ? $outdirConfig : storage_path('app/import/'.now()->format('YmdHis')), '/');
 
         if (! is_dir($outdir) && ! @mkdir($outdir, 0775, true) && ! is_dir($outdir)) {
-            $this->components->warn("No se pudo crear el directorio de reportes '{$outdir}'");
+            $this->components->warn("Não foi possível criar o diretório de relatórios '{$outdir}'");
 
             return [];
         }
@@ -95,7 +95,7 @@ class ImportUsersFromSubsystemsCommand extends Command
             $manejador = fopen($ruta, 'w');
 
             if ($manejador === false) {
-                $this->components->warn("No se pudo abrir '{$ruta}' para escritura");
+                $this->components->warn("Não foi possível abrir '{$ruta}' para escrita");
 
                 continue;
             }

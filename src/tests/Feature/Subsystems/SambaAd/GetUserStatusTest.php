@@ -57,7 +57,7 @@ class GetUserStatusTest extends SambaAdTestCase
         $result = $this->samba()->getUserStatus($account);
 
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('no encontrado', $result->mensaje);
+        $this->assertStringContainsString('não encontrado', $result->mensaje);
     }
 
     public function test_un_bind_que_falla_no_se_confunde_con_un_usuario_inexistente(): void

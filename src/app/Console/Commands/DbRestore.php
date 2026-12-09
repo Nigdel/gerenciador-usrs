@@ -14,14 +14,14 @@ class DbRestore extends Command
      *
      * @var string
      */
-    protected $signature = 'db:restore {file : The path to the encrypted backup file} {--dry-run : Display what would happen without executing}';
+    protected $signature = 'db:restore {file : O caminho do arquivo de backup criptografado} {--dry-run : Mostra o que seria feito sem executar}';
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Decrypt and restore a MySQL database backup';
+    protected $description = 'Descriptografa e restaura um backup do banco de dados MySQL';
 
     /**
      * Execute the console command.
@@ -31,22 +31,22 @@ class DbRestore extends Command
         $encryptedPath = $this->argument('file');
 
         if (! File::exists($encryptedPath)) {
-            $this->error("Backup file not found: {$encryptedPath}");
+            $this->error("Arquivo de backup não encontrado: {$encryptedPath}");
 
             return Command::FAILURE;
         }
 
         if ($this->option('dry-run')) {
-            $this->info('Dry run enabled. No restoration will be performed.');
-            $this->info('Action: openssl enc -d -aes-256-cbc');
-            $this->info('Action: mysql '.Config::get('database.connections.mysql.database'));
+            $this->info('Modo de simulação ativado. Nenhuma restauração será realizada.');
+            $this->info('Ação: openssl enc -d -aes-256-cbc');
+            $this->info('Ação: mysql '.Config::get('database.connections.mysql.database'));
 
             return Command::SUCCESS;
         }
 
         // Safeguard: Confirmation prompt
-        if (! $this->confirm('WARNING: This will overwrite the current database. Are you sure you want to proceed?', false)) {
-            $this->info('Restoration cancelled.');
+        if (! $this->confirm('ATENÇÃO: isso sobrescreverá o banco de dados atual. Tem certeza de que deseja continuar?', false)) {
+            $this->info('Restauração cancelada.');
 
             return Command::SUCCESS;
         }
@@ -58,14 +58,14 @@ class DbRestore extends Command
         $backupPassword = Config::get('database.backup_password');
 
         if (! $backupPassword) {
-            $this->error('DB_BACKUP_PASSWORD is not defined in the .env file.');
+            $this->error('DB_BACKUP_PASSWORD não está definido no arquivo .env.');
 
             return Command::FAILURE;
         }
 
         $tempDecryptedPath = storage_path('app/temp_restore_'.uniqid().'.sql');
 
-        $this->info('Decrypting backup file...');
+        $this->info('Descriptografando o arquivo de backup...');
 
         // 1. Decrypt with OpenSSL
         $decryptProcess = new Process([
@@ -82,12 +82,12 @@ class DbRestore extends Command
         $decryptProcess->run();
 
         if (! $decryptProcess->isSuccessful()) {
-            $this->error('Decryption failed: '.$decryptProcess->getErrorOutput());
+            $this->error('Falha na descriptografia: '.$decryptProcess->getErrorOutput());
 
             return Command::FAILURE;
         }
 
-        $this->info('Decryption successful. Importing to database...');
+        $this->info('Descriptografia bem-sucedida. Importando para o banco de dados...');
 
         // 2. Import to MySQL
         // We pipe the file into mysql
@@ -102,7 +102,7 @@ class DbRestore extends Command
         $importProcess->run();
 
         if (! $importProcess->isSuccessful()) {
-            $this->error('Database import failed: '.$importProcess->getErrorOutput());
+            $this->error('Falha na importação do banco de dados: '.$importProcess->getErrorOutput());
             if (File::exists($tempDecryptedPath)) {
                 File::delete($tempDecryptedPath);
             }
@@ -113,7 +113,7 @@ class DbRestore extends Command
         // 3. Cleanup
         File::delete($tempDecryptedPath);
 
-        $this->info("Database successfully restored from {$encryptedPath}");
+        $this->info("Banco de dados restaurado com sucesso a partir de {$encryptedPath}");
 
         return Command::SUCCESS;
     }

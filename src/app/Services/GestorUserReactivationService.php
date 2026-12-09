@@ -90,7 +90,7 @@ class GestorUserReactivationService
             // transacción alguien pudo ampliar la suspensión, y reactivar antes
             // de tiempo contradiría lo que pidió el operador.
             if ($soloSiVencida && ($usuario->fin_suspension_gestor === null || $usuario->fin_suspension_gestor->isFuture())) {
-                throw new ProvisioningException('La suspensión del gestor todavía no ha vencido.');
+                throw new ProvisioningException('A suspensão do gestor ainda não venceu.');
             }
 
             $cuentas = $usuario->cuentasSuspendidasPorGestor()
@@ -128,7 +128,7 @@ class GestorUserReactivationService
                 'gestor' => $gestorUser,
                 'operacion' => $this->reactivar($gestorUser, soloSiVencida: true),
                 'exito' => true,
-                'mensaje' => 'Reactivación encolada.',
+                'mensaje' => 'Reativação enfileirada.',
             ];
         } catch (Throwable $exception) {
             report($exception);
@@ -139,7 +139,7 @@ class GestorUserReactivationService
                 'exito' => false,
                 'mensaje' => $exception->getMessage() !== ''
                     ? $exception->getMessage()
-                    : 'Error inesperado: '.$exception::class,
+                    : 'Erro inesperado: '.$exception::class,
             ];
         }
     }

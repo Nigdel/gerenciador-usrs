@@ -117,7 +117,7 @@ class UserImportService
             $subsystem = Subsystem::activos()->where('slug', $slug)->first();
 
             if ($subsystem === null) {
-                $this->conflicto($reporte['conflictos'], 'subsistema', $slug, 'Não existe un subsistema activo con ese slug');
+                $this->conflicto($reporte['conflictos'], 'subsistema', $slug, 'Não existe um subsistema ativo com esse slug');
                 $erroresEnumeracion = true;
 
                 continue;
@@ -136,7 +136,7 @@ class UserImportService
         $indices = IndicesImportacion::construir($this->subsistemas($enums, array_keys($enumeradas)), $enumeradas);
 
         if ($erroresEnumeracion || ! isset($enumeradas['glpi'])) {
-            $this->conflicto($reporte['conflictos'], 'glpi', '-', 'Imposible importar: GLPI (fuente de existencia) não foi possível enumerar o falló otra plataforma; se recomienda resolverlo y reintentar');
+            $this->conflicto($reporte['conflictos'], 'glpi', '-', 'Impossível importar: GLPI (fonte de existência) não pôde ser enumerado ou outra plataforma falhou; recomendamos resolver e tentar novamente');
 
             return $reporte;
         }
@@ -207,7 +207,7 @@ class UserImportService
             if ($cpf === null || $cpf === '') {
                 $reporte['fallos'][] = [
                     'login' => (string) $cuenta->login,
-                    'mensaje' => 'Usuário não encontrado em Adagio por ninguno de los emails derivados del username',
+                    'mensaje' => 'Usuário não encontrado no Adagio por nenhum dos e-mails derivados do username',
                 ];
 
                 continue;
@@ -225,7 +225,7 @@ class UserImportService
                 $reporte['fallos'][] = [
                     'login' => (string) $cuenta->login,
                     'email' => $email,
-                    'mensaje' => (string) ($resultado->mensaje ?? 'Não foi possível registrar el CPF en GLPI'),
+                    'mensaje' => (string) ($resultado->mensaje ?? 'Não foi possível registrar o CPF no GLPI'),
                 ];
 
                 continue;
@@ -329,7 +329,7 @@ class UserImportService
 
                 if ($cpf === null) {
                     $reporte['resumen']['glpi_sin_cpf']++;
-                    $this->conflicto($reporte['conflictos'], 'glpi_sin_cpf', (string) $cuentaGlpi->login, 'Usuario de GLPI sin CPF y sin correlación posible: revisar manualmente');
+                    $this->conflicto($reporte['conflictos'], 'glpi_sin_cpf', (string) $cuentaGlpi->login, 'Usuário do GLPI sem CPF e sem correlação possível: revisar manualmente');
 
                     continue;
                 }
@@ -337,7 +337,7 @@ class UserImportService
 
             if (isset($cpfsVistos[$cpf])) {
                 $reporte['resumen']['cpf_duplicado']++;
-                $this->conflicto($reporte['conflictos'], 'cpf_duplicado', (string) $cuentaGlpi->login, "El CPF {$cpf} ya apareció en GLPI con el usuario '{$cpfsVistos[$cpf]}': se requiere revisión antes de importarlo");
+                $this->conflicto($reporte['conflictos'], 'cpf_duplicado', (string) $cuentaGlpi->login, "O CPF {$cpf} já apareceu no GLPI com o usuário '{$cpfsVistos[$cpf]}': é necessária revisão antes de importá-lo");
 
                 continue;
             }
@@ -383,7 +383,7 @@ class UserImportService
             $servicio = $this->registry->resolveIdentityProvider();
         } catch (Throwable $e) {
             report($e);
-            $this->conflicto($reporte['conflictos'], 'adagio', $cpf, 'No hay proveedor de identidad activo: '.$e->getMessage());
+            $this->conflicto($reporte['conflictos'], 'adagio', $cpf, 'Não há provedor de identidade ativo: '.$e->getMessage());
 
             return null;
         }
@@ -392,13 +392,13 @@ class UserImportService
             $datos = $servicio->findByCpf($cpf);
         } catch (Throwable $e) {
             report($e);
-            $this->conflicto($reporte['conflictos'], 'adagio', $cpf, 'Adagio no respondió para este CPF: '.$e->getMessage());
+            $this->conflicto($reporte['conflictos'], 'adagio', $cpf, 'Adagio não respondeu para este CPF: '.$e->getMessage());
 
             return null;
         }
 
         if ($datos === null) {
-            $this->conflicto($reporte['conflictos'], 'adagio', $cpf, 'El CPF não existe en Adagio: darlo de alta primero en el proveedor de identidad');
+            $this->conflicto($reporte['conflictos'], 'adagio', $cpf, 'O CPF não existe no Adagio: cadastrá-lo primeiro no provedor de identidade');
 
             return null;
         }
@@ -591,7 +591,7 @@ class UserImportService
             // gestor (un CPF distinto con el login del usuario). Con el CPF
             // igual el updateOrCreate lo habría reutilizado sin tocar esto.
             report($e);
-            $this->conflicto($reporte['conflictos'], 'gestor', (string) $datos['usuario'], 'Não foi possível guardar el gestor: '.$e->getMessage());
+            $this->conflicto($reporte['conflictos'], 'gestor', (string) $datos['usuario'], 'Não foi possível salvar o gestor: '.$e->getMessage());
 
             return null;
         }
@@ -647,7 +647,7 @@ class UserImportService
                     'slug' => $slug,
                     'gestor' => (string) $gestor->usuario,
                     'cpf' => $cpf,
-                    'motivo' => 'No hay en el subsistema una cuenta correlacionable con este CPF/login/email',
+                    'motivo' => 'Não há no subsistema uma conta correlacionável com este CPF/login/e-mail',
                 ];
 
                 continue;
@@ -699,7 +699,7 @@ class UserImportService
             return $cuenta->fingerprint();
         } catch (Throwable $e) {
             report($e);
-            $this->conflicto($reporte['conflictos'], 'cuenta', $gestor->usuario.'@'.$subsystem->slug, 'Não foi possível guardar la cuenta: '.$e->getMessage());
+            $this->conflicto($reporte['conflictos'], 'cuenta', $gestor->usuario.'@'.$subsystem->slug, 'Não foi possível salvar a conta: '.$e->getMessage());
 
             return null;
         }

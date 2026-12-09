@@ -326,7 +326,7 @@ class ProcessOperationAccountTest extends TestCase
         $fila->refresh();
 
         $this->assertSame(OperationAccountStatus::Error, $fila->estado);
-        $this->assertStringContainsString('no se ejecuta desde la cola', (string) $fila->mensaje);
+        $this->assertStringContainsString('não é executada a partir da fila', (string) $fila->mensaje);
     }
 
     // ------------------------------------------------------------------

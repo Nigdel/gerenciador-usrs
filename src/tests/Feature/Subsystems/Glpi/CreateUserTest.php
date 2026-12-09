@@ -66,7 +66,7 @@ class CreateUserTest extends TestCase
 
         $this->assertTrue($result->success);
         $this->assertSame('activo', $result->estado);
-        $this->assertSame('Usuario ya existía en GLPI, se reutilizó', $result->mensaje);
+        $this->assertSame('Usuário já existia no GLPI; a conta foi reutilizada', $result->mensaje);
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/User/glpi-42'));
     }
 
@@ -92,7 +92,7 @@ class CreateUserTest extends TestCase
 
         $this->assertTrue($result->success);
         $this->assertSame('borrado', $result->estado);
-        $this->assertSame('Usuario ya existía en GLPI, pero está borrado', $result->mensaje);
+        $this->assertSame('Usuário já existia no GLPI, mas está excluído', $result->mensaje);
         Http::assertSentCount(2);
     }
 }

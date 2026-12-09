@@ -26,7 +26,7 @@ class HealthController extends Controller
                 Cache::put($clave, 'ok', 10);
 
                 if (Cache::get($clave) !== 'ok') {
-                    throw new \RuntimeException('La caché no devolvió el valor escrito.');
+                    throw new \RuntimeException('O cache não retornou o valor gravado.');
                 }
 
                 Cache::forget($clave);

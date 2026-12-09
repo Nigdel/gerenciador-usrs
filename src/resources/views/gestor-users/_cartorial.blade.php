@@ -127,8 +127,8 @@
     @keydown.escape.window="medio = null; termoNuevo.abierto = false; firmado.abierto = false; anulacion.abierto = false">
 
     <p class="mb-4 text-sm text-[#68756d]">
-        Segunda comprovação documental del gestor: quién es, con qué cuenta fue dada de alta
-        y, a medida que se incorporen, los procesos y documentos asociados.
+        Segunda comprovação documental do gestor: quem é, com qual conta foi cadastrado
+        e, à medida que forem incorporados, os processos e documentos associados.
     </p>
 
     @if (empty($cartorial))
@@ -220,7 +220,7 @@
 
         @if (($cartorialTermos ?? collect())->isEmpty())
         <p class="px-4 py-4 text-sm text-[#68756d]">
-            Nenhum termo emitido. Gere um termo a partir da coluna «Termo» do listado de meios.
+            Nenhum termo emitido. Gere um termo a partir da coluna «Termo» da lista de meios.
         </p>
         @else
         @include('gestor-users._cartorial-termos', [
@@ -284,7 +284,7 @@
                 {{-- El estado de la consulta (cargando, error, datos) vive en
                      Alpine: lo que llega del servidor es el detalle ya
                      consultado. --}}
-                <p x-show="cargando" x-cloak class="text-sm text-[#68756d]">A consultar o GLPI…</p>
+                <p x-show="cargando" x-cloak class="text-sm text-[#68756d]">Consultando o GLPI…</p>
 
                 <p x-show="error !== null" x-cloak class="text-sm text-red-700" x-text="error"></p>
 
@@ -335,7 +335,7 @@
             </div>
 
             <div class="p-6">
-                <p x-show="termoNuevo.cargando" x-cloak class="text-sm text-[#68756d]">A consultar o equipamento no GLPI…</p>
+                <p x-show="termoNuevo.cargando" x-cloak class="text-sm text-[#68756d]">Consultando o equipamento no GLPI…</p>
                 <p x-show="termoNuevo.error !== null" x-cloak class="text-sm font-bold text-red-700" x-text="termoNuevo.error"></p>
 
                 <form x-show="! termoNuevo.cargando && termoNuevo.error === null && termoNuevo.datos !== null"
@@ -436,7 +436,7 @@
 
         <div class="relative w-full max-w-lg overflow-hidden rounded-2xl border border-[#d9e2dc] bg-white shadow-2xl">
             <div class="flex items-center justify-between border-b border-[#d9e2dc] bg-[#f7faf8] px-6 py-4">
-                <h2 class="text-xl font-bold text-[#17211b]">Anexar termo firmado</h2>
+                <h2 class="text-xl font-bold text-[#17211b]">Anexar termo assinado</h2>
                 <button type="button" @click="firmado.abierto = false" class="text-[#68756d] hover:text-[#17211b]" aria-label="Fechar">
                     <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
@@ -446,7 +446,7 @@
 
             <form :action="firmado.url" method="POST" enctype="multipart/form-data" class="p-6">
                 @csrf
-                <p class="mb-4 text-sm text-[#68756d]">O PDF assinado substitui o estado do termo por «Firmado». Guarde aqui o documento devolvido pelo colaborador.</p>
+                <p class="mb-4 text-sm text-[#68756d]">O PDF assinado substitui o estado do termo por «Assinado». Guarde aqui o documento devolvido pelo colaborador.</p>
                 <input type="file" name="pdf_firmado" accept="application/pdf,.pdf" required class="block w-full text-sm text-[#17211b] file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-700 file:px-3 file:py-2 file:text-sm file:font-bold file:text-white">
                 @error('pdf_firmado')<small class="mt-2 block text-xs font-bold text-red-700">{{ $message }}</small>@enderror
                 <div class="mt-6 flex justify-end gap-3">

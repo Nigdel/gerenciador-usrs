@@ -114,7 +114,7 @@ class GestorUserController extends Controller
             $identityProvider = $this->registry->resolveIdentityProvider();
 
             if (! $identityProvider instanceof IdentityProviderInterface) {
-                throw new ProvisioningException('El proveedor de identidad no admite búsquedas por CPF.');
+                throw new ProvisioningException('O provedor de identidade não permite buscas por CPF.');
             }
 
             $user = $identityProvider->findByCpf($cpf);

@@ -35,11 +35,11 @@ class GestorUserSuspensionService
                 ->firstOrFail();
 
             if ($usuario->estado !== GestorUserStatus::Activo) {
-                throw new ProvisioningException('Solo se puede suspender un gestor activo.');
+                throw new ProvisioningException('Só é possível suspender um gestor ativo.');
             }
 
             if ($usuario->cuentasSuspendidasPorGestor()->exists()) {
-                throw new ProvisioningException('Hay una suspensión anterior incompleta. Reintenta sus cuentas pendientes antes de suspenderlo otra vez.');
+                throw new ProvisioningException('Há uma suspensão anterior incompleta. Reprocesse as contas pendentes antes de suspendê-lo novamente.');
             }
 
             $cuentas = $usuario->subsystemAccounts()

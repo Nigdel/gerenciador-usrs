@@ -44,7 +44,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
     {
         $accounts = $this->mapaCuentas($subsystem);
         if (empty($accounts)) {
-            return SubsystemOperationResult::fail('Falta api_config.accounts del subsistema Chatwoot');
+            return SubsystemOperationResult::fail('Falta api_config.accounts do subsistema Chatwoot');
         }
 
         $resultados = [];
@@ -64,10 +64,10 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         }
 
         if ($fallo) {
-            return SubsystemOperationResult::fail('Una o más cuentas de Chatwoot fallaron la verificación', $resultados);
+            return SubsystemOperationResult::fail('Uma ou mais contas do Chatwoot falharam na verificação', $resultados);
         }
 
-        return SubsystemOperationResult::ok(mensaje: 'Conexión y autenticación con Chatwoot exitosas (todas las cuentas)', raw: $resultados);
+        return SubsystemOperationResult::ok(mensaje: 'Conexão e autenticação com o Chatwoot bem-sucedidas (todas as contas)', raw: $resultados);
     }
 
     public function createUser(array $userData, Subsystem $subsystem): SubsystemOperationResult
@@ -106,7 +106,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
                 $reutilizado = $existente !== null && ! blank($existente['id'] ?? null);
 
                 if (! $reutilizado) {
-                    return SubsystemOperationResult::fail('Chatwoot rechazó la creación del agente', $response->json() ?? []);
+                    return SubsystemOperationResult::fail('Chatwoot recusou a criação do agente', $response->json() ?? []);
                 }
             } else {
                 $agenteCreado = $response->json() ?? [];
@@ -136,7 +136,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
             // El agente ya tiene id (creado o reutilizado): se informa el
             // problema sin perderlo, para que no quede huérfano y se pueda
             // reintentar solo la asignación.
-            $this->log('Não foi possível añadir el agente al inbox', [
+            $this->log('Não foi possível adicionar o agente à inbox', [
                 'agent_id' => $agentId,
                 'inbox_ids' => $inboxIds,
                 'raw' => $asignacion->raw,
@@ -146,7 +146,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         }
 
         if (! $asignacionEquipos->success) {
-            $this->log('Não foi possível añadir el agente a uno o más equipos', [
+            $this->log('Não foi possível adicionar o agente a uma ou mais equipes', [
                 'agent_id' => $agentId,
                 'team_ids' => $teamIds,
                 'raw' => $asignacionEquipos->raw,
@@ -158,13 +158,13 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         $mensaje = match (true) {
             ! $asignacion->success && ! $asignacionEquipos->success => $reutilizado
                 ? 'O agente já existia no Chatwoot, mas não foi possível adicioná-lo à caixa de entrada nem às equipes.'
-                : 'Agente creado, pero não foi possível añadir a la caja de entrada ni a los equipos.',
+                : 'Agente criado, mas não foi possível adicioná-lo à caixa de entrada nem às equipes.',
             ! $asignacion->success => $reutilizado
                 ? 'O agente já existia no Chatwoot, mas não foi possível adicioná-lo à caixa de entrada.'
-                : 'Agente creado, pero não foi possível añadir a la caja de entrada.',
+                : 'Agente criado, mas não foi possível adicioná-lo à caixa de entrada.',
             ! $asignacionEquipos->success => $reutilizado
                 ? 'O agente já existia no Chatwoot, mas não foi possível adicioná-lo a uma ou mais equipes.'
-                : 'Agente creado, pero não foi possível añadir a uno o más equipos.',
+                : 'Agente criado, mas não foi possível adicioná-lo a uma ou mais equipes.',
             default => $reutilizado ? 'O agente já existia no Chatwoot; a conta foi reutilizada.' : null,
         };
 
@@ -258,7 +258,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         $subsistema = $account->subsystem;
 
         if (! $subsistema instanceof Subsystem) {
-            return SubsystemOperationResult::fail('La cuenta no tiene un subsistema válido en Chatwoot.');
+            return SubsystemOperationResult::fail('A conta não tem um subsistema válido no Chatwoot.');
         }
 
         $accountId = $this->resolverAccountIdDeCuenta($account);
@@ -275,7 +275,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
             // acaso" duplicaría al agente. Se falla y se reintenta.
             report($exception);
 
-            return SubsystemOperationResult::fail('Não foi possível verificar el agente en Chatwoot: '.$exception->getMessage());
+            return SubsystemOperationResult::fail('Não foi possível verificar o agente no Chatwoot: '.$exception->getMessage());
         }
 
         if ($agente === null) {
@@ -309,7 +309,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         );
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível eliminar el agente en Chatwoot', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível excluir o agente no Chatwoot', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'eliminado', raw: $response->json() ?? []);
@@ -341,7 +341,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         } catch (Throwable $exception) {
             report($exception);
 
-            return SubsystemOperationResult::fail('Não foi possível consultar el estado en Chatwoot: '.$exception->getMessage());
+            return SubsystemOperationResult::fail('Não foi possível consultar o estado no Chatwoot: '.$exception->getMessage());
         }
 
         // Un agente que não existe está deshabilitado: no hay otro estado para
@@ -379,7 +379,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         );
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível actualizar el agente en Chatwoot', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível atualizar o agente no Chatwoot', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo', raw: $response->json() ?? []);
@@ -472,7 +472,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         $response = $this->http($subsystem)->get("/api/v1/accounts/{$accountId}/agents");
 
         if ($response->failed()) {
-            throw new RuntimeException('Não foi possível listar los agentes de Chatwoot (HTTP '.$response->status().')');
+            throw new RuntimeException('Não foi possível listar os agentes do Chatwoot (HTTP '.$response->status().')');
         }
 
         $agentes = $this->itemsDe($response->json());
@@ -513,7 +513,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         try {
             return $this->buscarAgente($subsystem, $accountId, null, [$email]);
         } catch (Throwable $exception) {
-            $this->log('Não foi possível comprobar si el agente ya existía en Chatwoot', [
+            $this->log('Não foi possível verificar se o agente já existia no Chatwoot', [
                 'email' => $email,
                 'error' => $exception->getMessage(),
             ]);
@@ -628,7 +628,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
 
         if ($fallos !== []) {
             return SubsystemOperationResult::fail(
-                'Não foi possível añadir el agente a uno o más equipos de Chatwoot',
+                'Não foi possível adicionar o agente a uma ou mais equipes de Chatwoot',
                 $fallos,
             );
         }
@@ -651,7 +651,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
 
         if ($response->failed()) {
             return SubsystemOperationResult::fail(
-                'Não foi possível añadir el agente a la caja de entrada de Chatwoot',
+                'Não foi possível adicionar o agente à caixa de entrada do Chatwoot',
                 $response->json() ?? [],
             );
         }
@@ -681,7 +681,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
 
         if ($fallos !== []) {
             return SubsystemOperationResult::fail(
-                'Não foi possível añadir el agente a la caja de entrada de Chatwoot',
+                'Não foi possível adicionar o agente à caixa de entrada do Chatwoot',
                 $fallos,
             );
         }
@@ -713,11 +713,11 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         $subsistema = $account->subsystem;
 
         if (! $subsistema instanceof Subsystem) {
-            return SubsystemOperationResult::fail('La cuenta no tiene un subsistema válido en Chatwoot.');
+            return SubsystemOperationResult::fail('A conta não tem um subsistema válido no Chatwoot.');
         }
 
         if (blank($account->external_account_id)) {
-            return SubsystemOperationResult::fail('La cuenta no tiene un ID externo de agente en Chatwoot.');
+            return SubsystemOperationResult::fail('A conta não tem um ID externo de agente no Chatwoot.');
         }
 
         $accountId = $this->resolverAccountIdDeCuenta($account);
@@ -732,7 +732,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         // guardados, no hay forma de saber de cuáles quitarlo: dar la
         // operación por buena dejaría al agente con acceso.
         if (! $vivo['equipos_consultados'] && $teamsGuardados === []) {
-            return SubsystemOperationResult::fail('No se pudieron consultar los equipos de Chatwoot para quitarle el acceso al agente.');
+            return SubsystemOperationResult::fail('Não foi possível consultar as equipes do Chatwoot para remover o acesso do agente.');
         }
 
         $inboxSnapshot = $this->normalizarIds(array_merge($inboxesGuardadas, $vivo['inbox_ids']));
@@ -760,7 +760,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         }
 
         if ($fallos !== []) {
-            return SubsystemOperationResult::fail('Não foi possível quitar el acceso al agente en Chatwoot', $fallos);
+            return SubsystemOperationResult::fail('Não foi possível remover o acesso do agente no Chatwoot', $fallos);
         }
 
         return SubsystemOperationResult::ok(
@@ -811,7 +811,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
                     $resultado['inbox_ids'][] = (int) $inboxId;
                 }
             } catch (Throwable $exception) {
-                $this->log('Não foi possível leer la pertenencia del agente a una inbox de Chatwoot', [
+                $this->log('Não foi possível ler a associação do agente a uma inbox do Chatwoot', [
                     'inbox_id' => $inboxId,
                     'error' => $exception->getMessage(),
                 ]);
@@ -853,7 +853,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
                 }
             }
         } catch (Throwable $exception) {
-            $this->log('Não foi possível leer la pertenencia del agente a los equipos de Chatwoot', [
+            $this->log('Não foi possível ler a associação do agente às equipes do Chatwoot', [
                 'error' => $exception->getMessage(),
             ]);
 
@@ -888,7 +888,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
 
         if ($fallos !== []) {
             return SubsystemOperationResult::fail(
-                'Não foi possível quitar el agente de la caja de entrada de Chatwoot',
+                'Não foi possível remover o agente da caixa de entrada do Chatwoot',
                 $fallos,
             );
         }
@@ -916,7 +916,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
 
         if ($fallos !== []) {
             return SubsystemOperationResult::fail(
-                'Não foi possível quitar el agente de uno o más equipos de Chatwoot',
+                'Não foi possível remover o agente de uma ou mais equipes do Chatwoot',
                 $fallos,
             );
         }
@@ -954,7 +954,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         }
 
         if ($fallos !== []) {
-            return SubsystemOperationResult::fail('Não foi possível devolver el acceso al agente en Chatwoot', $fallos);
+            return SubsystemOperationResult::fail('Não foi possível devolver o acesso ao agente no Chatwoot', $fallos);
         }
 
         return SubsystemOperationResult::ok(
@@ -989,7 +989,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         $usuario = $account->user;
 
         if ($usuario === null) {
-            return SubsystemOperationResult::fail('La cuenta de Chatwoot no tiene un usuario gestionado asociado');
+            return SubsystemOperationResult::fail('A conta do Chatwoot não tem um usuário gerenciado associado');
         }
 
         $configuracion = $this->configuracionDe($account);
@@ -1023,7 +1023,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
 
         if (($creada['inbox_asignado'] ?? false) !== true || ($creada['teams_asignados'] ?? false) !== true) {
             return SubsystemOperationResult::fail(
-                $resultado->mensaje ?? 'Agente recreado en Chatwoot, pero no se le pudieron asignar todos sus accesos.',
+                $resultado->mensaje ?? 'Agente recriado no Chatwoot, mas não foi possível atribuir todos os seus acessos.',
                 array_merge($resultado->raw ?? [], ['agent_id' => $resultado->externalAccountId]),
             );
         }
@@ -1031,7 +1031,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         return SubsystemOperationResult::ok(
             externalAccountId: $resultado->externalAccountId,
             estado: 'activo',
-            mensaje: 'Agente recreado en Chatwoot con sus mismos accesos.',
+            mensaje: 'Agente recriado no Chatwoot com os mesmos acessos.',
             raw: $resultado->raw,
             configuracionAdicional: array_merge($configuracion, $creada),
         );
@@ -1073,7 +1073,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         try {
             return [(int) $this->resolverInboxId($account->subsystem, $account->user?->empresa)];
         } catch (Throwable $exception) {
-            $this->log('Não foi possível resolver la caja de entrada de Chatwoot de la cuenta', [
+            $this->log('Não foi possível resolver a caixa de entrada do Chatwoot da conta', [
                 'cuenta_id' => $account->id,
                 'error' => $exception->getMessage(),
             ]);
@@ -1162,8 +1162,8 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
 
         if (! isset($inboxes[$clave])) {
             throw new RuntimeException(
-                "[Chatwoot] No hay inbox configurado para la empresa '{$empresa}'. "
-                .'Configura api_config.inboxes en el subsistema, ej.: {"klios": 16, "federal": 13}. '
+                "[Chatwoot] Não há inbox configurado para a empresa '{$empresa}'. "
+                .'Configure api_config.inboxes no subsistema, ex.: {"klios": 16, "federal": 13}. '
                 .'Empresas configuradas: '.implode(', ', array_keys($inboxes)),
             );
         }
@@ -1178,8 +1178,8 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
 
         if (! isset($accounts[$clave])) {
             throw new RuntimeException(
-                "[Chatwoot] No hay account_id configurado para la empresa '{$empresa}'. "
-                .'Configura api_config.accounts en el subsistema, ej.: {"klios": 1, "federal": 2}. '
+                "[Chatwoot] Não há account_id configurado para a empresa '{$empresa}'. "
+                .'Configure api_config.accounts no subsistema, ex.: {"klios": 1, "federal": 2}. '
                 .'Empresas configuradas: '.implode(', ', array_keys($accounts)),
             );
         }
@@ -1205,7 +1205,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
     public function resetPassword(UserSubsystemAccount $account, string $newPassword): SubsystemOperationResult
     {
         if (blank($account->external_account_id)) {
-            return SubsystemOperationResult::fail('La cuenta no tiene un ID externo de usuario en Chatwoot');
+            return SubsystemOperationResult::fail('A conta não tem um ID externo de usuário no Chatwoot');
         }
 
         try {
@@ -1216,17 +1216,17 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         } catch (Throwable $e) {
             report($e);
 
-            return SubsystemOperationResult::fail('Error de comunicación con Chatwoot al cambiar la contraseña');
+            return SubsystemOperationResult::fail('Erro de comunicação com o Chatwoot ao alterar a senha');
         }
 
         if ($response->failed()) {
             return SubsystemOperationResult::fail(
                 match ($response->status()) {
-                    401 => 'Token de Platform App inválido en Chatwoot',
-                    403 => 'La Platform App no tiene permiso sobre este usuario en Chatwoot',
-                    404 => 'El usuario não existe en Chatwoot',
-                    422 => 'Chatwoot rechazó la contraseña (no cumple su política)',
-                    default => 'Não foi possível cambiar la contraseña del usuario en Chatwoot',
+                    401 => 'Token da Platform App inválido no Chatwoot',
+                    403 => 'A Platform App não tem permissão sobre este usuário no Chatwoot',
+                    404 => 'O usuário não existe no Chatwoot',
+                    422 => 'Chatwoot recusou a senha (não cumpre sua política)',
+                    default => 'Não foi possível alterar a senha do usuário no Chatwoot',
                 },
                 $this->sanitizeRaw($response->json() ?? []),
             );
@@ -1262,7 +1262,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         try {
             $accountId = $this->resolverAccountId($subsystem, $empresa);
         } catch (RuntimeException $exception) {
-            $this->log('Não foi possível resolver el account_id de Chatwoot para comprobar el login', [
+            $this->log('Não foi possível resolver o account_id do Chatwoot para verificar o login', [
                 'login' => $login,
                 'empresa' => $empresa,
                 'error' => $exception->getMessage(),
@@ -1276,7 +1276,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         try {
             $response = $this->http($subsystem)->get("/api/v1/accounts/{$accountId}/agents", ['page' => 1]);
         } catch (Throwable $exception) {
-            $this->log('Não foi possível comprobar la disponibilidad del login en Chatwoot', [
+            $this->log('Não foi possível verificar a disponibilidade do login no Chatwoot', [
                 'login' => $login,
                 'error' => $exception->getMessage(),
             ]);

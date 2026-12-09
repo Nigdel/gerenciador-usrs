@@ -116,7 +116,7 @@ class IdempotencyMiddleware
         // eso, y reintentar un segundo después devuelve la respuesta ya
         // guardada.
         return new JsonResponse([
-            'message' => 'Una petición con esta clave de idempotencia todavía se está procesando.',
+            'message' => 'Uma requisição com esta chave de idempotência ainda está sendo processada.',
             'retry_after' => 1,
         ], (int) config('idempotency.status_en_curso', 425));
     }
@@ -129,7 +129,7 @@ class IdempotencyMiddleware
         // válido porque el remedio es el mismo: mandar la clave original con su
         // cuerpo, o una clave nueva.
         return new JsonResponse([
-            'message' => 'Esta clave de idempotencia ya se usó con un cuerpo distinto.',
+            'message' => 'Esta chave de idempotência já foi usada com um corpo diferente.',
         ], 422);
     }
 }

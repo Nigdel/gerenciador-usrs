@@ -8,9 +8,9 @@ use Illuminate\Console\Command;
 class ReactivateExpiredAccountsCommand extends Command
 {
     protected $signature = 'accounts:reactivate-expired
-                            {--dry-run : Lista las cuentas que se reactivarían sin tocar nada}';
+                            {--dry-run : Lista as contas que seriam reativadas sem alterar nada}';
 
-    protected $description = 'Reactiva las cuentas suspendidas cuya suspensión ya venció (fin_suspension <= ahora)';
+    protected $description = 'Reativa as contas suspensas cuja suspensão já venceu (fin_suspension <= agora)';
 
     public function handle(AccountReactivationService $service): int
     {
@@ -18,20 +18,20 @@ class ReactivateExpiredAccountsCommand extends Command
             $cuentas = $service->cuentasVencidas();
 
             if ($cuentas->isEmpty()) {
-                $this->components->info('No hay cuentas suspendidas con la suspensión vencida.');
+                $this->components->info('Não há contas suspensas com a suspensão vencida.');
 
                 return self::SUCCESS;
             }
 
-            $this->components->info("Cuentas a reactivar: {$cuentas->count()}");
+            $this->components->info("Contas a reativar: {$cuentas->count()}");
 
             $cuentas->each(function ($cuenta): void {
                 $this->components->twoColumnDetail(
-                    $cuenta->subsystem?->slug ?? '(desconocido)',
+                    $cuenta->subsystem?->slug ?? '(desconhecido)',
                     sprintf(
                         '%s · %s',
                         $cuenta->credencial_usuario,
-                        $cuenta->fin_suspension?->format('Y-m-d H:i') ?? 'sin fecha',
+                        $cuenta->fin_suspension?->format('Y-m-d H:i') ?? 'sem data',
                     ),
                 );
             });
@@ -42,7 +42,7 @@ class ReactivateExpiredAccountsCommand extends Command
         $resultados = $service->reactivarVencidas();
 
         if ($resultados->isEmpty()) {
-            $this->components->info('No hay cuentas suspendidas con la suspensión vencida.');
+            $this->components->info('Não há contas suspensas com a suspensão vencida.');
 
             return self::SUCCESS;
         }
@@ -59,7 +59,7 @@ class ReactivateExpiredAccountsCommand extends Command
         });
 
         $this->components->info(sprintf(
-            'Reactivadas %d de %d cuentas.',
+            'Reativadas %d de %d contas.',
             $resultados->count() - $fallos->count(),
             $resultados->count(),
         ));

@@ -13,7 +13,7 @@ use Illuminate\Console\Command;
 use Throwable;
 
 #[Signature('accounts:reconcile {--dry-run}')]
-#[Description('Reconciliar cuentas de operaciones pendientes o en error')]
+#[Description('Reconciliar contas de operações pendentes ou com erro')]
 class AccountsReconcileCommand extends Command
 {
     /**
@@ -32,7 +32,7 @@ class AccountsReconcileCommand extends Command
             ->get();
 
         if ($cuentas->isEmpty()) {
-            $this->components->info('No hay cuentas que conciliar.');
+            $this->components->info('Não há contas para conciliar.');
 
             return self::SUCCESS;
         }
@@ -45,7 +45,7 @@ class AccountsReconcileCommand extends Command
             $procesadas++;
             $subsystem = $cuenta->subsystem;
             if (! $subsystem instanceof Subsystem) {
-                $this->components->warn("La cuenta {$cuenta->id} no tiene un subsistema válido.");
+                $this->components->warn("A conta {$cuenta->id} não tem um subsistema válido.");
 
                 continue;
             }
@@ -54,13 +54,13 @@ class AccountsReconcileCommand extends Command
             try {
                 $service = app(SubsystemServiceRegistry::class)->resolve($subsystem->slug);
             } catch (Throwable $e) {
-                $this->components->warn("Subsistema desconocido o sin driver: {$subsystem->slug}");
+                $this->components->warn("Subsistema desconhecido ou sem driver: {$subsystem->slug}");
 
                 continue;
             }
 
             if (! method_exists($service, 'getUserStatus')) {
-                $this->components->warn("El driver de {$subsystem->slug} no puede recuperar el estado remoto; se omite la cuenta {$cuenta->id}.");
+                $this->components->warn("O driver de {$subsystem->slug} não pode recuperar o estado remoto; a conta {$cuenta->id} é omitida.");
 
                 continue;
             }
@@ -71,7 +71,7 @@ class AccountsReconcileCommand extends Command
             // remoto" no es comparable con el local y todo se reportaría como
             // discrepancia.
             if (! $service->verificaEstadoRemoto()) {
-                $this->components->warn("El subsistema {$subsystem->slug} no permite verificar el estado remoto; se omite la cuenta {$cuenta->id}.");
+                $this->components->warn("O subsistema {$subsystem->slug} não permite verificar o estado remoto; a conta {$cuenta->id} é omitida.");
 
                 continue;
             }
@@ -79,13 +79,13 @@ class AccountsReconcileCommand extends Command
             try {
                 $resultado = $service->getUserStatus($cuenta);
                 if (! $resultado->success || $resultado->estado === null) {
-                    $this->components->warn("No se pudo determinar el estado remoto de la cuenta {$cuenta->id}.");
+                    $this->components->warn("Não foi possível determinar o estado remoto da conta {$cuenta->id}.");
 
                     continue;
                 }
                 $estadoRemoto = $resultado->estado;
             } catch (Throwable $e) {
-                $this->components->error("Error al obtener estado de {$cuenta->id}: {$e->getMessage()}");
+                $this->components->error("Erro ao obter o estado de {$cuenta->id}: {$e->getMessage()}");
 
                 continue;
             }
@@ -115,13 +115,13 @@ class AccountsReconcileCommand extends Command
             }
         }
 
-        $this->components->info("Se procesaron {$procesadas} cuentas.");
-        $this->components->info('Se detectaron '.count($discrepancias).' discrepancias.');
+        $this->components->info("Foram processadas {$procesadas} contas.");
+        $this->components->info('Foram detectadas '.count($discrepancias).' discrepâncias.');
 
         if (! $dryRun && count($discrepancias) > 0) {
             foreach ($discrepancias as $d) {
                 $this->components->twoColumnDetail(
-                    "Cuenta {$d['cuenta']->id} ({$d['subsystem']})",
+                    "Conta {$d['cuenta']->id} ({$d['subsystem']})",
                     "Local: {$d['local']} → Remoto: {$d['remoto']}"
                 );
             }

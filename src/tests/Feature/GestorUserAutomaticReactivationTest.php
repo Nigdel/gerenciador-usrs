@@ -75,7 +75,7 @@ class GestorUserAutomaticReactivationTest extends TestCase
         Http::fake(['https://email-1.test/*' => Http::response(['active' => true])]);
 
         $this->artisan('gestor-users:reactivate-expired')
-            ->expectsOutputToContain('Reactivados 1 de 1 gestores.')
+            ->expectsOutputToContain('Reativados 1 de 1 gestores.')
             ->assertExitCode(0);
 
         $gestorUser->refresh();
@@ -101,7 +101,7 @@ class GestorUserAutomaticReactivationTest extends TestCase
         $gestorUser = $this->gestorSuspendido(now()->addDay()->toDateTimeString());
 
         $this->artisan('gestor-users:reactivate-expired')
-            ->expectsOutputToContain('No hay gestores suspendidos con la suspensión vencida.')
+            ->expectsOutputToContain('Não há gestores suspensos com a suspensão vencida.')
             ->assertExitCode(0);
 
         $this->assertSame(GestorUserStatus::Suspendido, $gestorUser->fresh()->estado);
@@ -113,7 +113,7 @@ class GestorUserAutomaticReactivationTest extends TestCase
         $gestorUser = $this->gestorSuspendido(null);
 
         $this->artisan('gestor-users:reactivate-expired')
-            ->expectsOutputToContain('No hay gestores suspendidos con la suspensión vencida.')
+            ->expectsOutputToContain('Não há gestores suspensos com a suspensão vencida.')
             ->assertExitCode(0);
 
         $this->assertSame(GestorUserStatus::Suspendido, $gestorUser->fresh()->estado);
@@ -125,7 +125,7 @@ class GestorUserAutomaticReactivationTest extends TestCase
         $gestorUser = $this->gestorSuspendido(now()->subDay()->toDateTimeString());
 
         $this->artisan('gestor-users:reactivate-expired', ['--dry-run' => true])
-            ->expectsOutputToContain('Gestores a reactivar: 1')
+            ->expectsOutputToContain('Gestores a reativar: 1')
             ->assertExitCode(0);
 
         $this->assertSame(GestorUserStatus::Suspendido, $gestorUser->fresh()->estado);
@@ -144,7 +144,7 @@ class GestorUserAutomaticReactivationTest extends TestCase
         $libre = $this->gestorSuspendido(now()->subDay()->toDateTimeString());
 
         $this->artisan('gestor-users:reactivate-expired')
-            ->expectsOutputToContain('Reactivados 1 de 2 gestores.')
+            ->expectsOutputToContain('Reativados 1 de 2 gestores.')
             ->assertExitCode(1);
 
         $this->assertSame(GestorUserStatus::Suspendido, $bloqueado->fresh()->estado);

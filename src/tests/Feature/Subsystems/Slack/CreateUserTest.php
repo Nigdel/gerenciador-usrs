@@ -30,7 +30,7 @@ class CreateUserTest extends TestCase
 
         $this->assertTrue($result->success);
         $this->assertSame('ana@example.test', $result->credencialUsuario);
-        $this->assertStringContainsString('Invitación registrada manualmente', $result->mensaje);
+        $this->assertStringContainsString('Convite registrado manualmente', $result->mensaje);
         Http::assertNothingSent();
     }
 }

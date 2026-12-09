@@ -32,7 +32,7 @@ class SlackRemoteAccountEnumerator extends SlackService implements RemoteAccount
         $response = $this->http($subsystem)->get('/scim/v1/Users');
 
         if ($response->failed()) {
-            throw new RuntimeException('Não foi possível listar los usuarios de Slack SCIM (HTTP '.$response->status().').');
+            throw new RuntimeException('Não foi possível listar os usuários do Slack SCIM (HTTP '.$response->status().').');
         }
 
         $payload = $response->json();

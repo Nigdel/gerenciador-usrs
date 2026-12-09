@@ -141,7 +141,7 @@ class AccountStateLogObserver
 
         if ($destino !== null) {
             return sprintf(
-                '%s la cuenta (%s)',
+                '%s a conta (%s)',
                 $verbos[$destino] ?? 'Actualiza',
                 $destino,
             );

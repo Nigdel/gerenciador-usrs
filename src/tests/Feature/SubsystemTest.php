@@ -131,7 +131,7 @@ class SubsystemTest extends TestCase
 
         $this->post(route('subsystems.test-connection', $subsystem))
             ->assertRedirect(route('subsystems.show', $subsystem))
-            ->assertSessionHas('success', 'Conexión y autenticación con Chatwoot exitosas (todas las cuentas)');
+            ->assertSessionHas('success', 'Conexão e autenticação com o Chatwoot bem-sucedidas (todas as contas)');
 
         Http::assertSentCount(2);
         Http::assertSent(fn ($request) => $request->method() === 'GET'
@@ -396,7 +396,7 @@ class SubsystemTest extends TestCase
 
         $this->post(route('subsystems.test-connection', $subsystem))
             ->assertRedirect(route('subsystems.show', $subsystem))
-            ->assertSessionHas('success', 'Autenticación contra Adagio exitosa');
+            ->assertSessionHas('success', 'Autenticação contra o Adagio bem-sucedida');
 
         Http::assertSent(fn ($request) => $request->method() === 'POST'
             && str_ends_with($request->url(), '/kliosAnalise/login'));
@@ -414,7 +414,7 @@ class SubsystemTest extends TestCase
 
         $this->post(route('subsystems.test-connection', $subsystem))
             ->assertRedirect(route('subsystems.show', $subsystem))
-            ->assertSessionHas('error', 'Falta api_config.email / api_config.password del subsistema Adagio');
+            ->assertSessionHas('error', 'Faltam api_config.email / api_config.password do subsistema');
     }
 
     public function test_habilitar_una_cuenta_limpia_el_rastro_de_la_suspension(): void

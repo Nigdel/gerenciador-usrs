@@ -61,8 +61,8 @@ return new class extends Migration
 
         if ($colisiones !== []) {
             throw new RuntimeException(
-                'No se puede normalizar el CPF: estos registros colisionarían al quitar la '
-                .'puntuación. Revísalos a mano antes de migrar: '.implode('; ', $colisiones)
+                'Não é possível normalizar o CPF: estes registros colidiriam ao remover a '
+                .'pontuação. Revise-os manualmente antes de migrar: '.implode('; ', $colisiones)
             );
         }
 

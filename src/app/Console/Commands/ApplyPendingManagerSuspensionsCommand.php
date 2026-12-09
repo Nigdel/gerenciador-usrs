@@ -12,9 +12,9 @@ use Illuminate\Console\Command;
 class ApplyPendingManagerSuspensionsCommand extends Command
 {
     protected $signature = 'gestor-users:apply-pending-suspensions
-                            {--dry-run : Lista las suspensiones agendadas que tocarían sin tocar nada}';
+                            {--dry-run : Lista as suspensões agendadas que seriam aplicadas sem alterar nada}';
 
-    protected $description = 'Inicia las suspensiones de gestores cuya fecha ya llegó';
+    protected $description = 'Inicia as suspensões de gestores cuja data já chegou';
 
     public function handle(ProvisioningOperationService $operations): int
     {
@@ -33,13 +33,13 @@ class ApplyPendingManagerSuspensionsCommand extends Command
             });
 
         if ($pendientes->isEmpty()) {
-            $this->components->info('No hay suspensiones de gestores pendientes de aplicar.');
+            $this->components->info('Não há suspensões de gestores pendentes de aplicar.');
 
             return self::SUCCESS;
         }
 
         if ($this->option('dry-run')) {
-            $this->components->info("Suspensiones a aplicar: {$pendientes->count()}");
+            $this->components->info("Suspensões a aplicar: {$pendientes->count()}");
 
             $pendientes->each(function (ProvisioningOperation $operacion): void {
                 $this->components->twoColumnDetail(
@@ -58,7 +58,7 @@ class ApplyPendingManagerSuspensionsCommand extends Command
             }
         }
 
-        $this->components->info("Suspensiones de gestores iniciadas: {$iniciadas}.");
+        $this->components->info("Suspensões de gestores iniciadas: {$iniciadas}.");
 
         return self::SUCCESS;
     }

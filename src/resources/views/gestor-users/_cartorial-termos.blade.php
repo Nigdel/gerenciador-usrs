@@ -55,7 +55,7 @@ $estadoClase = [
                         <a href="{{ route('gestor-users.termos.firmado.pdf', [$gestorUser, $termo]) }}"
                             target="_blank"
                             rel="noopener"
-                            class="font-bold text-emerald-800 underline decoration-emerald-300 underline-offset-2 hover:text-emerald-900">PDF firmado</a>
+                            class="font-bold text-emerald-800 underline decoration-emerald-300 underline-offset-2 hover:text-emerald-900">PDF assinado</a>
                         @endif
                         @if (! $termo->pdf_generado && ! $termo->pdf_firmado)
                         <span class="text-[#a3b0a8]">—</span>
@@ -77,7 +77,7 @@ $estadoClase = [
                         @can('actualizarTermo', $gestorUser)
                         <button type="button"
                             @click="abrirFirmado({{ $termo->id }}, @js(route('gestor-users.termos.firmado', [$gestorUser, $termo])))"
-                            class="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100">Anexar firmado</button>
+                            class="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100">Anexar assinado</button>
                         @endcan
                         @endif
 

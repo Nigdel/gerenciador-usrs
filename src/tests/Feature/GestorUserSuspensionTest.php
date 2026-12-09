@@ -225,7 +225,7 @@ class GestorUserSuspensionTest extends TestCase
         $this->assertSame(OperationStatus::Fallida, $operacion->estado);
         $this->assertSame(1, $operacion->errores);
         $this->assertStringContainsString(
-            'no confirmó',
+            'não confirmou',
             $operacion->cuentas()->sole()->mensaje,
         );
     }
@@ -244,7 +244,7 @@ class GestorUserSuspensionTest extends TestCase
 
         $this->get(route('gestor-users.show', $email->user))
             ->assertOk()
-            ->assertSee('Suspensión')
+            ->assertSee('Suspensão')
             ->assertSee('Fin de contrato')
             ->assertSee('01/10/2026')
             ->assertSee('31/12/2026');
@@ -257,6 +257,6 @@ class GestorUserSuspensionTest extends TestCase
 
         $this->get(route('gestor-users.show', $email->user))
             ->assertOk()
-            ->assertDontSee('Suspender cuentas', false);
+            ->assertDontSee('Suspender contas', false);
     }
 }

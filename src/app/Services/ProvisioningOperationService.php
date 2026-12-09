@@ -457,6 +457,6 @@ class ProvisioningOperationService
     {
         return $exception->getMessage() !== ''
             ? $exception->getMessage()
-            : 'Error inesperado: '.$exception::class;
+            : 'Erro inesperado: '.$exception::class;
     }
 }

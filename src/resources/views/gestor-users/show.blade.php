@@ -93,9 +93,9 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
             @can('offboard', $gestorUser)
             <form action="{{ route('gestor-users.reactivate', $gestorUser) }}" method="POST" onsubmit="return confirm('Reativar este usuário e suas contas em todos os subsistemas?');">
                 @csrf
-                <button class="{{ $btnSecondary }} {{ $btnIcon }}" type="submit" aria-label="Reativar usuário {{ $gestorUser->nombre_completo }}" title="Reativar usuario"><svg class="h-4 w-4" aria-hidden="true">
+                <button class="{{ $btnSecondary }} {{ $btnIcon }}" type="submit" aria-label="Reativar usuário {{ $gestorUser->nombre_completo }}" title="Reativar usuário"><svg class="h-4 w-4" aria-hidden="true">
                         <use href="#icon-check"></use>
-                    </svg><span class="sr-only">Reativar usuario</span></button>
+                    </svg><span class="sr-only">Reativar usuário</span></button>
             </form>
             @endcan
             @endif
@@ -108,17 +108,17 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
     <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50/60 p-5" role="alert">
         <h2 class="mb-2 font-bold text-[#17211b]">Senha temporária de {{ $gestorUser->nombre_completo }}</h2>
         <p class="mb-3 text-sm text-[#68756d]">
-            Se muestra una sola vez y no queda guardada en ninguna parte.
+            É exibida apenas uma vez e não fica salva em nenhum lugar.
             Anote e entregue ao usuário: para vê-la novamente será necessário redefini-la.
         </p>
         <p class="select-all rounded-lg border border-[#e8eee9] bg-white px-4 py-3 font-mono text-lg text-[#17211b]">{{ session('contrasena_temporal') }}</p>
     </div>
     @endif
 
-    {{-- Resultado del aprovisionamiento --}}
+    {{-- Resultado do provisionamento --}}
     @if (session('provisioning_results'))
     <div class="mb-6 rounded-xl border border-[#d9e2dc] bg-[#f7faf8] p-5">
-        <h2 class="mb-3 font-bold text-[#17211b]">Resultado del aprovisionamiento</h2>
+        <h2 class="mb-3 font-bold text-[#17211b]">Resultado do provisionamento</h2>
         <ul class="space-y-1">
             @foreach (session('provisioning_results') as $result)
             <li class="flex items-start gap-2 text-sm {{ $result['exito'] ? 'text-emerald-700' : 'text-red-700' }}">
@@ -138,7 +138,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
             <h2 class="mb-1 text-xl font-bold text-red-800">Desligar</h2>
             <p class="mb-4 text-sm text-[#68756d]">
                 Desabilita a conta do usuário em todos os seus subsistemas.
-                Não borra nada: se puede revertir desde aquí.
+                Não apaga nada: isso pode ser revertido aqui.
             </p>
 
             <form action="{{ route('gestor-users.offboard', $gestorUser) }}" method="POST">
@@ -151,7 +151,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
                     @error('motivo_baja')<small class="{{ $err }}">{{ $message }}</small>@enderror
                 </div>
 
-                <button class="{{ $btnDanger }}" type="submit" onclick="return confirm('¿Deseas dar de baja a {{ $gestorUser->nombre_completo }}? Se deshabilitará su acceso en todos los subsistemas.');">Desligar</button>
+                <button class="{{ $btnDanger }}" type="submit" onclick="return confirm('Deseja desligar {{ $gestorUser->nombre_completo }}? O acesso será desabilitado em todos os subsistemas.');">Desligar</button>
             </form>
         </div>
         @endunless
@@ -174,7 +174,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
         oculto no se verían.
     --}}
     <div role="tablist"
-        aria-label="Secciones de la ficha del gestor"
+        aria-label="Seções da ficha do gestor"
         class="mt-8 flex flex-wrap gap-2 border-b border-[#d9e2dc]"
         @keydown.left.prevent="pestana = 'general'; $nextTick(() => $refs.tabGeneral.focus())"
         @keydown.right.prevent="pestana = 'cartorial'; $nextTick(() => $refs.tabCartorial.focus())">
@@ -232,10 +232,10 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
         <h2 class="font-bold text-amber-900">Gestor suspenso</h2>
         <p class="mt-1 text-sm text-[#68756d]">As contas que estavam ativas ao suspendê-lo foram desabilitadas. As demais mantiveram seu status.</p>
         @if ($gestorUser->suspendido_at)
-        <p class="mt-2 text-sm text-[#68756d]">Suspensión registrada el {{ $gestorUser->suspendido_at->format('d/m/Y') }}.</p>
+        <p class="mt-2 text-sm text-[#68756d]">Suspensão registrada em {{ $gestorUser->suspendido_at->format('d/m/Y') }}.</p>
         @endif
         @if ($gestorUser->fin_suspension_gestor)
-        <p class="mt-2 text-sm text-[#68756d]">Fin previsto de la suspensión: {{ $gestorUser->fin_suspension_gestor->format('d/m/Y') }}. La reactivación será automática en esa fecha.</p>
+        <p class="mt-2 text-sm text-[#68756d]">Fim previsto da suspensão: {{ $gestorUser->fin_suspension_gestor->format('d/m/Y') }}. A reativação será automática nessa data.</p>
         @else
         <p class="mt-2 text-sm text-[#68756d]">Suspensão sem data de fim: não será reativada automaticamente.</p>
         @endif
@@ -252,7 +252,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
         <p class="mt-1 text-sm text-[#68756d]">
             As contas dele estão desabilitadas em todos os subsistemas.
             @if ($gestorUser->baja_at)
-            Baja registrada el {{ $gestorUser->baja_at->format('d/m/Y') }}.
+            Desligamento registrado em {{ $gestorUser->baja_at->format('d/m/Y') }}.
             @endif
         </p>
         @if ($gestorUser->motivo_baja)
@@ -310,7 +310,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
                         <th scope="col" class="{{ $th }}">ID externo</th>
                         <th scope="col" class="{{ $th }}">Configuração adicional</th>
                         <th scope="col" class="{{ $th }}">Status</th>
-                        <th scope="col" class="{{ $th }}">Suspensión</th>
+                        <th scope="col" class="{{ $th }}">Suspensão</th>
                         <th scope="col" class="{{ $th }}"><span class="sr-only">Ações</span></th>
                     </tr>
                 </thead>
@@ -334,12 +334,12 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
                             @if ($account->motivo_suspension || $account->inicio_suspension || $account->fin_suspension)
                             <div class="space-y-0.5 text-xs text-[#17211b]">
                                 @if ($account->inicio_suspension)
-                                <div>Inicio: {{ $account->inicio_suspension->format('d/m/Y') }}</div>
+                                <div>Início: {{ $account->inicio_suspension->format('d/m/Y') }}</div>
                                 @endif
                                 @if ($account->fin_suspension)
-                                <div>Fin: {{ $account->fin_suspension->format('d/m/Y') }}</div>
+                                <div>Fim: {{ $account->fin_suspension->format('d/m/Y') }}</div>
                                 @elseif ($account->motivo_suspension)
-                                <div>Fin: indefinido</div>
+                                <div>Fim: indefinido</div>
                                 @endif
                                 @if ($account->motivo_suspension)
                                 <div class="text-[#68756d]">{{ $account->motivo_suspension }}</div>
@@ -576,13 +576,13 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
                                 <span class="text-[#68756d] line-through">{{ is_array($cambio['desde']) ? json_encode($cambio['desde'], JSON_UNESCAPED_UNICODE) : $cambio['desde'] }}</span>
                                 <span aria-hidden="true">→</span>
                                 @endif
-                                <span>{{ isset($cambio['hasta']) ? (is_array($cambio['hasta']) ? json_encode($cambio['hasta'], JSON_UNESCAPED_UNICODE) : $cambio['hasta']) : '(vacío)' }}</span>
+                                <span>{{ isset($cambio['hasta']) ? (is_array($cambio['hasta']) ? json_encode($cambio['hasta'], JSON_UNESCAPED_UNICODE) : $cambio['hasta']) : '(vazio)' }}</span>
                             </dd>
                         </div>
                         @endforeach
                     </dl>
                     @else
-                    <p class="text-sm text-[#68756d]">Esta entrada no registró cambios de atributos.</p>
+                    <p class="text-sm text-[#68756d]">Esta entrada não registrou alterações de atributos.</p>
                     @endif
                 </div>
             </li>
@@ -636,7 +636,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
                     <div>
                         <label class="{{ $label }}" for="inicio_suspension_gestor">Data de início</label>
                         <input id="inicio_suspension_gestor" class="{{ $input }}" name="inicio_suspension_gestor" type="date" value="{{ old('inicio_suspension_gestor', now()->toDateString()) }}">
-                        <small class="{{ $hint }}">Por defecto, hoy. Si es futura, la suspensión se programa.</small>
+                        <small class="{{ $hint }}">Por padrão, hoje. Se for futura, a suspensão é programada.</small>
                         @error('inicio_suspension_gestor')<small class="{{ $err }}">{{ $message }}</small>@enderror
                     </div>
                     <div>
@@ -711,15 +711,15 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
                             @error('motivo_suspension')<small class="{{ $err }}">{{ $message }}</small>@enderror
                         </div>
                         <div>
-                            <label class="{{ $label }}" for="inicio_suspension">Inicio*</label>
+                            <label class="{{ $label }}" for="inicio_suspension">Início*</label>
                             <input id="inicio_suspension" class="{{ $input }}" name="inicio_suspension" type="date" value="{{ old('inicio_suspension') }}">
-                            <small class="{{ $hint }}">Inicio del periodo de suspensión.</small>
+                            <small class="{{ $hint }}">Início do período de suspensão.</small>
                             @error('inicio_suspension')<small class="{{ $err }}">{{ $message }}</small>@enderror
                         </div>
                         <div>
-                            <label class="{{ $label }}" for="fin_suspension">Fin*</label>
+                            <label class="{{ $label }}" for="fin_suspension">Fim*</label>
                             <input id="fin_suspension" class="{{ $input }}" name="fin_suspension" type="date" value="{{ old('fin_suspension') }}">
-                            <small class="{{ $hint }}">Fin del periodo de suspensión.</small>
+                            <small class="{{ $hint }}">Fim do período de suspensão.</small>
                             @error('fin_suspension')<small class="{{ $err }}">{{ $message }}</small>@enderror
                         </div>
                     </div>
@@ -792,7 +792,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
                         @if ($chatwootSubsistema)
                         <div id="nueva-cuenta-chatwoot-panel" class="mt-3 hidden rounded-lg border border-[#d9e2dc] bg-slate-50 p-3">
                             <div class="mb-2 flex items-center justify-between gap-2">
-                                <strong class="text-xs text-[#17211b]">Equipos disponibles</strong>
+                                <strong class="text-xs text-[#17211b]">Equipes disponíveis</strong>
                                 <small id="nueva-cuenta-chatwoot-status" class="text-[10px] text-[#68756d]">Marque o Chatwoot para selecionar equipes.</small>
                             </div>
                             <div id="nueva-cuenta-chatwoot-options" class="grid w-full gap-2 sm:grid-cols-2"></div>
@@ -831,7 +831,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
         'chatwootEmpresa' => $gestorUser->empresa,
         'chatwootEmpresaSelector' => null,
         'chatwootInitialStatus' => 'Marque o Chatwoot para selecionar equipes.',
-        'chatwootEmptyEmpresaMessage' => 'El gestor no tiene empresa informada.',
+        'chatwootEmptyEmpresaMessage' => 'O gestor não tem empresa informada.',
         'chatwootSelectedTeams' => old('subsystem_config.chatwoot.teams', []),
     ])
 @endif

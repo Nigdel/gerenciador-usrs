@@ -163,7 +163,7 @@ class DirectoryCreateUserTest extends SambaAdTestCase
 
         $this->assertTrue($result->success);
         $this->assertSame('jsilva', $result->credencialUsuario);
-        $this->assertStringContainsString('se reutilizó', $result->mensaje);
+        $this->assertStringContainsString('foi reutilizado', $result->mensaje);
 
         // Idempotencia: no toca el directorio.
         $this->assertCount(0, FakeLdapDirectory::callsTo('ldap_add'));
@@ -177,7 +177,7 @@ class DirectoryCreateUserTest extends SambaAdTestCase
         $result = $this->samba()->createUser($this->userData(), $this->subsystem());
 
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('Error al crear usuario en Samba AD', $result->mensaje);
+        $this->assertStringContainsString('Erro ao criar usuário no Samba AD', $result->mensaje);
         $this->assertStringContainsString('CN=João Silva,OU=Usuarios', $result->mensaje);
     }
 
@@ -188,7 +188,7 @@ class DirectoryCreateUserTest extends SambaAdTestCase
         $result = $this->samba()->createUser($this->userData(), $this->subsystem());
 
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('se revirtió la creación', $result->mensaje);
+        $this->assertStringContainsString('a criação foi revertida', $result->mensaje);
 
         // La cuenta se creó antes de fallar la contraseña: si no se borrara,
         // quedaría un usuario en AD que ni existe en la aplicación ni se puede
@@ -205,8 +205,8 @@ class DirectoryCreateUserTest extends SambaAdTestCase
         $result = $this->samba()->createUser($this->userData(), $this->subsystem());
 
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('No se pudo habilitar la cuenta', $result->mensaje);
-        $this->assertStringContainsString('se revirtió la creación', $result->mensaje);
+        $this->assertStringContainsString('Não foi possível habilitar a conta', $result->mensaje);
+        $this->assertStringContainsString('a criação foi revertida', $result->mensaje);
 
         $this->assertCount(1, FakeLdapDirectory::callsTo('ldap_delete'));
     }

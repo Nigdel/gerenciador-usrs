@@ -330,7 +330,7 @@
             <td class="valor">{{ $dispositivo['color'] ?? '' }}</td>
         </tr>
         <tr>
-            <td class="rotulo">Memoria</td>
+            <td class="rotulo">Memória</td>
             <td class="valor">{{ $dispositivo['ram'] ?? '' }}</td>
         </tr>
         <tr>

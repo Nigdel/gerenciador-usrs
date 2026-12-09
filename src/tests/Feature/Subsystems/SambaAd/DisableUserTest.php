@@ -14,6 +14,6 @@ class DisableUserTest extends SubsystemTestCase
         $result = app(SambaAdService::class)->disableUser($account);
 
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('Host de Samba AD vacío', $result->mensaje);
+        $this->assertStringContainsString('Host do Samba AD vazio', $result->mensaje);
     }
 }

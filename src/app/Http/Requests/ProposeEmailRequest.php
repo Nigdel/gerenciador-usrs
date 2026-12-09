@@ -33,7 +33,7 @@ class ProposeEmailRequest extends FormRequest
                     $partes = preg_split('/\s+/', trim((string) $value)) ?: [];
 
                     if (count($partes) < 2) {
-                        $fail('El nombre completo debe incluir al menos nombre y un apellido.');
+                        $fail('O nome completo deve incluir ao menos nome e um sobrenome.');
                     }
                 },
             ],

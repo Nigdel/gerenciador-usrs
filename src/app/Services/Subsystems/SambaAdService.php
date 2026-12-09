@@ -32,7 +32,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
         try {
             $ldap = $this->connectAndBind($subsystem);
 
-            return SubsystemOperationResult::ok(mensaje: 'Autenticación contra Samba AD exitosa');
+            return SubsystemOperationResult::ok(mensaje: 'Autenticação contra o Samba AD bem-sucedida');
         } catch (Exception $e) {
             return SubsystemOperationResult::fail($e->getMessage());
         } finally {
@@ -239,12 +239,12 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
         $nombreCompleto = trim((string) ($userData['nombre_completo'] ?? ''));
 
         if ($samAccountName === '' || $nombreCompleto === '') {
-            return SubsystemOperationResult::fail('Faltan datos obligatorios: usuario y nombre_completo');
+            return SubsystemOperationResult::fail('Faltam dados obrigatórios: usuario e nombre_completo');
         }
 
         if (strlen($samAccountName) > 20) {
             return SubsystemOperationResult::fail(
-                "sAMAccountName '{$samAccountName}' excede el máximo de 20 caracteres de Active Directory"
+                "sAMAccountName '{$samAccountName}' excede o máximo de 20 caracteres do Active Directory"
             );
         }
 
@@ -298,7 +298,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
                 }
 
                 return SubsystemOperationResult::fail(
-                    "Erro ao criar usuario en Samba AD: {$error} (DN: {$userDn})"
+                    "Erro ao criar usuário no Samba AD: {$error} (DN: {$userDn})"
                 );
             }
 
@@ -308,7 +308,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
                 @ldap_delete($ldap, $userDn); // rollback
 
                 return SubsystemOperationResult::fail(
-                    "Usuario creado pero não foi possível fijar la contraseña (se revirtió la creación): {$error}"
+                    "Usuário criado, mas não foi possível definir a senha (a criação foi revertida): {$error}"
                 );
             }
 
@@ -318,7 +318,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
                 @ldap_delete($ldap, $userDn); // rollback
 
                 return SubsystemOperationResult::fail(
-                    "Não foi possível habilitar la cuenta (se revirtió la creación): {$error}"
+                    "Não foi possível habilitar a conta (a criação foi revertida): {$error}"
                 );
             }
 
@@ -349,11 +349,11 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
 
             if (! @ldap_mod_replace($ldap, $userDn, ['unicodePwd' => $this->encodePassword($newPassword)])) {
                 return SubsystemOperationResult::fail(
-                    'Não foi possível resetear la contraseña en Samba AD: '.$this->ldapError($ldap)
+                    'Não foi possível redefinir a senha no Samba AD: '.$this->ldapError($ldap)
                 );
             }
 
-            return SubsystemOperationResult::ok(mensaje: 'Contraseña reseteada exitosamente');
+            return SubsystemOperationResult::ok(mensaje: 'Senha redefinida com sucesso');
         } catch (Exception $e) {
             return SubsystemOperationResult::fail($e->getMessage());
         } finally {
@@ -425,7 +425,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
 
             if (! @ldap_delete($ldap, $userDn)) {
                 return SubsystemOperationResult::fail(
-                    'Não foi possível eliminar el usuario en Samba AD: '.$this->ldapError($ldap)
+                    'Não foi possível excluir o usuário no Samba AD: '.$this->ldapError($ldap)
                 );
             }
 
@@ -469,7 +469,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
             $nombre = trim((string) ($userData['nombre_completo'] ?? ''));
 
             if ($nombre === '') {
-                return SubsystemOperationResult::fail('Falta nombre_completo para actualizar el usuario en Samba AD');
+                return SubsystemOperationResult::fail('Falta nombre_completo para atualizar o usuário no Samba AD');
             }
 
             $partes = preg_split('/\s+/u', $nombre, 2);
@@ -486,7 +486,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
 
             if (! @ldap_mod_replace($ldap, $userDn, $entry)) {
                 return SubsystemOperationResult::fail(
-                    'No se pudieron actualizar los datos en Samba AD: '.$this->ldapError($ldap),
+                    'Não foi possível atualizar os dados no Samba AD: '.$this->ldapError($ldap),
                 );
             }
 
@@ -502,14 +502,14 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
             if (! @ldap_rename($ldap, $userDn, $nuevoDn, null, true)) {
                 return SubsystemOperationResult::ok(
                     estado: 'activo',
-                    mensaje: 'Datos actualizados, pero el nombre completo no pudo aplicarse al CN: '.$this->ldapError($ldap),
+                    mensaje: 'Dados atualizados, mas o nome completo não pôde ser aplicado ao CN: '.$this->ldapError($ldap),
                     raw: ['dn' => $userDn],
                 );
             }
 
             if (! @ldap_mod_replace($ldap, $nuevoDn, ['cn' => $nombre])) {
                 return SubsystemOperationResult::fail(
-                    'Não foi possível actualizar el CN en Samba AD: '.$this->ldapError($ldap),
+                    'Não foi possível atualizar o CN no Samba AD: '.$this->ldapError($ldap),
                 );
             }
 
@@ -531,7 +531,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
     protected function connectAndBind(Subsystem $subsystem)
     {
         if (! extension_loaded('ldap')) {
-            throw new RuntimeException('La extensión PHP ldap no está cargada en este proceso (revisa CLI vs php-fpm).');
+            throw new RuntimeException('A extensão PHP ldap não está carregada neste processo (verifique CLI vs php-fpm).');
         }
 
         $config = $subsystem->api_config ?? [];
@@ -550,7 +550,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
         $caCertPath = trim((string) ($config['ca_cert_path'] ?? ''));
 
         if ($host === '') {
-            throw new RuntimeException('Host de Samba AD vacío en api_config (ejecuta el SubsystemSeeder).');
+            throw new RuntimeException('Host do Samba AD vazio em api_config (execute o SubsystemSeeder).');
         }
 
         $protocol = $useLdaps ? 'ldaps://' : 'ldap://';
@@ -595,7 +595,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
             $error = $this->ldapError($ldap);
             $this->unbind($ldap);
 
-            throw new RuntimeException("Fallo de autenticación Bind ({$bindDn}) contra {$ldapUri}: {$error}");
+            throw new RuntimeException("Falha de autenticação Bind ({$bindDn}) contra {$ldapUri}: {$error}");
         }
 
         return $ldap;
@@ -664,7 +664,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
             credencialUsuario: $existente['sam'],
             externalAccountId: $existente['sam'],
             estado: $existente['estado'],
-            mensaje: 'El usuario ya existía en Samba AD, se reutilizó',
+            mensaje: 'O usuário já existia no Samba AD, foi reutilizado',
             raw: [
                 'existente' => true,
                 'dn' => $existente['dn'],
@@ -729,7 +729,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
             return $existente['dn'];
         }
 
-        throw new RuntimeException("Usuario '{$samAccountName}' no encontrado en {$baseDn}");
+        throw new RuntimeException("Usuário '{$samAccountName}' não encontrado em {$baseDn}");
     }
 
     private function ldapError($ldap): string

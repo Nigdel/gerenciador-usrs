@@ -14,14 +14,14 @@ class DbBackup extends Command
      *
      * @var string
      */
-    protected $signature = 'db:backup {--dry-run : Display what would happen without executing}';
+    protected $signature = 'db:backup {--dry-run : Mostra o que seria feito sem executar}';
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Create an encrypted backup of the MySQL database';
+    protected $description = 'Cria um backup criptografado do banco de dados MySQL';
 
     /**
      * Execute the console command.
@@ -29,9 +29,9 @@ class DbBackup extends Command
     public function handle(): int
     {
         if ($this->option('dry-run')) {
-            $this->info('Dry run enabled. No backup will be created.');
-            $this->info('Action: mysqldump '.Config::get('database.connections.mysql.database'));
-            $this->info('Action: openssl enc -aes-256-cbc');
+            $this->info('Modo de simulação ativado. Nenhum backup será criado.');
+            $this->info('Ação: mysqldump '.Config::get('database.connections.mysql.database'));
+            $this->info('Ação: openssl enc -aes-256-cbc');
 
             return Command::SUCCESS;
         }
@@ -43,7 +43,7 @@ class DbBackup extends Command
         $backupPassword = Config::get('database.backup_password');
 
         if (! $backupPassword) {
-            $this->error('DB_BACKUP_PASSWORD is not defined in the .env file.');
+            $this->error('DB_BACKUP_PASSWORD não está definido no arquivo .env.');
 
             return Command::FAILURE;
         }
@@ -58,7 +58,7 @@ class DbBackup extends Command
             File::makeDirectory(storage_path('app/backups'), 0755, true);
         }
 
-        $this->info("Starting backup of database: {$database}...");
+        $this->info("Iniciando o backup do banco de dados: {$database}...");
 
         // 1. Create MySQL Dump
         // We use -p with password inside the command.
@@ -76,12 +76,12 @@ class DbBackup extends Command
         File::put($tempPath, $dumpProcess->getOutput());
 
         if (! $dumpProcess->isSuccessful()) {
-            $this->error('MySQL dump failed: '.$dumpProcess->getErrorOutput());
+            $this->error('Falha no dump do MySQL: '.$dumpProcess->getErrorOutput());
 
             return Command::FAILURE;
         }
 
-        $this->info('Dump created. Encrypting...');
+        $this->info('Dump criado. Criptografando...');
 
         // 2. Encrypt with OpenSSL
         // -pbkdf2 is required for modern openssl to avoid warnings and increase security
@@ -98,7 +98,7 @@ class DbBackup extends Command
         $encryptProcess->run();
 
         if (! $encryptProcess->isSuccessful()) {
-            $this->error('Encryption failed: '.$encryptProcess->getErrorOutput());
+            $this->error('Falha na criptografia: '.$encryptProcess->getErrorOutput());
             if (File::exists($tempPath)) {
                 File::delete($tempPath);
             }
@@ -109,11 +109,11 @@ class DbBackup extends Command
         // 3. Cleanup temporary file
         File::delete($tempPath);
 
-        $this->info("Backup successfully created and encrypted: {$finalPath}");
+        $this->info("Backup criado e criptografado com sucesso: {$finalPath}");
 
         // 4. Retention: Delete backups older than X days
         $retentionDays = Config::get('database.backup_retention_days', 30);
-        $this->info("Cleaning up backups older than {$retentionDays} days...");
+        $this->info("Removendo backups com mais de {$retentionDays} dias...");
 
         $files = File::files(storage_path('app/backups'));
         $now = now();
@@ -126,7 +126,7 @@ class DbBackup extends Command
             }
         }
 
-        $this->info("Removed {$count} old backup(s).");
+        $this->info("Removidos {$count} backup(s) antigo(s).");
 
         return Command::SUCCESS;
     }

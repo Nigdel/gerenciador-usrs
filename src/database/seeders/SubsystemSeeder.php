@@ -13,7 +13,7 @@ class SubsystemSeeder extends Seeder
             [
                 'nombre' => 'Adagio',
                 'slug' => 'adagio',
-                'descripcion' => 'Sistema de gestión de personal, usado como proveedor de identidad',
+                'descripcion' => 'Sistema de gestão de pessoal, usado como provedor de identidade',
                 'api_url' => env('ADAGIO_API_URL', env('ADAGIO_BASE_URL')),
                 'api_config' => [
                     'url' => env('ADAGIO_WEB_URL', env('ADAGIO_API_URL', env('ADAGIO_BASE_URL'))),
@@ -37,7 +37,7 @@ class SubsystemSeeder extends Seeder
             [
                 'nombre' => 'Cartorial',
                 'slug' => 'cartorial',
-                'descripcion' => 'Gestión del cartorial del usuario (Klios)',
+                'descripcion' => 'Gestão do cartorial do usuário (Klios)',
                 'api_url' => env('CARTORIAL_API_URL', env('ADAGIO_API_URL', env('ADAGIO_BASE_URL'))),
                 'api_config' => [
                     'url' => env('CARTORIAL_WEB_URL', env('CARTORIAL_API_URL', env('ADAGIO_API_URL', env('ADAGIO_BASE_URL')))),
@@ -51,7 +51,7 @@ class SubsystemSeeder extends Seeder
             [
                 'nombre' => 'Glpi',
                 'slug' => 'glpi',
-                'descripcion' => 'Mesa de ayuda / inventario TI',
+                'descripcion' => 'Service desk / inventário de TI',
                 'api_url' => env('GLPI_API_URL', env('GLPI_BASE_URL')),
                 'api_config' => [
                     'url' => env('GLPI_WEB_URL', env('GLPI_API_URL', env('GLPI_BASE_URL'))),
@@ -65,7 +65,7 @@ class SubsystemSeeder extends Seeder
             [
                 'nombre' => 'Chatwoot',
                 'slug' => 'chatwoot',
-                'descripcion' => 'Atención al cliente / chat (una instancia, 2 cuentas: Klios y Federal)',
+                'descripcion' => 'Atendimento ao cliente / chat (uma instância, 2 contas: Klios e Federal)',
                 'api_url' => env('CHATWOOT_API_URL'),
                 'api_config' => [
                     'url' => env('CHATWOOT_WEB_URL', env('CHATWOOT_API_URL')),
@@ -87,7 +87,7 @@ class SubsystemSeeder extends Seeder
             [
                 'nombre' => 'Email',
                 'slug' => 'email',
-                'descripcion' => 'Correo corporativo',
+                'descripcion' => 'E-mail corporativo',
                 'api_url' => env('EMAIL_API_URL'),
                 'api_config' => [
                     'url' => env('EMAIL_WEB_URL', env('EMAIL_API_URL')),
@@ -99,7 +99,7 @@ class SubsystemSeeder extends Seeder
             [
                 'nombre' => 'Slack',
                 'slug' => 'slack',
-                'descripcion' => 'Mensajería interna',
+                'descripcion' => 'Mensageria interna',
                 'api_url' => env('SLACK_API_URL', 'https://slack.com/api'),
                 'api_config' => [
                     'url' => env('SLACK_WEB_URL', env('SLACK_API_URL', 'https://slack.com/api')),
@@ -112,7 +112,7 @@ class SubsystemSeeder extends Seeder
             [
                 'nombre' => 'EntraId',
                 'slug' => 'entraid',
-                'descripcion' => 'Microsoft Entra ID (Azure AD) multi-tenant vía Graph API',
+                'descripcion' => 'Microsoft Entra ID (Azure AD) multi-tenant via Graph API',
                 'api_url' => env('ENTRAID_GRAPH_URL', 'https://graph.microsoft.com'),
                 'api_config' => [
                     'url' => env('ENTRAID_WEB_URL', env('ENTRAID_GRAPH_URL', 'https://graph.microsoft.com')),
@@ -138,7 +138,7 @@ class SubsystemSeeder extends Seeder
             [
                 'nombre' => 'Samba AD',
                 'slug' => 'sambaad',
-                'descripcion' => 'Directorio Activo Samba AD para gestión de usuarios',
+                'descripcion' => 'Active Directory Samba AD para gestão de usuários',
                 'api_url' => env('AD_HOST', 'dc1.klios.br'),
                 'api_config' => [
                     'url' => env('AD_WEB_URL', env('AD_HOST', 'dc1.klios.br')),

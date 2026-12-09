@@ -40,7 +40,7 @@ class SecretServiceTest extends TestCase
         config(['app.key' => '']);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('APP_KEY is not set.');
+        $this->expectExceptionMessage('APP_KEY não está definido.');
 
         $this->servicio->getAppKey();
     }
@@ -58,7 +58,7 @@ class SecretServiceTest extends TestCase
         config(['database.connections.mysql.password' => '']);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('DB_PASSWORD is not set.');
+        $this->expectExceptionMessage('DB_PASSWORD não está definido.');
 
         $this->servicio->getMysqlRootPassword();
     }
@@ -68,7 +68,7 @@ class SecretServiceTest extends TestCase
         config(['database.connections.mysql.password' => '']);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('DB_PASSWORD is not set.');
+        $this->expectExceptionMessage('DB_PASSWORD não está definido.');
 
         $this->servicio->getMysqlUserPassword();
     }

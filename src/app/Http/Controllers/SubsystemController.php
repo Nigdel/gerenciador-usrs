@@ -103,7 +103,7 @@ class SubsystemController extends Controller
             $service = $this->registry->resolve($subsystem->slug);
 
             if (! method_exists($service, 'listTeams')) {
-                throw new \RuntimeException('El subsistema Chatwoot no expone equipos disponibles.');
+                throw new \RuntimeException('O subsistema Chatwoot não expõe equipes disponíveis.');
             }
 
             return response()->json([

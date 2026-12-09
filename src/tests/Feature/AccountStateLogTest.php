@@ -254,7 +254,7 @@ class AccountStateLogTest extends TestCase
         $this->get(route('gestor-users.show', $email->user))
             ->assertOk()
             ->assertSee('Histórico')
-            ->assertSee('Suspende la cuenta')
+            ->assertSee('Suspende a conta')
             ->assertSee('Carlos Pérez');
     }
 

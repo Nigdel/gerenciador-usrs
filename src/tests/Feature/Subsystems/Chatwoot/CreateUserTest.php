@@ -115,7 +115,7 @@ class CreateUserTest extends TestCase
 
         $this->assertTrue($result->success);
         $this->assertSame('42', $result->externalAccountId);
-        $this->assertSame('Agente creado, pero no se pudo añadir a uno o más equipos.', $result->mensaje);
+        $this->assertSame('Agente criado, mas não foi possível adicioná-lo a uma ou mais equipes.', $result->mensaje);
         $this->assertFalse($result->configuracionAdicional['teams_asignados']);
         $this->assertSame([4], $result->configuracionAdicional['team_ids']);
     }
@@ -182,7 +182,7 @@ class CreateUserTest extends TestCase
 
         $this->assertTrue($result->success);
         $this->assertSame('42', $result->externalAccountId);
-        $this->assertSame('El agente ya existía en Chatwoot, se reutilizó.', $result->mensaje);
+        $this->assertSame('O agente já existia no Chatwoot; a conta foi reutilizada.', $result->mensaje);
         $this->assertSame([16], $result->configuracionAdicional['inbox_ids']);
         $this->assertSame([4], $result->configuracionAdicional['team_ids']);
         $this->assertTrue($result->configuracionAdicional['inbox_asignado']);
@@ -221,7 +221,7 @@ class CreateUserTest extends TestCase
 
         $this->assertTrue($result->success);
         $this->assertSame('42', $result->externalAccountId);
-        $this->assertSame('El agente ya existía en Chatwoot, se reutilizó.', $result->mensaje);
+        $this->assertSame('O agente já existia no Chatwoot; a conta foi reutilizada.', $result->mensaje);
         $this->assertTrue($result->configuracionAdicional['inbox_asignado']);
     }
 
@@ -243,6 +243,6 @@ class CreateUserTest extends TestCase
         ], $subsystem);
 
         $this->assertFalse($result->success);
-        $this->assertSame('Chatwoot rechazó la creación del agente', $result->mensaje);
+        $this->assertSame('Chatwoot recusou a criação do agente', $result->mensaje);
     }
 }

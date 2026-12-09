@@ -20,7 +20,7 @@ class DatabaseSeeder extends Seeder
         // es la vía para crearlo con contraseña propia; este usuario es solo
         // para desarrollo local.
         if (User::query()->where('role', 'admin')->exists()) {
-            $this->command?->warn('Ya hay un administrador: no se crea otro.');
+            $this->command?->warn('Já existe um administrador: nenhum outro será criado.');
 
             return;
         }

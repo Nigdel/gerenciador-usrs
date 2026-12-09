@@ -85,7 +85,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         if ($response->failed() || ! is_string($token) || $token === '') {
             // No se incluye el cuerpo completo ni el secret en el mensaje.
             throw new RuntimeException(
-                'Entra ID no pudo emitir el token (HTTP '.$response->status().': '.$response->json('error', 'sin_detalle').')',
+                'Entra ID não pôde emitir o token (HTTP '.$response->status().': '.$response->json('error', 'sem_detalhe').')',
             );
         }
 
@@ -111,8 +111,8 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         );
 
         if ($faltantes !== []) {
-            $contexto = $cuenta ? " para la empresa '{$cuenta}'" : '';
-            throw new RuntimeException('Falta configuración de Entra ID'.$contexto.': '.implode(', ', $faltantes));
+            $contexto = $cuenta ? " para a empresa '{$cuenta}'" : '';
+            throw new RuntimeException('Falta configuração do Entra ID'.$contexto.': '.implode(', ', $faltantes));
         }
 
         return $config;
@@ -138,14 +138,14 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
             }
 
             if (! is_array($configuracion)) {
-                throw new RuntimeException("La configuración de Entra ID para '{$cuenta}' debe ser un objeto");
+                throw new RuntimeException("A configuração do Entra ID para '{$cuenta}' deve ser um objeto");
             }
 
             return [array_merge($config, $configuracion), (string) $cuenta];
         }
 
         throw new RuntimeException(
-            "No hay configuración de Entra ID para la empresa '{$empresa}'. Empresas configuradas: ".implode(', ', array_keys($cuentas)),
+            "Não há configuração do Entra ID para a empresa '{$empresa}'. Empresas configuradas: ".implode(', ', array_keys($cuentas)),
         );
     }
 
@@ -187,14 +187,14 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
             if ($response->failed()) {
                 return SubsystemOperationResult::fail(
-                    'Entra ID no está disponible o rechazó la autenticación para '.($empresa ?? 'la configuración principal').' (HTTP '.$response->status().')',
+                    'Entra ID não está disponível ou recusou a autenticação para '.($empresa ?? 'a configuração principal').' (HTTP '.$response->status().')',
                     $resultados,
                 );
             }
         }
 
         return SubsystemOperationResult::ok(
-            mensaje: 'Conexión y autenticación con Entra ID exitosas (todas las cuentas)',
+            mensaje: 'Conexão e autenticação com o Entra ID bem-sucedidas (todas as contas)',
             raw: $resultados,
         );
     }
@@ -206,7 +206,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         $dominio = $config['dominio'] ?? null;
 
         if (! $dominio) {
-            return SubsystemOperationResult::fail('Falta api_config.dominio para armar el userPrincipalName');
+            return SubsystemOperationResult::fail('Falta api_config.dominio para montar o userPrincipalName');
         }
 
         $upn = $userData['usuario'].'@'.$dominio;
@@ -227,7 +227,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
         if ($existente->status() !== 404) {
             return SubsystemOperationResult::fail(
-                'Não foi possível verificar si el usuario já existe en Entra ID (HTTP '.$existente->status().')',
+                'Não foi possível verificar se o usuário já existe no Entra ID (HTTP '.$existente->status().')',
                 $existente->json() ?? [],
             );
         }
@@ -273,16 +273,16 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
             if (str_contains($mensajeGraph, 'password must be specified')) {
                 return SubsystemOperationResult::fail(
-                    'Não foi possível crear el usuario en Entra ID porque falta la contraseña general (password_general) para el alta.',
+                    'Não foi possível criar o usuário no Entra ID porque falta a senha geral (password_general) para o cadastro.',
                     $response->json() ?? [],
                 );
             }
 
             if (str_contains($mensajeGraph, 'already exists') || str_contains($mensajeGraph, 'já existe')) {
                 return SubsystemOperationResult::fail(
-                    "Não foi possível crear '{$upn}' en Entra ID porque ese userPrincipalName já está reservado. "
-                    .'Si el usuario está en la papelera de reciclaje, restáurelo o elimínelo '
-                    .'permanentemente antes de volver a crear la cuenta.',
+                    "Não foi possível criar '{$upn}' no Entra ID porque esse userPrincipalName já está reservado. "
+                    .'Se o usuário estiver na lixeira de reciclagem, restaure-o ou exclua-o '
+                    .'permanentemente antes de criar a conta novamente.',
                     $response->json() ?? [],
                 );
             }
@@ -290,7 +290,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
             $detalle = is_array($error) ? trim((string) ($error['code'] ?? '').': '.(string) ($error['message'] ?? ''), ': ') : '';
 
             return SubsystemOperationResult::fail(
-                'Entra ID rechazó la creación del usuario'.($detalle !== '' ? ': '.$detalle : ''),
+                'Entra ID recusou a criação do usuário'.($detalle !== '' ? ': '.$detalle : ''),
                 $response->json() ?? [],
             );
         }
@@ -321,7 +321,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
         if ($id === '') {
             return SubsystemOperationResult::fail(
-                "El usuario '{$upn}' está eliminado en Entra ID, pero não foi possível obtener su identificador para restaurarlo.",
+                "O usuário '{$upn}' está excluído no Entra ID, mas não foi possível obter seu identificador para restaurá-lo.",
                 ['usuario_eliminado' => $eliminado],
             );
         }
@@ -331,9 +331,9 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
         if ($restauracion->failed()) {
             return SubsystemOperationResult::fail(
-                "El usuario '{$upn}' está eliminado en Entra ID y não foi possível restaurar "
-                .'(HTTP '.$restauracion->status().'). Restáurelo manualmente o elimínelo '
-                .'permanentemente antes de reintentar el alta.',
+                "O usuário '{$upn}' está excluído no Entra ID e não foi possível restaurar "
+                .'(HTTP '.$restauracion->status().'). Restaure-o manualmente ou exclua-o '
+                .'permanentemente antes de tentar o cadastro novamente.',
                 array_merge($restauracion->json() ?? [], ['usuario_eliminado' => $eliminado]),
             );
         }
@@ -385,9 +385,9 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
             if ($habilitacion === null || $habilitacion->failed()) {
                 return SubsystemOperationResult::fail(
-                    "El usuario '{$upn}' se restauró en Entra ID, pero não foi possível habilitar "
-                    .'('.($habilitacion === null ? 'sin respuesta de Graph' : 'HTTP '.$habilitacion->status()).'). '
-                    .'Habilítelo manualmente antes de reintentar el alta.',
+                    "O usuário '{$upn}' foi restaurado no Entra ID, mas não foi possível habilitar "
+                    .'('.($habilitacion === null ? 'sem resposta do Graph' : 'HTTP '.$habilitacion->status()).'). '
+                    .'Habilite-o manualmente antes de tentar o cadastro novamente.',
                     array_merge($habilitacion?->json() ?? [], [
                         'usuario_eliminado' => $eliminado,
                         'usuario_restaurado' => $idRestaurado,
@@ -403,8 +403,8 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
             externalAccountId: $idRestaurado,
             estado: 'activo',
             mensaje: $estabaHabilitado
-                ? 'Usuario restaurado desde la papelera; ya estaba habilitado en Entra ID'
-                : 'Usuario restaurado desde la papelera y habilitado en Entra ID',
+                ? 'Usuário restaurado da lixeira; já estava habilitado no Entra ID'
+                : 'Usuário restaurado da lixeira e habilitado no Entra ID',
             raw: array_merge($restaurado, [
                 'usuario_eliminado' => $eliminado,
                 'restaurado' => true,
@@ -540,7 +540,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
         // PATCH exitoso en Graph devuelve 204 sin body.
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível suspender el usuario en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível suspender o usuário no Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'suspendido');
@@ -553,7 +553,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível reactivar el usuario en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível reativar o usuário no Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo');
@@ -566,7 +566,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível deshabilitar el usuario en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível desabilitar o usuário no Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'deshabilitado');
@@ -583,7 +583,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
             ->delete('/v1.0/users/'.rawurlencode((string) $account->external_account_id));
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível eliminar el usuario en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível excluir o usuário no Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'eliminado');
@@ -596,7 +596,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível consultar el estado en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível consultar o estado no Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(
@@ -634,7 +634,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível restablecer la contraseña en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível redefinir a senha no Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo');
@@ -662,7 +662,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
             ->patch('/v1.0/users/'.$account->external_account_id, $payload);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('No se pudieron actualizar los datos del usuario en Entra ID', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível atualizar os dados do usuário no Entra ID', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo', raw: $response->json() ?? []);
@@ -681,7 +681,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         try {
             [$config] = $this->configuracionDeEmpresa($subsystem, $empresa);
         } catch (RuntimeException $exception) {
-            $this->log('Não foi possível resolver la configuración de Entra ID para comprobar el login', [
+            $this->log('Não foi possível resolver a configuração do Entra ID para verificar o login', [
                 'login' => $login,
                 'empresa' => $empresa,
                 'error' => $exception->getMessage(),
@@ -702,7 +702,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
                 ['$select' => 'id'],
             );
         } catch (Throwable $exception) {
-            $this->log('Não foi possível comprobar la disponibilidad del login en Entra ID', [
+            $this->log('Não foi possível verificar a disponibilidade do login no Entra ID', [
                 'login' => $login,
                 'error' => $exception->getMessage(),
             ]);

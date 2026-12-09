@@ -23,7 +23,7 @@ abstract class BaseSubsystemService implements SubsystemServiceInterface
         $baseUrl = rtrim((string) $subsystem->api_url, '/');
 
         if ($baseUrl === '') {
-            throw new \RuntimeException("El subsistema {$subsystem->getKey()} no tiene api_url configurada");
+            throw new \RuntimeException("El subsistema {$subsystem->getKey()} não tem api_url configurada");
         }
 
         $request = Http::baseUrl($baseUrl)
@@ -61,7 +61,7 @@ abstract class BaseSubsystemService implements SubsystemServiceInterface
 
     public function deleteUser(UserSubsystemAccount $account): SubsystemOperationResult
     {
-        return SubsystemOperationResult::fail('Este subsistema no admite eliminación remota de usuarios.');
+        return SubsystemOperationResult::fail('Este subsistema não permite exclusão remota de usuários.');
     }
 
     public function supportsUpdateUser(): bool
@@ -78,7 +78,7 @@ abstract class BaseSubsystemService implements SubsystemServiceInterface
      */
     public function updateUser(UserSubsystemAccount $account, array $userData): SubsystemOperationResult
     {
-        return SubsystemOperationResult::fail('Este subsistema no admite actualizar los datos del usuario.');
+        return SubsystemOperationResult::fail('Este subsistema não permite atualizar os dados do usuário.');
     }
 
     public function verificaEstadoRemoto(): bool

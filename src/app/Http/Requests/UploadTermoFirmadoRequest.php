@@ -34,7 +34,7 @@ class UploadTermoFirmadoRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'pdf_firmado' => 'PDF firmado',
+            'pdf_firmado' => 'PDF assinado',
         ];
     }
 }

@@ -20,11 +20,11 @@ class EmailService extends BaseSubsystemService implements SubsystemConnectionIn
 
         if ($response->failed()) {
             return SubsystemOperationResult::fail(
-                'El servicio de email no está disponible o rechazó la autenticación (HTTP '.$response->status().')',
+                'O serviço de e-mail não está disponível ou recusou a autenticação (HTTP '.$response->status().')',
             );
         }
 
-        return SubsystemOperationResult::ok(mensaje: 'Conexión y autenticación con el servicio de email exitosas');
+        return SubsystemOperationResult::ok(mensaje: 'Conexão e autenticação com o serviço de e-mail bem-sucedidas');
     }
 
     public function createUser(array $userData, Subsystem $subsystem): SubsystemOperationResult
@@ -38,7 +38,7 @@ class EmailService extends BaseSubsystemService implements SubsystemConnectionIn
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível crear la casilla de correo', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível criar a caixa de correio', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(
@@ -57,7 +57,7 @@ class EmailService extends BaseSubsystemService implements SubsystemConnectionIn
         );
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível suspender la casilla de correo', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível suspender a caixa de correio', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'suspendido', raw: $response->json() ?? []);
@@ -68,7 +68,7 @@ class EmailService extends BaseSubsystemService implements SubsystemConnectionIn
         $response = $this->http($account->subsystem)->patch('/mailboxes/'.$account->external_account_id, ['active' => true]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível reactivar la casilla de correo', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível reativar a caixa de correio', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo', raw: $response->json() ?? []);
@@ -82,7 +82,7 @@ class EmailService extends BaseSubsystemService implements SubsystemConnectionIn
         $response = $this->http($account->subsystem)->patch('/mailboxes/'.$account->external_account_id, ['active' => false]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível deshabilitar la casilla de correo', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível desabilitar a caixa de correio', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'deshabilitado', raw: $response->json() ?? []);
@@ -93,7 +93,7 @@ class EmailService extends BaseSubsystemService implements SubsystemConnectionIn
         $response = $this->http($account->subsystem)->get('/mailboxes/'.$account->external_account_id);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível consultar el estado de la casilla', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível consultar o estado da caixa de correio', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(
@@ -113,7 +113,7 @@ class EmailService extends BaseSubsystemService implements SubsystemConnectionIn
         );
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível restablecer la contraseña de la casilla de correo', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível redefinir a senha da caixa de correio', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(raw: $response->json() ?? []);
@@ -137,7 +137,7 @@ class EmailService extends BaseSubsystemService implements SubsystemConnectionIn
         );
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível actualizar el nombre de la casilla de correo', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível atualizar o nome da caixa de correio', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo', raw: $response->json() ?? []);
@@ -169,7 +169,7 @@ class EmailService extends BaseSubsystemService implements SubsystemConnectionIn
         try {
             $response = $this->http($subsystem)->get('/mailboxes/'.rawurlencode($direccion));
         } catch (\Throwable $exception) {
-            $this->log('Não foi possível comprobar la disponibilidad del login en el servicio de email', [
+            $this->log('Não foi possível verificar a disponibilidade do login no serviço de e-mail', [
                 'login' => $login,
                 'error' => $exception->getMessage(),
             ]);

@@ -136,7 +136,7 @@
                     return;
                 }
 
-                status.textContent = 'No se pudieron cargar los equipos para la empresa seleccionada.';
+                status.textContent = 'Não foi possível carregar as equipes da empresa selecionada.';
                 clearTeams();
             }
         };

@@ -16,6 +16,6 @@ class DeleteUserTest extends SubsystemTestCase
 
         $this->assertTrue($service->supportsDeleteUser());
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('Host de Samba AD vacío', $result->mensaje);
+        $this->assertStringContainsString('Host do Samba AD vazio', $result->mensaje);
     }
 }

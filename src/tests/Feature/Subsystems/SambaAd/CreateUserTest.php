@@ -32,7 +32,7 @@ class CreateUserTest extends TestCase
         $result = app(SambaAdService::class)->createUser([], $this->subsystem());
 
         $this->assertFalse($result->success);
-        $this->assertSame('Faltan datos obligatorios: usuario y nombre_completo', $result->mensaje);
+        $this->assertSame('Faltam dados obrigatórios: usuario e nombre_completo', $result->mensaje);
     }
 
     public function test_samba_ad_rejects_creation_without_a_display_name(): void
@@ -43,7 +43,7 @@ class CreateUserTest extends TestCase
         );
 
         $this->assertFalse($result->success);
-        $this->assertSame('Faltan datos obligatorios: usuario y nombre_completo', $result->mensaje);
+        $this->assertSame('Faltam dados obrigatórios: usuario e nombre_completo', $result->mensaje);
     }
 
     public function test_samba_ad_rejects_a_login_longer_than_active_directory_allows(): void
@@ -56,7 +56,7 @@ class CreateUserTest extends TestCase
         ], $this->subsystem());
 
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('excede el máximo de 20 caracteres', $result->mensaje);
+        $this->assertStringContainsString('excede o máximo de 20 caracteres', $result->mensaje);
     }
 
     public function test_samba_ad_accepts_a_login_of_exactly_twenty_characters(): void
@@ -73,6 +73,6 @@ class CreateUserTest extends TestCase
         // falla porque el subsystem no tiene host. Lo que importa es que el
         // fallo ya no es el del límite: un > en vez de >= devolvería el mismo
         // mensaje y el test pasaría sin distinguir los dos casos.
-        $this->assertStringNotContainsString('excede el máximo de 20 caracteres', $result->mensaje);
+        $this->assertStringNotContainsString('excede o máximo de 20 caracteres', $result->mensaje);
     }
 }

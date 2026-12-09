@@ -51,7 +51,7 @@ class GlpiRemoteAccountEnumerator extends GlpiService implements RemoteAccountEn
             $detalle = $this->http($subsystem)->get('/User/'.$id);
 
             if ($detalle->failed()) {
-                $this->log('Import GLPI: não foi possível leer el detalle del usuario; se omite', ['id' => $id]);
+                $this->log('Import GLPI: não foi possível ler o detalhe do usuário; ignorado', ['id' => $id]);
 
                 continue;
             }
@@ -102,7 +102,7 @@ class GlpiRemoteAccountEnumerator extends GlpiService implements RemoteAccountEn
             }
 
             if ($response->failed()) {
-                throw new RuntimeException('Não foi possível listar los usuarios de GLPI (HTTP '.$response->status().').');
+                throw new RuntimeException('Não foi possível listar os usuários do GLPI (HTTP '.$response->status().').');
             }
 
             $lote = $response->json();
@@ -119,7 +119,7 @@ class GlpiRemoteAccountEnumerator extends GlpiService implements RemoteAccountEn
             // Cota de seguridad: el corte evita un loop infinito si GLPI
             // respondiera siempre lo mismo.
             if ($pagina > 200) {
-                throw new RuntimeException('GLPI devolvió más de 200 páginas; se aborta la enumeración.');
+                throw new RuntimeException('GLPI retornou mais de 200 páginas; a enumeração foi abortada.');
             }
         } while (count($lote) === self::TAMANNO_PAGINA);
 

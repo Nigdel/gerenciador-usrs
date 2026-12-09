@@ -29,7 +29,7 @@ class ChatwootRemoteAccountEnumerator extends ChatwootService implements RemoteA
         $accounts = $subsystem->api_config['accounts'] ?? [];
 
         if ($accounts === []) {
-            throw new RuntimeException('[Import Chatwoot] Falta api_config.accounts del subsistema.');
+            throw new RuntimeException('[Import Chatwoot] Falta api_config.accounts do subsistema.');
         }
 
         $cuentas = [];
@@ -77,11 +77,11 @@ class ChatwootRemoteAccountEnumerator extends ChatwootService implements RemoteA
         try {
             $response = $this->http($subsystem)->get("/api/v1/accounts/{$accountId}/agents");
         } catch (Throwable $exception) {
-            throw new RuntimeException('Não foi possível consultar los agentes de Chatwoot: '.$exception->getMessage());
+            throw new RuntimeException('Não foi possível consultar os agentes do Chatwoot: '.$exception->getMessage());
         }
 
         if ($response->failed()) {
-            throw new RuntimeException('Não foi possível listar los agentes de Chatwoot (HTTP '.$response->status().').');
+            throw new RuntimeException('Não foi possível listar os agentes do Chatwoot (HTTP '.$response->status().').');
         }
 
         $items = $this->items($response->json());
@@ -148,7 +148,7 @@ class ChatwootRemoteAccountEnumerator extends ChatwootService implements RemoteA
         } catch (Throwable $exception) {
             // Lectura de mejor esfuerzo: sin accesos la foto queda vacía, y
             // la reactivación asigna la inbox configurada por empresa.
-            $this->log('Import Chatwoot: não foi possível leer los accesos en vivo', ['error' => $exception->getMessage()]);
+            $this->log('Import Chatwoot: não foi possível ler os acessos em tempo real', ['error' => $exception->getMessage()]);
         }
 
         return $accesos;

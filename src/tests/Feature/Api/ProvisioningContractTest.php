@@ -425,7 +425,7 @@ class ProvisioningContractTest extends TestCase
         $this->conToken([ApiAbility::Provisionar])
             ->postJson('/api/usuarios/provisionar', ['cpf' => '12345678909'])
             ->assertStatus(422)
-            ->assertJsonPath('message', 'nombre_completo y empresa son obligatorios cuando el CPF no existe en Adagio');
+            ->assertJsonPath('message', 'nombre_completo e empresa são obrigatórios quando o CPF não existe no Adagio');
     }
 
     public function test_un_422_no_crea_el_usuario(): void
@@ -454,7 +454,7 @@ class ProvisioningContractTest extends TestCase
         $this->conToken([ApiAbility::Provisionar])
             ->postJson('/api/usuarios/provisionar', $this->payloadAlta(['subsistemas' => ['email']]))
             ->assertStatus(502)
-            ->assertJsonPath('message', 'No se pudo completar la operación: el servicio no está disponible.')
+            ->assertJsonPath('message', 'Não foi possível concluir a operação: o serviço não está disponível.')
             ->assertJsonMissing(['message' => 'Connection to 10.1.2.2:389 refused']);
     }
 

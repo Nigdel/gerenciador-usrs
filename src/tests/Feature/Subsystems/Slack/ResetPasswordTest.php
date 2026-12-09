@@ -40,7 +40,7 @@ class ResetPasswordTest extends TestCase
         $result = app(SlackService::class)->resetPassword($account, 'NewPassword123!');
 
         $this->assertFalse($result->success);
-        $this->assertSame('Slack no permite cambiar la contraseña de usuarios vía API', $result->mensaje);
+        $this->assertSame('O Slack não permite alterar a senha de usuários via API', $result->mensaje);
         Http::assertNothingSent();
     }
 }

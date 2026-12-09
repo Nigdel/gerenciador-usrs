@@ -65,7 +65,7 @@ class AccountsReconcileCommandTest extends TestCase
     public function test_no_hace_nada_si_no_hay_cuentas(): void
     {
         $this->artisan('accounts:reconcile')
-            ->expectsOutputToContain('No hay cuentas que conciliar.')
+            ->expectsOutputToContain('Não há contas para conciliar.')
             ->assertSuccessful();
     }
 
@@ -85,7 +85,7 @@ class AccountsReconcileCommandTest extends TestCase
         Http::fake(['https://email.test/mailboxes/*' => Http::response(['active' => false])]);
 
         $this->artisan('accounts:reconcile')
-            ->expectsOutputToContain('Se detectaron 1 discrepancias.')
+            ->expectsOutputToContain('Foram detectadas 1 discrepâncias.')
             ->assertSuccessful();
 
         $discrepancia = AccountDiscrepancy::sole();
@@ -101,7 +101,7 @@ class AccountsReconcileCommandTest extends TestCase
         Http::fake(['https://email.test/mailboxes/*' => Http::response(['active' => false])]);
 
         $this->artisan('accounts:reconcile --dry-run')
-            ->expectsOutputToContain('Se detectaron 1 discrepancias.')
+            ->expectsOutputToContain('Foram detectadas 1 discrepâncias.')
             ->assertSuccessful();
 
         $this->assertSame(0, AccountDiscrepancy::count());
@@ -113,7 +113,7 @@ class AccountsReconcileCommandTest extends TestCase
         Http::fake(['https://email.test/mailboxes/*' => Http::response(['active' => true])]);
 
         $this->artisan('accounts:reconcile')
-            ->expectsOutputToContain('Se procesaron 1 cuentas.')
+            ->expectsOutputToContain('Foram processadas 1 contas.')
             ->assertSuccessful();
 
         // Suspendido en local y activo en remoto: sí es discrepancia, y queda
@@ -128,7 +128,7 @@ class AccountsReconcileCommandTest extends TestCase
         Http::fake();
 
         $this->artisan('accounts:reconcile')
-            ->expectsOutputToContain('No hay cuentas que conciliar.')
+            ->expectsOutputToContain('Não há contas para conciliar.')
             ->assertSuccessful();
     }
 
@@ -162,7 +162,7 @@ class AccountsReconcileCommandTest extends TestCase
         Http::fake();
 
         $this->artisan('accounts:reconcile')
-            ->expectsOutputToContain('Subsistema desconocido o sin driver: desconocido')
+            ->expectsOutputToContain('Subsistema desconhecido')
             ->assertSuccessful();
 
         $this->assertSame(0, AccountDiscrepancy::count());
@@ -205,7 +205,7 @@ class AccountsReconcileCommandTest extends TestCase
         Http::fake(['https://glpi.test/User/*' => Http::response(['is_deleted' => 1])]);
 
         $this->artisan('accounts:reconcile')
-            ->expectsOutputToContain('Se detectaron 1 discrepancias.')
+            ->expectsOutputToContain('Foram detectadas 1 discrepâncias.')
             ->assertSuccessful();
 
         $discrepancia = AccountDiscrepancy::sole();

@@ -14,6 +14,6 @@ class EnableUserTest extends SubsystemTestCase
         $result = app(SambaAdService::class)->reactivateUser($account);
 
         $this->assertFalse($result->success);
-        $this->assertStringContainsString('Host de Samba AD vacío', $result->mensaje);
+        $this->assertStringContainsString('Host do Samba AD vazio', $result->mensaje);
     }
 }

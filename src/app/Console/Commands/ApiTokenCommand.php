@@ -9,12 +9,12 @@ use Illuminate\Console\Command;
 class ApiTokenCommand extends Command
 {
     protected $signature = 'api:token
-                            {integracion : Nombre de la integración, p. ej. chatwoot}
-                            {--abilities=* : Abilities separadas por coma (ver api:token --help)}
-                            {--admin : Emite el token para el usuario admin del sistema}
-                            {--revoke : Revoca el token anterior de esa integración en vez de emitir uno nuevo}';
+                            {integracion : Nome da integração, ex.: chatwoot}
+                            {--abilities=* : Abilities separadas por vírgula (ver api:token --help)}
+                            {--admin : Emite o token para o usuário admin do sistema}
+                            {--revoke : Revoga o token anterior dessa integração em vez de emitir um novo}';
 
-    protected $description = 'Emite o revoca un token de API para una integración';
+    protected $description = 'Emite ou revoga um token de API para uma integração';
 
     public function handle(): int
     {
@@ -53,7 +53,7 @@ class ApiTokenCommand extends Command
         $this->components->twoColumnDetail('Abilities', implode(', ', $abilities));
         $this->newLine();
         $this->line('  <fg=green>'.$token->plainTextToken.'</>');
-        $this->components->warn('Guárdalo ahora: no se vuelve a mostrar.');
+        $this->components->warn('Guarde-o agora: ele não será exibido novamente.');
 
         return self::SUCCESS;
     }
@@ -70,14 +70,14 @@ class ApiTokenCommand extends Command
         $cantidad = (clone $query)->count();
 
         if ($cantidad === 0) {
-            $this->components->warn("No hay ningún token de «{$integracion}».");
+            $this->components->warn("Não há nenhum token de «{$integracion}».");
 
             return self::FAILURE;
         }
 
         $query->delete();
 
-        $this->components->info("Se revocaron {$cantidad} token(s) de «{$integracion}».");
+        $this->components->info("Foram revogados {$cantidad} token(s) de «{$integracion}».");
 
         return self::SUCCESS;
     }
@@ -90,7 +90,7 @@ class ApiTokenCommand extends Command
         $raw = $this->option('abilities');
 
         if ($raw === []) {
-            $this->components->error('Hay que indicar al menos una ability con --abilities.');
+            $this->components->error('É necessário indicar ao menos uma ability com --abilities.');
             $this->line('  Disponibles: '.implode(', ', ApiAbility::values()));
 
             return null;
@@ -108,7 +108,7 @@ class ApiTokenCommand extends Command
         );
 
         if ($invalidas->isNotEmpty()) {
-            $this->components->error('Abilities no reconocidas: '.$invalidas->implode(', '));
+            $this->components->error('Abilities não reconhecidas: '.$invalidas->implode(', '));
             $this->line('  Disponibles: '.implode(', ', ApiAbility::values()));
 
             return null;
@@ -122,7 +122,7 @@ class ApiTokenCommand extends Command
         $admin = User::query()->where('role', 'admin')->first();
 
         if (! $admin instanceof User) {
-            $this->components->error('No hay ningún usuario con role=admin.');
+            $this->components->error('Não há nenhum usuário com role=admin.');
 
             return null;
         }
@@ -132,7 +132,7 @@ class ApiTokenCommand extends Command
 
     private function resolverUsuario(): ?User
     {
-        $email = $this->ask('Email del usuario dueño del token');
+        $email = $this->ask('E-mail do usuário dono do token');
 
         if ($email === null) {
             return null;
@@ -141,7 +141,7 @@ class ApiTokenCommand extends Command
         $user = User::query()->where('email', $email)->first();
 
         if (! $user instanceof User) {
-            $this->components->error('No existe un usuario con ese email.');
+            $this->components->error('Não existe um usuário com esse e-mail.');
 
             return null;
         }

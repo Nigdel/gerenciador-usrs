@@ -87,7 +87,7 @@ class UserDataSyncService
         // sincronización. Reportar el mixto de "falló" y "no lo admite"
         // llevaría al operador a reintentar algo que no va a funcionar nunca.
         if (! $servicio->supportsUpdateUser()) {
-            return $this->resultado($cuenta, true, 'Este subsistema no admite actualizar los datos del usuario.');
+            return $this->resultado($cuenta, true, 'Este subsistema não permite atualizar os dados do usuário.');
         }
 
         try {
@@ -103,7 +103,7 @@ class UserDataSyncService
             $resultado->success,
             $resultado->success
                 ? ($resultado->mensaje ?? 'Datos actualizados.')
-                : ($resultado->mensaje ?? 'El subsistema no pudo actualizar los datos.'),
+                : ($resultado->mensaje ?? 'O subsistema não pôde atualizar os dados.'),
         );
     }
 

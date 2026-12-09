@@ -57,7 +57,7 @@ class SubsystemsTestConection
         }
 
         if (! $servicio instanceof SubsystemConnectionInterface) {
-            return $this->resumen($subsistema, false, false, 'Este subsistema no admite pruebas de conexión.');
+            return $this->resumen($subsistema, false, false, 'Este subsistema não permite testes de conexão.');
         }
 
         try {
@@ -74,7 +74,7 @@ class SubsystemsTestConection
         }
 
         $mensaje = $resultado->mensaje
-            ?: ($resultado->success ? 'Conexão bem-sucedida' : 'Não foi possível completar la prueba de conexión.');
+            ?: ($resultado->success ? 'Conexão bem-sucedida' : 'Não foi possível concluir o teste de conexão.');
 
         $this->registrarResultado($subsistema, $resultado->success, $mensaje);
 

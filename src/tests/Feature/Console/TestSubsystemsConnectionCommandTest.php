@@ -44,7 +44,7 @@ class TestSubsystemsConnectionCommandTest extends TestCase
         $this->responden();
 
         $this->artisan('subsystems:test-conection')
-            ->expectsOutputToContain('Conectaron 2 de 2 subsistemas probados.')
+            ->expectsOutputToContain('Conectaram 2 de 2 subsistemas testados.')
             ->assertSuccessful();
 
         foreach ([$sano, $otro] as $subsistema) {
@@ -60,7 +60,7 @@ class TestSubsystemsConnectionCommandTest extends TestCase
         $this->subsistema('apagado', activo: false);
 
         $this->artisan('subsystems:test-conection')
-            ->expectsOutputToContain('No hay subsistemas activos que probar.')
+            ->expectsOutputToContain('Não há subsistemas ativos para testar.')
             ->assertSuccessful();
     }
 
@@ -88,8 +88,8 @@ class TestSubsystemsConnectionCommandTest extends TestCase
         ]);
 
         $this->artisan('subsystems:test-conection')
-            ->expectsOutputToContain('Sin conexión: roto.')
-            ->expectsOutputToContain('Conectaron 1 de 2 subsistemas probados.')
+            ->expectsOutputToContain('Sem conexão: roto.')
+            ->expectsOutputToContain('Conectaram 1 de 2 subsistemas testados.')
             ->assertFailed();
 
         // El que respondió sí quedó registrado: un corte en un subsistema no
@@ -106,7 +106,7 @@ class TestSubsystemsConnectionCommandTest extends TestCase
         ]);
 
         $this->artisan('subsystems:test-conection')
-            ->expectsOutputToContain('Sin conexión: roto.')
+            ->expectsOutputToContain('Sem conexão: roto.')
             // El motivo sale del error, no del cuerpo de la respuesta: prueba
             // que la excepción se capturó y no que hubo un 5xx.
             ->expectsOutputToContain('Connection timed out')
@@ -135,7 +135,7 @@ class TestSubsystemsConnectionCommandTest extends TestCase
         // Sin driver no hubo prueba: last_connection_test_* guarda lo que la
         // última prueba real dio, y un false aquí sería un dato que nadie midió.
         $this->artisan('subsystems:test-conection')
-            ->expectsOutputToContain('No existe un driver registrado')
+            ->expectsOutputToContain('Não existe um driver registrado')
             ->assertSuccessful();
 
         $huerfano->refresh();

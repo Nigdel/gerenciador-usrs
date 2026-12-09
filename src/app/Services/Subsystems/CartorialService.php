@@ -31,6 +31,7 @@ use RuntimeException;
 class CartorialService
 {
     use UsesKliosApi;
+
     public function testConnection(Subsystem $subsystem): SubsystemOperationResult
     {
         Cache::forget($this->kliosTokenCacheKey($subsystem));
@@ -41,7 +42,7 @@ class CartorialService
             return SubsystemOperationResult::fail($exception->getMessage());
         }
 
-        return SubsystemOperationResult::ok(mensaje: 'Autenticación contra Cartorial exitosa');
+        return SubsystemOperationResult::ok(mensaje: 'Autenticação contra o Cartorial bem-sucedida');
     }
 
     /**
@@ -175,14 +176,14 @@ class CartorialService
         $subsystem ??= $this->resolveSubsystem();
 
         if ($documentos === []) {
-            return SubsystemOperationResult::fail('Debe enviarse al menos un documento al cartorial');
+            return SubsystemOperationResult::fail('Deve ser enviado ao menos um documento ao cartorial');
         }
 
         $items = [];
 
         foreach ($documentos as $indice => $documento) {
             if (! isset($documento['tipo']) || blank($documento['base64'] ?? null)) {
-                return SubsystemOperationResult::fail("El documento #{$indice} requiere 'tipo' y 'base64'");
+                return SubsystemOperationResult::fail("O documento #{$indice} requer 'tipo' e 'base64'");
             }
 
             // data_vencimiento es opcional: no todos los documentos vencen.
@@ -198,7 +199,7 @@ class CartorialService
             'POST',
             "proprietarios/internos/{$idCartorialDado}/enviarDocumento",
             ['usuario_id' => $usuarioId, 'documentos' => $items],
-            'enviar documento al cartorial',
+            'enviar documento ao cartorial',
         );
 
         if (! $result['ok']) {
@@ -223,11 +224,11 @@ class CartorialService
         try {
             $response = $this->kliosRequest($subsystem, $method, $endpoint, json: $json, bodyFormat: 'json');
         } catch (\Throwable $exception) {
-            $this->log("Error de comunicación al {$accion}", ['error' => $exception->getMessage()]);
+            $this->log("Erro de comunicação ao {$accion}", ['error' => $exception->getMessage()]);
 
             return [
                 'ok' => false,
-                'fail' => SubsystemOperationResult::fail('Error de comunicación con Cartorial: '.$exception->getMessage()),
+                'fail' => SubsystemOperationResult::fail('Erro de comunicação com o Cartorial: '.$exception->getMessage()),
             ];
         }
 

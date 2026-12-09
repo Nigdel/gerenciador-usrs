@@ -8,9 +8,9 @@ use Illuminate\Console\Command;
 class ApplyPendingSuspensionsCommand extends Command
 {
     protected $signature = 'accounts:apply-pending-suspensions
-                            {--dry-run : Lista las suspensiones agendadas que tocarían sin tocar nada}';
+                            {--dry-run : Lista as suspensões agendadas que seriam aplicadas sem alterar nada}';
 
-    protected $description = 'Aplica las suspensiones agendadas cuya fecha de inicio ya venció';
+    protected $description = 'Aplica as suspensões agendadas cuja data de início já venceu';
 
     public function handle(UserSuspensionService $service): int
     {
@@ -18,20 +18,20 @@ class ApplyPendingSuspensionsCommand extends Command
             $cuentas = $service->cuentasPendientesVencidas();
 
             if ($cuentas->isEmpty()) {
-                $this->components->info('No hay suspensiones agendadas pendientes de aplicar.');
+                $this->components->info('Não há suspensões agendadas pendentes de aplicar.');
 
                 return self::SUCCESS;
             }
 
-            $this->components->info("Suspensiones a aplicar: {$cuentas->count()}");
+            $this->components->info("Suspensões a aplicar: {$cuentas->count()}");
 
             $cuentas->each(function ($cuenta): void {
                 $this->components->twoColumnDetail(
-                    $cuenta->subsystem?->slug ?? '(desconocido)',
+                    $cuenta->subsystem?->slug ?? '(desconhecido)',
                     sprintf(
                         '%s · %s',
                         $cuenta->credencial_usuario,
-                        $cuenta->inicio_suspension?->format('Y-m-d H:i') ?? 'sin fecha',
+                        $cuenta->inicio_suspension?->format('Y-m-d H:i') ?? 'sem data',
                     ),
                 );
             });
@@ -42,7 +42,7 @@ class ApplyPendingSuspensionsCommand extends Command
         $resultados = $service->suspenderPendientesVencidas();
 
         if ($resultados === []) {
-            $this->components->info('No hay suspensiones agendadas pendientes de aplicar.');
+            $this->components->info('Não há suspensões agendadas pendentes de aplicar.');
 
             return self::SUCCESS;
         }
@@ -59,7 +59,7 @@ class ApplyPendingSuspensionsCommand extends Command
         }
 
         $this->components->info(sprintf(
-            'Suspendidas %d de %d cuentas.',
+            'Suspensas %d de %d contas.',
             count($resultados) - $fallos->count(),
             count($resultados),
         ));

@@ -189,7 +189,7 @@ class IdempotencyApiTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath(
                 'message',
-                'Esta clave de idempotencia ya se usó con un cuerpo distinto.',
+                'Esta chave de idempotência já foi usada com um corpo diferente.',
             );
 
         // Ni una segunda operación ni un segundo usuario: el conflicto se

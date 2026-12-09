@@ -108,7 +108,7 @@ $th = 'px-4 py-3.5 font-bold';
     {{-- Cuentas asociadas --}}
     <div class="mt-8">
         <div class="mb-4 flex items-center justify-between gap-3">
-            <h2 class="text-xl font-bold text-[#17211b]">Cuentas asociadas</h2>
+            <h2 class="text-xl font-bold text-[#17211b]">Contas associadas</h2>
         </div>
 
         @if ($subsystem->accounts->isEmpty())

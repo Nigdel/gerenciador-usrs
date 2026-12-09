@@ -77,7 +77,7 @@ class UserProvisioningService
 
     private function resolverDatosDesdeAdagio(array $payload): array
     {
-        $cpf = $payload['cpf'] ?? throw new ProvisioningException('El CPF es obligatorio para provisionar un usuario');
+        $cpf = $payload['cpf'] ?? throw new ProvisioningException('O CPF é obrigatório para provisionar um usuário');
 
         $adagio = $this->registry->resolve(config('subsystems.proveedor_identidad_slug', 'adagio'));
 
@@ -95,7 +95,7 @@ class UserProvisioningService
 
         // Não existe en Adagio: se generan los datos a partir del payload y se propone login.
         if (empty($payload['nombre_completo']) || empty($payload['empresa'])) {
-            throw new ProvisioningException('nombre_completo y empresa son obligatorios cuando el CPF não existe en Adagio');
+            throw new ProvisioningException('nombre_completo e empresa são obrigatórios quando o CPF não existe no Adagio');
         }
 
         $propuesta = $this->proponerUsuario($payload);
@@ -120,7 +120,7 @@ class UserProvisioningService
         $existente = GestorUser::query()->where('cpf', $datos['cpf'])->first();
 
         if ($existente && $existente->estado !== GestorUserStatus::Activo) {
-            throw new ProvisioningException('Não é possível provisionar una cuenta para un gestor que no está activo.');
+            throw new ProvisioningException('Não é possível provisionar uma conta para um gestor que não está ativo.');
         }
 
         return GestorUser::updateOrCreate(
@@ -309,7 +309,7 @@ class UserProvisioningService
             OperationType::ResetPassword,
             $gestorUser,
             collect($resultados)->pluck('cuenta')->filter(),
-            ['motivo' => 'Restablecimiento de contraseña solicitado por el operador'],
+            ['motivo' => 'Redefinição de senha solicitada pelo operador'],
         );
 
         // El trabajo já está hecho: no se encola nada y las filas nacen
@@ -353,7 +353,7 @@ class UserProvisioningService
 
         if ($subsystem === null) {
             return SubsystemOperationResult::fail(
-                'La cuenta no tiene un subsistema asociado.',
+                'A conta não tem um subsistema associado.',
                 ['subsystem' => 'desconocido'],
             );
         }
@@ -371,7 +371,7 @@ class UserProvisioningService
 
         if (! $resultado->success) {
             return SubsystemOperationResult::fail(
-                $resultado->mensaje ?? 'Não foi possível restablecer la contraseña.',
+                $resultado->mensaje ?? 'Não foi possível redefinir a senha.',
                 $resultado->raw ?? [],
             );
         }
@@ -380,7 +380,7 @@ class UserProvisioningService
             credencialUsuario: $userAccount->credencial_usuario,
             externalAccountId: $userAccount->external_account_id,
             estado: $userAccount->estado?->value,
-            mensaje: 'Contraseña restablecida.',
+            mensaje: 'Senha redefinida.',
             raw: $resultado->raw ?? [],
         );
     }

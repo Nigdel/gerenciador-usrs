@@ -20,9 +20,9 @@ enum TermoEstado: string
     public function etiqueta(): string
     {
         return match ($this) {
-            self::Generado => 'Generado',
+            self::Generado => 'Gerado',
             self::Enviado => 'Enviado',
-            self::Firmado => 'Firmado',
+            self::Firmado => 'Assinado',
             self::Anulado => 'Anulado',
         };
     }

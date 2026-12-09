@@ -62,7 +62,7 @@ trait UsesKliosApi
                 'PUT' => $client->put($url),
                 'PATCH' => $client->patch($url),
                 'DELETE' => $client->delete($url),
-                default => throw new RuntimeException("Método HTTP no soportado por el cliente Klios: {$method}"),
+                default => throw new RuntimeException("Método HTTP não suportado pelo cliente Klios: {$method}"),
             };
         }
 
@@ -73,7 +73,7 @@ trait UsesKliosApi
                 'PUT' => $client->put($url, $query),
                 'PATCH' => $client->patch($url, $query),
                 'DELETE' => $client->delete($url, $query),
-                default => throw new RuntimeException("Método HTTP no soportado por el cliente Klios: {$method}"),
+                default => throw new RuntimeException("Método HTTP não suportado pelo cliente Klios: {$method}"),
             };
         }
 
@@ -85,7 +85,7 @@ trait UsesKliosApi
             'PUT' => $client->put($url, $json),
             'PATCH' => $client->patch($url, $json),
             'DELETE' => $client->delete($url, $json),
-            default => throw new RuntimeException("Método HTTP no soportado por el cliente Klios: {$method}"),
+            default => throw new RuntimeException("Método HTTP não suportado pelo cliente Klios: {$method}"),
         };
     }
 
@@ -113,7 +113,7 @@ trait UsesKliosApi
         $password = $subsystem->api_config['password'] ?? null;
 
         if (! $email || ! $password) {
-            throw new RuntimeException('Falta api_config.email / api_config.password del subsistema');
+            throw new RuntimeException('Faltam api_config.email / api_config.password do subsistema');
         }
 
         $response = Http::baseUrl(rtrim((string) $subsystem->api_url, '/').'/')

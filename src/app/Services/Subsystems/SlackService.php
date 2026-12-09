@@ -20,7 +20,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
     {
         if (empty($subsystem->api_config['scim_habilitado'])) {
             return SubsystemOperationResult::ok(
-                mensaje: 'Slack está configurado en modo manual (SCIM no habilitado)',
+                mensaje: 'O Slack está configurado em modo manual (SCIM não habilitado)',
             );
         }
 
@@ -28,11 +28,11 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
 
         if ($response->failed()) {
             return SubsystemOperationResult::fail(
-                'Slack SCIM no está disponible o rechazó la autenticación (HTTP '.$response->status().')',
+                'O Slack SCIM não está disponível ou recusou a autenticação (HTTP '.$response->status().')',
             );
         }
 
-        return SubsystemOperationResult::ok(mensaje: 'Conexión y autenticación con Slack SCIM exitosas');
+        return SubsystemOperationResult::ok(mensaje: 'Conexão e autenticação com o Slack SCIM bem-sucedidas');
     }
 
     public function createUser(array $userData, Subsystem $subsystem): SubsystemOperationResult
@@ -41,7 +41,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
             return SubsystemOperationResult::ok(
                 credencialUsuario: $userData['email_personal'] ?? $userData['usuario'],
                 estado: 'activo',
-                mensaje: 'Invitación registrada manualmente: Slack requiere SCIM/Enterprise para invitar por API',
+                mensaje: 'Convite registrado manualmente: o Slack requer SCIM/Enterprise para convidar via API',
             );
         }
 
@@ -52,7 +52,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Slack rechazó la invitación del usuario', $response->json() ?? []);
+            return SubsystemOperationResult::fail('O Slack recusou o convite do usuário', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(
@@ -75,7 +75,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível reactivar el usuario en Slack', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível reativar o usuário no Slack', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo', raw: $response->json() ?? []);
@@ -84,7 +84,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
     public function disableUser(UserSubsystemAccount $account): SubsystemOperationResult
     {
         if (empty($account->external_account_id)) {
-            return SubsystemOperationResult::ok(estado: 'deshabilitado', mensaje: 'Sin cuenta SCIM asociada; nada que deshabilitar en Slack');
+            return SubsystemOperationResult::ok(estado: 'deshabilitado', mensaje: 'Sem conta SCIM associada; nada para desabilitar no Slack');
         }
 
         // Deshabilitar, no borrar. El PATCH es el mismo que usa reactivateUser()
@@ -96,7 +96,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível deshabilitar el usuario en Slack', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível desabilitar o usuário no Slack', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'deshabilitado', raw: $response->json() ?? []);
@@ -118,7 +118,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
     public function updateUser(UserSubsystemAccount $account, array $userData): SubsystemOperationResult
     {
         if (empty($account->external_account_id)) {
-            return SubsystemOperationResult::ok(estado: 'activo', mensaje: 'Sin cuenta SCIM asociada; nada que sincronizar en Slack');
+            return SubsystemOperationResult::ok(estado: 'activo', mensaje: 'Sem conta SCIM associada; nada para sincronizar no Slack');
         }
 
         $response = $this->http($account->subsystem)->patch('/scim/v1/Users/'.$account->external_account_id, [
@@ -126,7 +126,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
         ]);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível actualizar el usuario en Slack', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível atualizar o usuário no Slack', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: 'activo', raw: $response->json() ?? []);
@@ -141,19 +141,19 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
         $response = $this->http($account->subsystem)->get('/scim/v1/Users/'.$account->external_account_id);
 
         if ($response->failed()) {
-            return SubsystemOperationResult::fail('Não foi possível consultar el estado en Slack', $response->json() ?? []);
+            return SubsystemOperationResult::fail('Não foi possível consultar o estado no Slack', $response->json() ?? []);
         }
 
         return SubsystemOperationResult::ok(estado: $response->json('active') ? 'activo' : 'deshabilitado', raw: $response->json() ?? []);
     }
 
     /**
-     * Slack no permite cambiar la contraseña de usuarios vía API pública.
+     * O Slack não permite alterar a senha de usuários via API pública.
      * La contraseña se gestiona desde el propio Slack o mediante SSO.
      */
     public function resetPassword(UserSubsystemAccount $account, string $newPassword): SubsystemOperationResult
     {
-        return SubsystemOperationResult::fail('Slack no permite cambiar la contraseña de usuarios vía API');
+        return SubsystemOperationResult::fail('O Slack não permite alterar a senha de usuários via API');
     }
 
     /**
@@ -186,7 +186,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
                 'count' => 1,
             ]);
         } catch (\Throwable $exception) {
-            $this->log('Não foi possível comprobar la disponibilidad del login en Slack', [
+            $this->log('Não foi possível verificar a disponibilidade do login no Slack', [
                 'login' => $login,
                 'error' => $exception->getMessage(),
             ]);

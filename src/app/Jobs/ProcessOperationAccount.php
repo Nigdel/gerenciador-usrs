@@ -139,7 +139,7 @@ class ProcessOperationAccount implements ShouldQueue
             OperationType::ResetPassword => [
                 'subsistema' => $fila->subsistema,
                 'exito' => false,
-                'mensaje' => 'El restablecimiento de contraseña no se ejecuta desde la cola.',
+                'mensaje' => 'A redefinição de senha não é executada a partir da fila.',
                 'cuenta' => null,
             ],
         };
@@ -189,7 +189,7 @@ class ProcessOperationAccount implements ShouldQueue
             return [
                 'subsistema' => $fila->subsistema,
                 'exito' => true,
-                'mensaje' => 'A conta foi eliminada y no requiere cambios.',
+                'mensaje' => 'A conta foi excluída e não requer alterações.',
                 'cuenta' => null,
             ];
         }
@@ -215,7 +215,7 @@ class ProcessOperationAccount implements ShouldQueue
         app(ProvisioningOperationService::class)->registrarFallo(
             $fila,
             $exception === null
-                ? 'El trabajo agotó sus reintentos.'
+                ? 'O trabalho esgotou suas tentativas.'
                 : $exception->getMessage(),
         );
     }

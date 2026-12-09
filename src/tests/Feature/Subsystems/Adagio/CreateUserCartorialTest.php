@@ -179,7 +179,7 @@ class CreateUserCartorialTest extends SubsystemTestCase
 
         $this->assertTrue($result->success);
         $this->assertSame('77', $result->externalAccountId);
-        $this->assertStringContainsString('debe realizarse manualmente', $result->mensaje);
+        $this->assertStringContainsString('deve ser feita manualmente', $result->mensaje);
         $this->assertArrayNotHasKey('id_cartorial_dado', $result->meta);
     }
 
