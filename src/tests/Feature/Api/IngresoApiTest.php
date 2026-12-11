@@ -57,11 +57,37 @@ class IngresoApiTest extends TestCase
         $this->assertDatabaseHas('ingresos', ['candidatura_id' => 'ATS-1234']);
         $this->assertDatabaseHas('gestor_users', ['cpf' => '12345678909']);
 
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && str_contains($request->url(), 'proprietarios/internos')
+            && $request['cartorial']['vinculo'] === 3
+            && $request['cartorial']['uf'] === 24
+            && $request['cartorial']['email'] === 'maria@example.com'
+            && $request['cartorial']['email_empresarial'] === $request['email']);
+
         Queue::assertPushed(ProcessIngresoGlpiTicket::class);
         $this->assertDirectoryDoesNotExist(storage_path('app/tmp/ingresos'));
         $files = Storage::disk('local')->allFiles();
         $this->assertCount(1, $files);
         $this->assertStringStartsWith('ingresos/ATS-1234/', $files[0]);
+    }
+
+    public function test_normaliza_operacao_entera_del_cartorial(): void
+    {
+        $payload = $this->candidaturaPayload();
+        $payload['cartorial']['operacao'] = 1136;
+
+        $response = $this->ingresarDocumentos(
+            $payload['documentos'],
+            ['documentos/contrato.pdf' => '%PDF-1.4 contrato'],
+            $payload,
+        );
+
+        $response->assertStatus(202);
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && str_contains($request->url(), 'proprietarios/internos')
+            && $request['cartorial']['operacao'] === '1136'
+            && $request['cartorial']['telefone'] === '11999990000');
     }
 
     public function test_sin_token_o_sin_ability(): void
@@ -500,9 +526,13 @@ class IngresoApiTest extends TestCase
                 'cpf_condutor' => '123.456.789-09',
                 'nascimento_condutor' => '1990-01-01',
                 'funcao' => 'Analista',
-                'uf' => 9,
+                'uf' => 'SC',
                 'celular' => '11999990000',
-                'telefono' => '11999990000',
+                'telefone' => '11999990000',
+                'nome_social' => 'maria.silva',
+                'vinculo' => 'CLT',
+                'cnpj' => '1234',
+                'colaborador_situacao_empresa' => 1,
             ],
         ];
     }
@@ -510,8 +540,9 @@ class IngresoApiTest extends TestCase
     /**
      * @param  array<int, array{tipo: string, tipo_codigo?: string, tipo_nome?: string, archivo: string, sha256: string}>  $documentos
      * @param  array<string, string>  $arquivos
+     * @param  array<string, mixed>|null  $payload
      */
-    private function ingresarDocumentos(array $documentos, array $arquivos)
+    private function ingresarDocumentos(array $documentos, array $arquivos, ?array $payload = null)
     {
         Storage::fake('local');
         Queue::fake([ProcessIngresoGlpiTicket::class, EnviarDocumentoCartorialJob::class]);
@@ -525,7 +556,7 @@ class IngresoApiTest extends TestCase
         $this->crearSubsistemaGlpi();
         $this->tokenConAbility(ApiAbility::RegistrarIngreso, ApiAbility::Consultar);
 
-        $payload = $this->candidaturaPayload();
+        $payload ??= $this->candidaturaPayload();
         $payload['documentos'] = $documentos;
         $arquivos['candidatura.json'] = json_encode($payload, JSON_UNESCAPED_UNICODE);
 

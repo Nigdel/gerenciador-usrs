@@ -47,7 +47,7 @@ class CreateUserCartorialTest extends SubsystemTestCase
             'funcao' => 'Analista',
             'uf' => '9',
             'celular' => '11999999999',
-            'telefono' => '1133334444',
+            'telefone' => '1133334444',
         ], $overrides);
     }
 
@@ -112,8 +112,15 @@ class CreateUserCartorialTest extends SubsystemTestCase
         });
 
         $result = $this->adagio()->createUser($this->datosBase([
+            'email_personal' => 'ana.pessoal@example.com',
             'crear_cartorial' => true,
-            'cartorial' => $this->cartorial(),
+            'cartorial' => $this->cartorial([
+                'nome_social' => 'ana.silva',
+                'vinculo' => 'CLT',
+                'uf' => 'SC',
+                'cnpj' => '1234',
+                'colaborador_situacao_empresa' => '1',
+            ]),
         ]), $this->subsystem());
 
         $this->assertTrue($result->success, $result->mensaje ?? '');
@@ -123,9 +130,16 @@ class CreateUserCartorialTest extends SubsystemTestCase
         Http::assertSent(fn (Request $request) => $request->method() === 'POST'
             && str_contains($request->url(), 'proprietarios/internos')
             && $request->isJson()
+            && $request['email'] === 'ana.silva@klios.com.br'
             && $request['enviar_cartorial'] === true
-            && $request['cartorial']['uf'] === 9
-            && $request['cartorial']['cpf_condutor'] === '52998224725');
+            && $request['cartorial']['email'] === 'ana.pessoal@example.com'
+            && $request['cartorial']['email_empresarial'] === 'ana.silva@klios.com.br'
+            && $request['cartorial']['uf'] === 24
+            && $request['cartorial']['cpf_condutor'] === '52998224725'
+            && $request['cartorial']['nome_social'] === 'ana.silva'
+            && $request['cartorial']['vinculo'] === 3
+            && $request['cartorial']['cnpj'] === '1234'
+            && $request['cartorial']['colaborador_situacao_empresa'] === 1);
     }
 
     public function test_falla_sin_llamar_api_si_faltan_campos_obligatorios_del_cartorial(): void
@@ -331,5 +345,36 @@ class CreateUserCartorialTest extends SubsystemTestCase
 
         $this->assertTrue($result->success, $result->mensaje ?? '');
         $this->assertSame(['inativar_cartorial', 'alterar_status'], $orden);
+    }
+
+    public function test_traduce_rotulos_de_vinculo_y_uf_a_los_ids_de_adagio(): void
+    {
+        $servicio = $this->adagio();
+        $metodo = new \ReflectionMethod($servicio, 'normalizarCartorial');
+        $metodo->setAccessible(true);
+
+        $casos = [
+            ['vinculo' => 'Frota', 'uf' => 'SC', 'esperado' => ['vinculo' => 1, 'uf' => 24]],
+            ['vinculo' => 'Prestador de Serviço', 'uf' => 'SP', 'esperado' => ['vinculo' => 5, 'uf' => 25]],
+            ['vinculo' => 'Autônomo', 'uf' => 'GO', 'esperado' => ['vinculo' => 6, 'uf' => 9]],
+            ['vinculo' => 'Pessoa Jurídica', 'uf' => 'DF', 'esperado' => ['vinculo' => 4, 'uf' => 7]],
+            ['vinculo' => 'Estagiário', 'uf' => 'RJ', 'esperado' => ['vinculo' => 11, 'uf' => 19]],
+            ['vinculo' => 'Colaborador(a)', 'uf' => 'MG', 'esperado' => ['vinculo' => 13, 'uf' => 13]],
+            ['vinculo' => 'CLT', 'uf' => 'BA', 'esperado' => ['vinculo' => 3, 'uf' => 5]],
+            ['vinculo' => 'Cooperado', 'uf' => 'RS', 'esperado' => ['vinculo' => 19, 'uf' => 21]],
+            // Los ids numéricos se conservan, vengan como int o como string.
+            ['vinculo' => '3', 'uf' => '24', 'esperado' => ['vinculo' => 3, 'uf' => 24]],
+            ['vinculo' => 'clt', 'uf' => 'sc', 'esperado' => ['vinculo' => 3, 'uf' => 24]],
+        ];
+
+        foreach ($casos as $caso) {
+            $resultado = $metodo->invoke($servicio, [
+                'vinculo' => $caso['vinculo'],
+                'uf' => $caso['uf'],
+            ]);
+
+            $this->assertSame($caso['esperado']['vinculo'], $resultado['vinculo'], 'vinculo: '.$caso['vinculo']);
+            $this->assertSame($caso['esperado']['uf'], $resultado['uf'], 'uf: '.$caso['uf']);
+        }
     }
 }

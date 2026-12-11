@@ -594,6 +594,38 @@ Validações principais:
   GLPI recebe apenas a classificação e os nomes, não o conteúdo dos arquivos.
 - Se o `GestorUser` associado ao CPF existir e não estiver ativo, responde
   `422` antes de qualquer ação.
+- `empresa.entidad` aceita apenas `klios` ou `federal`.
+
+Bloco `cartorial`:
+
+Quando o manifesto declara documentos, o bloco `cartorial` é obrigatório; ele
+alimenta o cadastro do colaborador no Adagio/Cartorial:
+
+```json
+"cartorial": {
+  "operacao": "1136",
+  "contratacao": "2026-12-11",
+  "nome_condutor": "Maria Silva",
+  "rg_condutor": "1234567",
+  "cpf_condutor": "123.456.789-09",
+  "nascimento_condutor": "1990-01-01",
+  "funcao": "Analista",
+  "uf": "SC",
+  "celular": "11999990000",
+  "telefone": "11999990000",
+  "nome_social": "maria.silva",
+  "vinculo": "CLT",
+  "cnpj": "1234",
+  "colaborador_situacao_empresa": 1
+}
+```
+
+- Com documentos, `operacao`, `contratacao`, `nome_condutor`, `rg_condutor`,
+  `cpf_condutor`, `nascimento_condutor`, `funcao`, `uf`, `celular` e
+  `telefone` são obrigatórios.
+- `operacao` pode vir como número; é normalizado para texto antes da validação.
+- `uf` e `vinculo` aceitam o id numérico do Adagio ou o rótulo (`SC`, `CLT`); o
+  gestor traduz o rótulo para o id correspondente.
 
 Resposta `202`:
 

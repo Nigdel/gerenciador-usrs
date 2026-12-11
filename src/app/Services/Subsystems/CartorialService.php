@@ -48,9 +48,11 @@ class CartorialService
     /**
      * Crea un usuario con su cartorial.
      *
-     * $data: contexto_id, nome, documento, email, password, enviar_cartorial (bool),
-     *        cartorial => [operacao, contratacao (Y-m-d), nome_condutor, rg_condutor,
-     *        cpf_condutor, nascimento_condutor (Y-m-d), funcao, uf, celular, telefone]
+     * $data: contexto_id, nome, documento, email, email_personal, password,
+     *        enviar_cartorial (bool), cartorial => [operacao, contratacao (Y-m-d),
+     *        nome_condutor, rg_condutor, cpf_condutor, nascimento_condutor (Y-m-d),
+     *        funcao, uf, celular, telefone, nome_social, vinculo, cnpj,
+     *        colaborador_situacao_empresa]
      */
     public function crearCartorial(array $data, ?Subsystem $subsystem = null): SubsystemOperationResult
     {
@@ -65,6 +67,16 @@ class CartorialService
             'enviar_cartorial' => (bool) ($data['enviar_cartorial'] ?? true),
             'cartorial' => $data['cartorial'] ?? [],
         ];
+
+        // El email del alta es el corporativo y se replica en
+        // `cartorial.email_empresarial`; `cartorial.email` es el personal.
+        if (filled($payload['email'])) {
+            $payload['cartorial']['email_empresarial'] = $payload['email'];
+        }
+
+        if (filled($data['email_personal'] ?? null)) {
+            $payload['cartorial']['email'] = (string) $data['email_personal'];
+        }
 
         if (isset($payload['cartorial']['cpf_condutor'])) {
             $payload['cartorial']['cpf_condutor'] = $this->limpiarDocumento((string) $payload['cartorial']['cpf_condutor']);

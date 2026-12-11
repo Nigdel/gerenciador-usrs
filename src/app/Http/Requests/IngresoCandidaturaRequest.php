@@ -19,6 +19,7 @@ class IngresoCandidaturaRequest extends FormRequest
     {
         $this->mergeCandidaturaDesdeZip();
         $this->normalizarCpf();
+        $this->normalizarCartorial();
     }
 
     /**
@@ -26,7 +27,7 @@ class IngresoCandidaturaRequest extends FormRequest
      */
     public function rules(): array
     {
-        $maxKb = (int) ceil(config('ingresos.max_zip_bytes', 20 * 1024 * 1024) / 1024);
+        $maxKb = (int) ceil(config('ingresos.max_zip_bytes', 100 * 1024 * 1024) / 1024);
         $tieneDocumentos = is_array($this->input('documentos')) && count($this->input('documentos')) > 0;
 
         return [
@@ -63,7 +64,13 @@ class IngresoCandidaturaRequest extends FormRequest
             'cartorial.funcao' => [$tieneDocumentos ? 'required' : 'nullable', 'string', 'max:255'],
             'cartorial.uf' => [$tieneDocumentos ? 'required' : 'nullable'],
             'cartorial.celular' => [$tieneDocumentos ? 'required' : 'nullable', 'string', 'max:30'],
-            'cartorial.telefono' => [$tieneDocumentos ? 'required' : 'nullable', 'string', 'max:30'],
+            'cartorial.telefone' => [$tieneDocumentos ? 'required' : 'nullable', 'string', 'max:30'],
+            'cartorial.email' => ['nullable', 'email', 'max:255'],
+            'cartorial.email_empresarial' => ['nullable', 'email', 'max:255'],
+            'cartorial.nome_social' => ['nullable', 'string', 'max:255'],
+            'cartorial.vinculo' => ['nullable'],
+            'cartorial.cnpj' => ['nullable', 'string', 'max:20'],
+            'cartorial.colaborador_situacao_empresa' => ['nullable', 'integer'],
         ];
     }
 
@@ -111,5 +118,23 @@ class IngresoCandidaturaRequest extends FormRequest
 
         $candidato['cpf'] = preg_replace('/\D/', '', $candidato['cpf']);
         $this->merge(['candidato' => $candidato]);
+    }
+
+    /**
+     * `operacao` pode chegar como inteiro (é um id do Adagio). A regra espera
+     * texto, então o valor é convertido antes de validar.
+     */
+    private function normalizarCartorial(): void
+    {
+        $cartorial = $this->input('cartorial');
+        if (! is_array($cartorial)) {
+            return;
+        }
+
+        if (isset($cartorial['operacao']) && is_int($cartorial['operacao'])) {
+            $cartorial['operacao'] = (string) $cartorial['operacao'];
+        }
+
+        $this->merge(['cartorial' => $cartorial]);
     }
 }

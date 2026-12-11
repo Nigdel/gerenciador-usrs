@@ -1,0 +1,19 @@
+; Ajustes de PHP para desarrollo.
+;
+; La imagen oficial de PHP arranca sin php.ini, así que quedan los valores de
+; fábrica: 2 MB de subida y 8 MB de POST. Con eso el endpoint POST /api/ingresos
+; no puede recibir el ZIP de hasta 100 MB que valida Laravel, y la petición
+; falla antes de llegar a la aplicación. En producción los mismos límites viven
+; en php.ini.prod.
+
+[PHP]
+; El ZIP se sube por multipart: upload_max_filesize limita el archivo y
+; post_max_size el cuerpo completo. Dejar post_max_size por encima del ZIP deja
+; margen para las cabeceras y el resto de campos del formulario.
+upload_max_filesize = 100M
+post_max_size = 110M
+
+; Extraer y hashear 100 MB de documentos puede pasar de los 30 s de fábrica y
+; de los 128 MB de memoria de la imagen; se alinean con producción.
+memory_limit = 512M
+max_execution_time = 120

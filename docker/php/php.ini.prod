@@ -16,11 +16,12 @@ error_reporting = E_ALL & ~E_DEPRECATED & ~E_STRICT
 
 ; Sube desde los 128M de la imagen porque las reconciliaciones cargan
 ; colecciones enteras en memoria. El alta por ingreso recibe un .zip con
-; candidatura y documentos, por eso se habilitan límites de subida acordes.
+; candidatura y documentos, por eso se habilitan límites de subida acordes:
+; el ZIP puede llegar a 100 MB y post_max_size deja margen para el multipart.
 memory_limit = 512M
 max_execution_time = 120
-upload_max_filesize = 25M
-post_max_size = 25M
+upload_max_filesize = 100M
+post_max_size = 110M
 
 [opcache]
 ; Sin esto PHP relee y recompila todos los ficheros en cada petición, que en un

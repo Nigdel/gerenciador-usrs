@@ -41,6 +41,10 @@ RUN update-ca-certificates
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# La imagen oficial no trae php.ini: sin esto el endpoint de ingresos se queda
+# con upload_max_filesize=2M y post_max_size=8M. Producción usa php.ini.prod.
+COPY docker/php/php.ini.dev /usr/local/etc/php/conf.d/zz-app.ini
+
 EXPOSE 9000
 
 CMD ["sh", "-c", "chown -R www-data:www-data /tmp/laravel-views && exec php-fpm"]

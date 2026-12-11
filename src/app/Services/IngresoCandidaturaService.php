@@ -74,7 +74,7 @@ class IngresoCandidaturaService
 
         try {
             $maxArchivos = (int) config('ingresos.max_archivos', 50);
-            $maxBytes = (int) config('ingresos.max_bytes_descomprimidos', 100 * 1024 * 1024);
+            $maxBytes = (int) config('ingresos.max_bytes_descomprimidos', 300 * 1024 * 1024);
             $totalBytes = 0;
             $archivos = 0;
             $rutasVistas = [];

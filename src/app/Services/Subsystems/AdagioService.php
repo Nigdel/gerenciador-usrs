@@ -49,6 +49,69 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         'federal' => '72',
     ];
 
+    /**
+     * Códigos que espera Adagio para `cartorial.vinculo`.
+     *
+     * Las claves están normalizadas (sin acentos y en mayúsculas) para poder
+     * resolver tanto "CLT" como "Prestador de Serviço".
+     *
+     * @var array<string, int>
+     */
+    private const VINCULOS = [
+        'FROTA' => 1,
+        'AGREGADO' => 2,
+        'CLT' => 3,
+        'PESSOA JURIDICA' => 4,
+        'PRESTADOR DE SERVICO' => 5,
+        'AUTONOMO' => 6,
+        'TERCEIRO' => 7,
+        'AJUDANTE' => 8,
+        'OPERADOR LOGISTICO' => 9,
+        'OUTROS' => 10,
+        'ESTAGIARIO' => 11,
+        'JOVEM APRENDIZ' => 12,
+        'COLABORADOR(A)' => 13,
+        'MOTORISTA PX' => 14,
+        'AJUDANTE DE AGREGADO' => 16,
+        'KLIOS CV' => 18,
+        'COOPERADO' => 19,
+    ];
+
+    /**
+     * Códigos que espera Adagio para `cartorial.uf`.
+     *
+     * @var array<string, int>
+     */
+    private const UFS = [
+        'AC' => 1,
+        'AL' => 2,
+        'AP' => 3,
+        'AM' => 4,
+        'BA' => 5,
+        'CE' => 6,
+        'DF' => 7,
+        'ES' => 8,
+        'GO' => 9,
+        'MA' => 10,
+        'MT' => 11,
+        'MS' => 12,
+        'MG' => 13,
+        'PA' => 14,
+        'PB' => 15,
+        'PR' => 16,
+        'PE' => 17,
+        'PI' => 18,
+        'RJ' => 19,
+        'RN' => 20,
+        'RS' => 21,
+        'RO' => 22,
+        'RR' => 23,
+        'SC' => 24,
+        'SP' => 25,
+        'SE' => 26,
+        'TO' => 27,
+    ];
+
     public function testConnection(Subsystem $subsystem): SubsystemOperationResult
     {
         Cache::forget($this->kliosTokenCacheKey($subsystem));
@@ -195,6 +258,16 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
         if ($crearCartorial) {
             $cartorial = $this->normalizarCartorial($userData['cartorial'] ?? []);
+
+            // El email del alta es el corporativo y viaja tanto en la raíz
+            // como en `cartorial.email_empresarial`. El email personal del
+            // gestor-user va en `cartorial.email`.
+            $cartorial['email_empresarial'] = $email;
+
+            if (filled($userData['email_personal'] ?? null)) {
+                $cartorial['email'] = (string) $userData['email_personal'];
+            }
+
             $faltantes = $this->camposFaltantesCartorial($cartorial);
 
             if ($faltantes !== []) {
@@ -651,8 +724,29 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
      */
     private function normalizarCartorial(array $cartorial): array
     {
-        if (array_key_exists('uf', $cartorial)) {
-            $cartorial['uf'] = (int) $cartorial['uf'];
+        foreach (['uf' => self::UFS, 'vinculo' => self::VINCULOS] as $campo => $mapa) {
+            if (! array_key_exists($campo, $cartorial) || $cartorial[$campo] === null) {
+                continue;
+            }
+
+            $valor = is_string($cartorial[$campo]) ? trim($cartorial[$campo]) : $cartorial[$campo];
+
+            if ($valor === '') {
+                continue;
+            }
+
+            if (is_numeric($valor)) {
+                $cartorial[$campo] = (int) $valor;
+            } elseif (is_string($valor)) {
+                // Adagio acepta el id numérico, pero el ingreso puede traer
+                // el rótulo ("CLT", "SC"...). Se resuelve a id sin acentos y
+                // sin distinguir mayúsculas.
+                $cartorial[$campo] = $mapa[$this->normalizarRotulo($valor)] ?? $valor;
+            }
+        }
+
+        if (array_key_exists('colaborador_situacao_empresa', $cartorial) && $cartorial['colaborador_situacao_empresa'] !== null && $cartorial['colaborador_situacao_empresa'] !== '') {
+            $cartorial['colaborador_situacao_empresa'] = (int) $cartorial['colaborador_situacao_empresa'];
         }
 
         if (array_key_exists('cpf_condutor', $cartorial)) {
@@ -660,6 +754,17 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         }
 
         return $cartorial;
+    }
+
+    /**
+     * Normaliza un rótulo para buscarlo en los mapas de `vinculo` y `uf`:
+     * sin acentos, en mayúsculas y con espacios colapsados.
+     */
+    private function normalizarRotulo(string $valor): string
+    {
+        $sinEspaciosExtra = preg_replace('/\s+/', ' ', trim($valor)) ?? trim($valor);
+
+        return Str::upper(Str::ascii($sinEspaciosExtra));
     }
 
     /**
@@ -678,7 +783,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             'funcao',
             'uf',
             'celular',
-            'telefono',
+            'telefone',
         ];
 
         $faltantes = [];
