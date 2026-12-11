@@ -48,6 +48,7 @@ class IngresoCandidaturaRequest extends FormRequest
             'empresa.entidad' => ['required', 'string', Rule::in(['klios', 'federal'])],
             'documentos' => ['present', 'array'],
             'documentos.*.tipo' => ['required', 'string', 'max:100'],
+            'documentos.*.tipo_id' => ['nullable', 'integer'],
             'documentos.*.tipo_codigo' => ['nullable', 'string', 'max:100'],
             'documentos.*.tipo_nome' => ['nullable', 'string', 'max:255'],
             'documentos.*.archivo' => ['required', 'string', 'max:500'],

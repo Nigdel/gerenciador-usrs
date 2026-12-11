@@ -21,8 +21,8 @@ class IngresoCandidaturaService
     /**
      * Valida el zip, invoca el destino de documentos y devuelve el manifiesto.
      *
-     * @param  array<int, array{tipo: string, tipo_codigo?: ?string, tipo_nome?: ?string, archivo: string, sha256: string}>  $documentosEsperados
-     * @return array<int, array{tipo: string, tipo_codigo: string, tipo_nome: string, nombre: string, tamano: int, sha256: string}>
+     * @param  array<int, array{tipo: string, tipo_id?: int|string|null, tipo_codigo?: ?string, tipo_nome?: ?string, archivo: string, sha256: string}>  $documentosEsperados
+     * @return array<int, array{tipo: string, tipo_id: ?int, tipo_codigo: string, tipo_nome: string, status_classificacao: string, nombre: string, tamano: int, sha256: string}>
      */
     public function procesar(UploadedFile $archivo, array $documentosEsperados, array $contexto = []): array
     {
@@ -37,8 +37,10 @@ class IngresoCandidaturaService
 
             return array_map(static fn (array $documento): array => [
                 'tipo' => $documento['tipo'],
+                'tipo_id' => $documento['tipo_id'],
                 'tipo_codigo' => $documento['tipo_codigo'],
                 'tipo_nome' => $documento['tipo_nome'],
+                'status_classificacao' => $documento['status_classificacao'],
                 'nombre' => $documento['nombre'],
                 'tamano' => $documento['tamano'],
                 'sha256' => $documento['sha256'],
@@ -198,9 +200,9 @@ class IngresoCandidaturaService
     }
 
     /**
-     * @param  array<int, array{tipo: string, tipo_codigo?: ?string, tipo_nome?: ?string, archivo: string, sha256: string}>  $documentosEsperados
+     * @param  array<int, array{tipo: string, tipo_id?: int|string|null, tipo_codigo?: ?string, tipo_nome?: ?string, archivo: string, sha256: string}>  $documentosEsperados
      * @param  array<string, true>  $archivosZip
-     * @return array<int, array{tipo: string, tipo_codigo: string, tipo_nome: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string}>
+     * @return array<int, array{tipo: string, tipo_id: ?int, tipo_codigo: string, tipo_nome: string, status_classificacao: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string}>
      */
     private function validarDocumentos(string $directorioTemporal, array $documentosEsperados, array $archivosZip): array
     {
@@ -240,11 +242,13 @@ class IngresoCandidaturaService
             }
 
             $tipoOriginal = (string) $documento['tipo'];
-            [$tipoResolvido, $tipoNome] = $this->resolverTipo($documento, (int) $indice);
+            [$tipoResolvido, $tipoId, $tipoNome, $statusClassificacao] = $this->resolverTipo($documento, (int) $indice);
             $manifiesto[] = [
                 'tipo' => $tipoOriginal,
+                'tipo_id' => $tipoId,
                 'tipo_codigo' => $tipoResolvido->value,
                 'tipo_nome' => $tipoNome,
+                'status_classificacao' => $statusClassificacao,
                 'nombre' => basename($rutaRelativa),
                 'tamano' => (int) filesize($rutaAbsoluta),
                 'sha256' => $sha256,
@@ -260,39 +264,63 @@ class IngresoCandidaturaService
     }
 
     /**
-     * @param  array{tipo: string, tipo_codigo?: ?string, tipo_nome?: ?string}  $documento
-     * @return array{TipoDocumentoIngreso, string}
+     * @param  array{tipo: string, tipo_id?: int|string|null, tipo_codigo?: ?string, tipo_nome?: ?string}  $documento
+     * @return array{TipoDocumentoIngreso, ?int, string, string}
      */
     private function resolverTipo(array $documento, int $indice): array
     {
         $codigoInformado = $documento['tipo_codigo'] ?? null;
+        $tipoCodigo = is_string($codigoInformado) && $codigoInformado !== ''
+            ? TipoDocumentoIngreso::tryFrom($codigoInformado)
+            : null;
+        $tipoIdInformado = $documento['tipo_id'] ?? null;
+        $tipoPorId = is_numeric($tipoIdInformado)
+            ? TipoDocumentoIngreso::fromTipoId((int) $tipoIdInformado)
+            : null;
 
-        if (is_string($codigoInformado) && $codigoInformado !== '') {
-            $tipo = TipoDocumentoIngreso::tryFrom($codigoInformado);
-            if ($tipo === null) {
-                $tipo = TipoDocumentoIngreso::Outro;
-                Log::warning('Código de tipo de documento desconhecido no ingresso.', [
+        if ($tipoPorId !== null) {
+            if ($tipoCodigo !== null && $tipoCodigo !== $tipoPorId) {
+                Log::warning('O ID e o código do tipo de documento divergem; o ID informado será priorizado.', [
                     'indice_documento' => $indice,
-                    'motivo' => 'tipo_codigo_desconhecido',
+                    'tipo_id' => (int) $tipoIdInformado,
+                    'tipo_codigo' => $codigoInformado,
                 ]);
             }
+
+            $tipo = $tipoPorId;
         } else {
-            $tipo = TipoDocumentoIngreso::fromSlug((string) $documento['tipo']);
-            if ($tipo === null) {
-                $tipo = TipoDocumentoIngreso::Outro;
-                Log::warning('Tipo de documento sem equivalência conhecida no ingresso.', [
-                    'indice_documento' => $indice,
-                    'motivo' => 'tipo_slug_desconhecido',
-                ]);
+            $tipoPorCodigoComId = $tipoCodigo?->tipoId() !== null ? $tipoCodigo : null;
+            $tipoPorSlug = TipoDocumentoIngreso::fromSlug((string) $documento['tipo']);
+
+            if ($tipoPorCodigoComId !== null) {
+                $tipo = $tipoPorCodigoComId;
+            } elseif ($tipoPorSlug?->tipoId() !== null) {
+                $tipo = $tipoPorSlug;
+            } else {
+                $tipo = $tipoCodigo ?? $tipoPorSlug ?? TipoDocumentoIngreso::Outro;
             }
         }
 
+        $tipoId = $tipo->tipoId();
         $nomeInformado = $documento['tipo_nome'] ?? null;
         $nome = is_string($nomeInformado) && trim($nomeInformado) !== ''
             ? $nomeInformado
             : ($tipo === TipoDocumentoIngreso::Outro ? (string) $documento['tipo'] : $tipo->etiqueta());
+        $statusClassificacao = $tipoId === null ? 'pendente_de_classificacao' : 'classificado';
 
-        return [$tipo, $nome];
+        if ($tipoId === null) {
+            $motivo = match (true) {
+                $tipo !== TipoDocumentoIngreso::Outro => 'tipo_sem_id_cadastrado',
+                is_string($codigoInformado) && $codigoInformado !== '' && $tipoCodigo === null => 'tipo_codigo_desconhecido',
+                default => 'tipo_slug_desconhecido',
+            };
+            Log::warning('Documento de ingresso pendente de classificação.', [
+                'indice_documento' => $indice,
+                'motivo' => $motivo,
+            ]);
+        }
+
+        return [$tipo, $tipoId, $nome, $statusClassificacao];
     }
 
     /**
@@ -317,8 +345,8 @@ class IngresoCandidaturaService
     }
 
     /**
-     * @param  array<int, array{tipo: string, tipo_codigo: string, tipo_nome: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string}>  $manifiesto
-     * @return array<int, array{tipo: string, tipo_codigo: string, tipo_nome: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string, archivo_path: string}>
+     * @param  array<int, array{tipo: string, tipo_id: ?int, tipo_codigo: string, tipo_nome: string, status_classificacao: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string}>  $manifiesto
+     * @return array<int, array{tipo: string, tipo_id: ?int, tipo_codigo: string, tipo_nome: string, status_classificacao: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string, archivo_path: string}>
      */
     private function almacenarDocumentos(array $manifiesto, array $contexto): array
     {
@@ -335,8 +363,8 @@ class IngresoCandidaturaService
     }
 
     /**
-     * @param  array<int, array{tipo: string, tipo_codigo: string, tipo_nome: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string}>  $manifiesto
-     * @return array<int, array{tipo: string, tipo_codigo: string, tipo_nome: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string}>
+     * @param  array<int, array{tipo: string, tipo_id: ?int, tipo_codigo: string, tipo_nome: string, status_classificacao: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string}>  $manifiesto
+     * @return array<int, array{tipo: string, tipo_id: ?int, tipo_codigo: string, tipo_nome: string, status_classificacao: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string}>
      */
     private function documentosParaDestino(string $directorioTemporal, array $manifiesto): array
     {

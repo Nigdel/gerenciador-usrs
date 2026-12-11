@@ -140,14 +140,15 @@ class IngresoController extends Controller
                 if ($cuentaAdagio instanceof UserSubsystemAccount && filled($idCartorialDado)) {
                     foreach ($documentos as $documento) {
                         $archivoPath = $documento['archivo_path'] ?? null;
+                        $tipoId = $documento['tipo_id'] ?? null;
 
-                        if (! is_string($archivoPath) || $archivoPath === '') {
+                        if (! is_string($archivoPath) || $archivoPath === '' || ! is_int($tipoId)) {
                             continue;
                         }
 
                         $cartorialDocumento = CartorialDocumento::query()->create([
                             'user_subsystem_account_id' => $cuentaAdagio->id,
-                            'tipo' => (int) ($documento['tipo'] ?? 0),
+                            'tipo' => $tipoId,
                             'data_vencimiento' => $documento['data_vencimiento'] ?? null,
                             'archivo_path' => $archivoPath,
                             'estado' => CartorialDocumentoEstado::Pendiente,

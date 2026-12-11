@@ -556,6 +556,7 @@ Exemplo de `candidatura.json`:
       "tipo": "aso-atestado-de-saude-ocupacional",
       "archivo": "documentos/aso.pdf",
       "sha256": "<sha256-do-arquivo>",
+      "tipo_id": 5,
       "tipo_codigo": "aso",
       "tipo_nome": "Atestado de Saúde Ocupacional"
     }
@@ -563,13 +564,18 @@ Exemplo de `candidatura.json`:
 }
 ```
 
-`tipo_codigo` e `tipo_nome` são opcionais para compatibilidade com zips antigos.
-Quando `tipo_codigo` não é informado, o sistema tenta reconhecer o `tipo` pelo
-slug. Códigos desconhecidos são classificados como `outro`, mantendo os valores
-originais de `tipo` e `tipo_nome`. Os códigos reconhecidos são `aso`,
-`atestado_pcd`, `cpf_filho`, `cartao_vacina_filho`, `cartao_vacinacao`,
+`tipo_id`, `tipo_codigo` e `tipo_nome` são opcionais para compatibilidade com
+zips antigos. A resolução prioriza um `tipo_id` conhecido; depois tenta mapear
+`tipo_codigo`; por fim, reconhece slugs antigos em `tipo`. Tipos sem ID
+correspondente ficam com `tipo_id` nulo e
+`status_classificacao` igual a `pendente_de_classificacao`; códigos ou slugs não
+reconhecidos recebem `tipo_codigo` `outro`. Em ambos os casos, `tipo` e
+`tipo_nome` são preservados para classificação manual. A lista inclui `aso`,
+`atestado_pcd`, `curriculo`, `cpf`, `cpf_filho`, `rg`, `cnh`,
+`carteira_trabalho`, `cartao_vacina_filho`, `cartao_vacinacao`,
 `certidao_casamento`, `certidao_nascimento_filho`, `reservista`,
-`comprovante_endereco`, `declaracao_escolar_filho`, `foto_3x4` e `outro`.
+`comprovante_endereco`, `declaracao_escolar_filho`, `titulo_eleitor`,
+`comprovante_escolaridade`, `extrato_pis`, `foto_3x4` e `outro`.
 
 Validações principais:
 
@@ -604,8 +610,10 @@ Resposta `202`:
   "documentos": [
     {
       "tipo": "contrato",
+      "tipo_id": null,
       "tipo_codigo": "outro",
       "tipo_nome": "contrato",
+      "status_classificacao": "pendente_de_classificacao",
       "nombre": "contrato.pdf",
       "tamano": 12345,
       "sha256": "..."

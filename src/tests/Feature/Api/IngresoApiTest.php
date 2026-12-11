@@ -169,6 +169,15 @@ class IngresoApiTest extends TestCase
         $recibidos = $response->json('documentos');
         $this->assertCount(12, $recibidos);
         $this->assertSame($codigos, array_column($recibidos, 'tipo_codigo'));
+        $tipoIds = [5, null, null, 93, 291, 91, 86, 85, 77, null, 114, null];
+        $this->assertSame($tipoIds, array_column($recibidos, 'tipo_id'));
+        $this->assertSame(
+            array_map(
+                static fn (?int $tipoId): string => $tipoId === null ? 'pendente_de_classificacao' : 'classificado',
+                $tipoIds,
+            ),
+            array_column($recibidos, 'status_classificacao'),
+        );
         $this->assertSame(
             array_column($documentos, 'tipo_nome'),
             array_column($recibidos, 'tipo_nome'),
@@ -210,23 +219,101 @@ class IngresoApiTest extends TestCase
             ['aso', 'aso', 'comprovante_endereco', 'outro', 'outro'],
             array_column($recibidos, 'tipo_codigo'),
         );
+        $this->assertSame([5, 5, 77, null, null], array_column($recibidos, 'tipo_id'));
         $this->assertSame(5, count($recibidos));
         $this->assertSame('Nome recebido do ATS', $recibidos[3]['tipo_nome']);
         $this->assertSame('tipo-que-nao-existe', $recibidos[4]['tipo']);
+        $this->assertSame('pendente_de_classificacao', $recibidos[3]['status_classificacao']);
+        $this->assertSame('outro', $recibidos[3]['tipo_codigo']);
         Log::shouldHaveReceived('warning')
             ->with('O ingresso recebeu documentos, mas faltam tipos obrigatórios.', [
                 'tipos_ausentes' => ['cartao_vacinacao', 'foto_3x4'],
             ]);
         Log::shouldHaveReceived('warning')
-            ->with('Código de tipo de documento desconhecido no ingresso.', [
+            ->with('Documento de ingresso pendente de classificação.', [
                 'indice_documento' => 3,
                 'motivo' => 'tipo_codigo_desconhecido',
             ]);
         Log::shouldHaveReceived('warning')
-            ->with('Tipo de documento sem equivalência conhecida no ingresso.', [
+            ->with('Documento de ingresso pendente de classificação.', [
                 'indice_documento' => 4,
                 'motivo' => 'tipo_slug_desconhecido',
             ]);
+    }
+
+    public function test_tipo_id_prevalece_sobre_codigo_e_codigo_prevalece_sobre_slug(): void
+    {
+        Log::spy();
+        $documentos = [
+            [
+                'tipo' => 'foto-3x4',
+                'tipo_id' => 5,
+                'tipo_codigo' => 'foto_3x4',
+                'tipo_nome' => 'Nome enviado pelo ATS',
+                'archivo' => 'documentos/id-prevalece.pdf',
+            ],
+            [
+                'tipo' => 'foto-3x4',
+                'tipo_id' => 999,
+                'tipo_codigo' => 'cnh',
+                'tipo_nome' => 'CNH original',
+                'archivo' => 'documentos/codigo-prevalece.pdf',
+            ],
+        ];
+        $arquivos = [];
+        foreach ($documentos as $indice => &$documento) {
+            $conteudo = "%PDF-1.4 documento {$indice}";
+            $documento['sha256'] = hash('sha256', $conteudo);
+            $arquivos[$documento['archivo']] = $conteudo;
+        }
+        unset($documento);
+
+        $response = $this->ingresarDocumentos($documentos, $arquivos);
+        $response->assertStatus(202);
+
+        $recibidos = $response->json('documentos');
+        $this->assertSame([5, 74], array_column($recibidos, 'tipo_id'));
+        $this->assertSame(['aso', 'cnh'], array_column($recibidos, 'tipo_codigo'));
+        $this->assertSame('Nome enviado pelo ATS', $recibidos[0]['tipo_nome']);
+        Log::shouldHaveReceived('warning')
+            ->with('O ID e o código do tipo de documento divergem; o ID informado será priorizado.', [
+                'indice_documento' => 0,
+                'tipo_id' => 5,
+                'tipo_codigo' => 'foto_3x4',
+            ]);
+    }
+
+    public function test_mapeia_codigos_adicionais_para_ids_de_documento(): void
+    {
+        $mapa = [
+            'curriculo' => 89,
+            'cpf' => 76,
+            'rg' => 75,
+            'cnh' => 74,
+            'carteira_trabalho' => 72,
+            'titulo_eleitor' => 90,
+            'comprovante_escolaridade' => 81,
+            'extrato_pis' => 87,
+        ];
+        $documentos = [];
+        $arquivos = [];
+
+        foreach ($mapa as $codigo => $tipoId) {
+            $nomeArquivo = "documentos/{$codigo}.pdf";
+            $conteudo = "%PDF-1.4 {$codigo}";
+            $documentos[] = [
+                'tipo' => $codigo,
+                'tipo_codigo' => $codigo,
+                'tipo_nome' => $codigo,
+                'archivo' => $nomeArquivo,
+                'sha256' => hash('sha256', $conteudo),
+            ];
+            $arquivos[$nomeArquivo] = $conteudo;
+        }
+
+        $response = $this->ingresarDocumentos($documentos, $arquivos);
+        $response->assertStatus(202);
+        $this->assertSame(array_values($mapa), array_column($response->json('documentos'), 'tipo_id'));
     }
 
     public function test_rejeita_extensao_nao_permitida(): void
