@@ -16,6 +16,7 @@ use App\Services\Ingresos\NullDestinoDocumentos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -96,7 +97,8 @@ class IngresoApiTest extends TestCase
         ]);
 
         $this->post('/api/ingresos', ['archivo' => $zip], ['Accept' => 'application/json'])
-            ->assertStatus(422);
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'O zip contém um caminho não permitido.');
 
         $this->assertDatabaseMissing('ingresos', ['candidatura_id' => 'ATS-1234']);
     }
@@ -109,7 +111,8 @@ class IngresoApiTest extends TestCase
         ]);
 
         $this->post('/api/ingresos', ['archivo' => $zip], ['Accept' => 'application/json'])
-            ->assertStatus(422);
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Um documento declarado no manifesto não está presente no zip.');
     }
 
     public function test_sha256_incorrecto(): void
@@ -124,7 +127,134 @@ class IngresoApiTest extends TestCase
         ]);
 
         $this->post('/api/ingresos', ['archivo' => $zip], ['Accept' => 'application/json'])
-            ->assertStatus(422);
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'O hash SHA-256 do documento não confere com o manifesto.');
+    }
+
+    public function test_persiste_codigo_e_nome_dos_doce_tipos_de_documento(): void
+    {
+        $codigos = [
+            'aso',
+            'atestado_pcd',
+            'cpf_filho',
+            'cartao_vacina_filho',
+            'cartao_vacinacao',
+            'certidao_casamento',
+            'certidao_nascimento_filho',
+            'reservista',
+            'comprovante_endereco',
+            'declaracao_escolar_filho',
+            'foto_3x4',
+            'outro',
+        ];
+        $documentos = [];
+        $arquivos = [];
+
+        foreach ($codigos as $indice => $codigo) {
+            $nomeArquivo = "documentos/arquivo-{$indice}.pdf";
+            $conteudo = "%PDF-1.4 arquivo {$indice}";
+            $documentos[] = [
+                'tipo' => "tipo-legado-{$indice}",
+                'tipo_codigo' => $codigo,
+                'tipo_nome' => "Nome original {$codigo}",
+                'archivo' => $nomeArquivo,
+                'sha256' => hash('sha256', $conteudo),
+            ];
+            $arquivos[$nomeArquivo] = $conteudo;
+        }
+
+        $response = $this->ingresarDocumentos($documentos, $arquivos);
+        $response->assertStatus(202);
+
+        $recibidos = $response->json('documentos');
+        $this->assertCount(12, $recibidos);
+        $this->assertSame($codigos, array_column($recibidos, 'tipo_codigo'));
+        $this->assertSame(
+            array_column($documentos, 'tipo_nome'),
+            array_column($recibidos, 'tipo_nome'),
+        );
+        $this->assertSame(
+            array_column($documentos, 'tipo'),
+            array_column($recibidos, 'tipo'),
+        );
+    }
+
+    public function test_resuelve_slugs_legacy_duplica_tipos_y_desconocidos_sin_error(): void
+    {
+        Log::spy();
+        $documentos = [
+            ['tipo' => 'exame-aso-admissional', 'archivo' => 'documentos/aso-1.pdf'],
+            ['tipo' => 'aso-atestado-de-saude-ocupacional', 'archivo' => 'documentos/aso-2.pdf'],
+            ['tipo' => 'comprovante-de-residencia', 'archivo' => 'documentos/endereco.pdf'],
+            [
+                'tipo' => 'slug-desconhecido',
+                'tipo_codigo' => 'codigo_desconhecido',
+                'tipo_nome' => 'Nome recebido do ATS',
+                'archivo' => 'documentos/desconhecido-codigo.pdf',
+            ],
+            ['tipo' => 'tipo-que-nao-existe', 'archivo' => 'documentos/desconhecido-slug.pdf'],
+        ];
+        $arquivos = [];
+        foreach ($documentos as $indice => &$documento) {
+            $conteudo = "%PDF-1.4 documento {$indice}";
+            $documento['sha256'] = hash('sha256', $conteudo);
+            $arquivos[$documento['archivo']] = $conteudo;
+        }
+        unset($documento);
+
+        $response = $this->ingresarDocumentos($documentos, $arquivos);
+        $response->assertStatus(202);
+
+        $recibidos = $response->json('documentos');
+        $this->assertSame(
+            ['aso', 'aso', 'comprovante_endereco', 'outro', 'outro'],
+            array_column($recibidos, 'tipo_codigo'),
+        );
+        $this->assertSame(5, count($recibidos));
+        $this->assertSame('Nome recebido do ATS', $recibidos[3]['tipo_nome']);
+        $this->assertSame('tipo-que-nao-existe', $recibidos[4]['tipo']);
+        Log::shouldHaveReceived('warning')
+            ->with('O ingresso recebeu documentos, mas faltam tipos obrigatórios.', [
+                'tipos_ausentes' => ['cartao_vacinacao', 'foto_3x4'],
+            ]);
+        Log::shouldHaveReceived('warning')
+            ->with('Código de tipo de documento desconhecido no ingresso.', [
+                'indice_documento' => 3,
+                'motivo' => 'tipo_codigo_desconhecido',
+            ]);
+        Log::shouldHaveReceived('warning')
+            ->with('Tipo de documento sem equivalência conhecida no ingresso.', [
+                'indice_documento' => 4,
+                'motivo' => 'tipo_slug_desconhecido',
+            ]);
+    }
+
+    public function test_rejeita_extensao_nao_permitida(): void
+    {
+        $documento = [
+            'tipo' => 'aso',
+            'archivo' => 'documentos/aso.exe',
+            'sha256' => hash('sha256', 'arquivo'),
+        ];
+        $respostaExtensao = $this->ingresarDocumentos([$documento], ['documentos/aso.exe' => 'arquivo']);
+        $respostaExtensao->assertStatus(422)
+            ->assertJsonPath('message', 'O zip contém um documento com extensão não permitida.');
+    }
+
+    public function test_rejeita_arquivos_nao_declarados_no_manifesto(): void
+    {
+        $conteudo = '%PDF-1.4 declarado';
+        $documento = [
+            'tipo' => 'aso',
+            'archivo' => 'documentos/aso.pdf',
+            'sha256' => hash('sha256', $conteudo),
+        ];
+        $this->ingresarDocumentos(
+            [$documento],
+            ['documentos/aso.pdf' => $conteudo, 'documentos/extra.pdf' => '%PDF-1.4 extra'],
+        )
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'O manifesto deve corresponder exatamente aos arquivos da pasta documentos/.');
     }
 
     public function test_reenvio_idempotente_no_duplica(): void
@@ -288,6 +418,35 @@ class IngresoApiTest extends TestCase
                 'telefono' => '11999990000',
             ],
         ];
+    }
+
+    /**
+     * @param  array<int, array{tipo: string, tipo_codigo?: string, tipo_nome?: string, archivo: string, sha256: string}>  $documentos
+     * @param  array<string, string>  $arquivos
+     */
+    private function ingresarDocumentos(array $documentos, array $arquivos)
+    {
+        Storage::fake('local');
+        Queue::fake([ProcessIngresoGlpiTicket::class, EnviarDocumentoCartorialJob::class]);
+        Http::fake([
+            'https://adagio.test/api/kliosAnalise/login' => Http::response(['token' => 'fake-token'], 200),
+            'https://adagio.test/*' => Http::response(null, 404),
+            'https://glpi.test/apirest.php/initSession' => Http::response(['session_token' => 'sess'], 200),
+            'https://glpi.test/apirest.php/Ticket' => Http::response(['id' => 555], 201),
+        ]);
+        $this->crearSubsistemaAdagio();
+        $this->crearSubsistemaGlpi();
+        $this->tokenConAbility(ApiAbility::RegistrarIngreso, ApiAbility::Consultar);
+
+        $payload = $this->candidaturaPayload();
+        $payload['documentos'] = $documentos;
+        $arquivos['candidatura.json'] = json_encode($payload, JSON_UNESCAPED_UNICODE);
+
+        return $this->post(
+            '/api/ingresos',
+            ['archivo' => $this->crearZip($arquivos)],
+            ['Accept' => 'application/json'],
+        );
     }
 
     /**

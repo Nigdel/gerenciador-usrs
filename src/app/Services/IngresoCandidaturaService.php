@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Contracts\DestinoDocumentosInterface;
+use App\Enums\TipoDocumentoIngreso;
 use App\Exceptions\ProvisioningException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use ZipArchive;
@@ -19,21 +21,24 @@ class IngresoCandidaturaService
     /**
      * Valida el zip, invoca el destino de documentos y devuelve el manifiesto.
      *
-     * @param  array<int, array{tipo: string, archivo: string, sha256?: ?string}>  $documentosEsperados
-     * @return array<int, array{tipo: string, nombre: string, tamano: int, sha256: ?string}>
+     * @param  array<int, array{tipo: string, tipo_codigo?: ?string, tipo_nome?: ?string, archivo: string, sha256: string}>  $documentosEsperados
+     * @return array<int, array{tipo: string, tipo_codigo: string, tipo_nome: string, nombre: string, tamano: int, sha256: string}>
      */
     public function procesar(UploadedFile $archivo, array $documentosEsperados, array $contexto = []): array
     {
         $directorioTemporal = $this->crearDirectorioTemporal();
 
         try {
-            $this->extraerZip($archivo, $directorioTemporal);
-            $manifiesto = $this->validarDocumentos($directorioTemporal, $documentosEsperados);
+            $archivosZip = $this->extraerZip($archivo, $directorioTemporal);
+            $manifiesto = $this->validarDocumentos($directorioTemporal, $documentosEsperados, $archivosZip);
+            $this->avisarObrigatoriosAusentes($manifiesto);
             $manifiesto = $this->almacenarDocumentos($manifiesto, $contexto);
             $this->destinoDocumentos->enviar($this->documentosParaDestino($directorioTemporal, $manifiesto), $contexto);
 
             return array_map(static fn (array $documento): array => [
                 'tipo' => $documento['tipo'],
+                'tipo_codigo' => $documento['tipo_codigo'],
+                'tipo_nome' => $documento['tipo_nome'],
                 'nombre' => $documento['nombre'],
                 'tamano' => $documento['tamano'],
                 'sha256' => $documento['sha256'],
@@ -53,7 +58,10 @@ class IngresoCandidaturaService
         return $directorio;
     }
 
-    private function extraerZip(UploadedFile $archivo, string $directorioTemporal): void
+    /**
+     * @return array<string, true>
+     */
+    private function extraerZip(UploadedFile $archivo, string $directorioTemporal): array
     {
         $zip = new ZipArchive;
         $abierto = $zip->open($archivo->getRealPath());
@@ -67,6 +75,10 @@ class IngresoCandidaturaService
             $maxBytes = (int) config('ingresos.max_bytes_descomprimidos', 100 * 1024 * 1024);
             $totalBytes = 0;
             $archivos = 0;
+            $rutasVistas = [];
+            $archivosDocumentos = [];
+            $extensionesConfiguradas = array_map('strtolower', (array) config('ingresos.extensiones_permitidas', ['pdf', 'jpg', 'jpeg', 'png']));
+            $extensionesPermitidas = array_intersect(['pdf', 'jpg', 'jpeg', 'png'], $extensionesConfiguradas);
 
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $stat = $zip->statIndex($i);
@@ -75,10 +87,32 @@ class IngresoCandidaturaService
                 }
 
                 $nombre = $stat['name'];
-                $this->validarRutaZip($nombre);
+                $normalizado = $this->validarRutaZip($nombre);
+                $esDirectorio = str_ends_with(str_replace('\\', '/', $nombre), '/');
 
-                if (str_ends_with($nombre, '/')) {
+                if ($esDirectorio) {
+                    if ($normalizado !== 'documentos' && ! str_starts_with($normalizado, 'documentos/')) {
+                        throw new ProvisioningException('O zip contém um diretório fora da pasta de documentos.');
+                    }
+
                     continue;
+                }
+
+                if (isset($rutasVistas[$normalizado])) {
+                    throw new ProvisioningException('O zip contém caminhos de arquivo duplicados.');
+                }
+                $rutasVistas[$normalizado] = true;
+
+                if ($normalizado !== 'candidatura.json' && ! str_starts_with($normalizado, 'documentos/')) {
+                    throw new ProvisioningException('O zip contém um arquivo fora de candidatura.json e da pasta documentos/.');
+                }
+
+                if (str_starts_with($normalizado, 'documentos/')) {
+                    $extension = strtolower(pathinfo($normalizado, PATHINFO_EXTENSION));
+                    if (! in_array($extension, $extensionesPermitidas, true)) {
+                        throw new ProvisioningException('O zip contém um documento com extensão não permitida.');
+                    }
+                    $archivosDocumentos[$normalizado] = true;
                 }
 
                 $archivos++;
@@ -105,21 +139,28 @@ class IngresoCandidaturaService
                 }
 
                 if (strlen($contenido) !== $tamano) {
-                    // Defensa adicional ante entradas inconsistentes.
                     $totalBytes = $totalBytes - $tamano + strlen($contenido);
                     if ($totalBytes > $maxBytes) {
                         throw new ProvisioningException('O zip excede o tamanho máximo descomprimido permitido.');
                     }
                 }
 
-                file_put_contents($destino, $contenido);
+                if (file_put_contents($destino, $contenido) === false) {
+                    throw new ProvisioningException('Não foi possível extrair um arquivo do zip.');
+                }
             }
+
+            if (! isset($rutasVistas['candidatura.json'])) {
+                throw new ProvisioningException('O zip não contém o arquivo candidatura.json na raiz.');
+            }
+
+            return $archivosDocumentos;
         } finally {
             $zip->close();
         }
     }
 
-    private function validarRutaZip(string $nombre): void
+    private function validarRutaZip(string $nombre): string
     {
         if ($nombre === '' || str_contains($nombre, "\0")) {
             throw new ProvisioningException('O zip contém um caminho inválido.');
@@ -130,11 +171,13 @@ class IngresoCandidaturaService
         }
 
         $normalizado = str_replace('\\', '/', $nombre);
-        foreach (explode('/', $normalizado) as $segmento) {
-            if ($segmento === '..') {
+        foreach (explode('/', rtrim($normalizado, '/')) as $segmento) {
+            if ($segmento === '' || $segmento === '.' || $segmento === '..') {
                 throw new ProvisioningException('O zip contém um caminho não permitido.');
             }
         }
+
+        return rtrim($normalizado, '/');
     }
 
     private function rutaSegura(string $directorioTemporal, string $nombre): string
@@ -146,7 +189,8 @@ class IngresoCandidaturaService
         File::ensureDirectoryExists($dirDestino);
         $realDestino = realpath($dirDestino);
 
-        if ($realBase === false || $realDestino === false || ! str_starts_with($realDestino, $realBase)) {
+        if ($realBase === false || $realDestino === false
+            || ($realDestino !== $realBase && ! str_starts_with($realDestino, $realBase.DIRECTORY_SEPARATOR))) {
             throw new ProvisioningException('O zip contém um caminho fora do diretório temporário.');
         }
 
@@ -154,36 +198,53 @@ class IngresoCandidaturaService
     }
 
     /**
-     * @param  array<int, array{tipo: string, archivo: string, sha256?: ?string}>  $documentosEsperados
-     * @return array<int, array{tipo: string, nombre: string, tamano: int, sha256: ?string, ruta_temporal: string}>
+     * @param  array<int, array{tipo: string, tipo_codigo?: ?string, tipo_nome?: ?string, archivo: string, sha256: string}>  $documentosEsperados
+     * @param  array<string, true>  $archivosZip
+     * @return array<int, array{tipo: string, tipo_codigo: string, tipo_nome: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string}>
      */
-    private function validarDocumentos(string $directorioTemporal, array $documentosEsperados): array
+    private function validarDocumentos(string $directorioTemporal, array $documentosEsperados, array $archivosZip): array
     {
-        $extensiones = array_map('strtolower', (array) config('ingresos.extensiones_permitidas', ['pdf', 'jpg', 'jpeg', 'png']));
         $manifiesto = [];
+        $rutasManifiesto = [];
 
-        foreach ($documentosEsperados as $documento) {
-            $rutaRelativa = (string) $documento['archivo'];
-            $this->validarRutaZip($rutaRelativa);
+        foreach ($documentosEsperados as $indice => $documento) {
+            $rutaRelativa = $this->validarRutaZip((string) $documento['archivo']);
+            if (! str_starts_with($rutaRelativa, 'documentos/')) {
+                throw new ProvisioningException('Cada documento deve estar dentro da pasta documentos/.');
+            }
+
+            if (isset($rutasManifiesto[$rutaRelativa])) {
+                throw new ProvisioningException('O manifesto contém caminhos de documento duplicados.');
+            }
+            $rutasManifiesto[$rutaRelativa] = true;
+
+            if (! isset($archivosZip[$rutaRelativa])) {
+                throw new ProvisioningException('Um documento declarado no manifesto não está presente no zip.');
+            }
 
             $rutaAbsoluta = $this->rutaSegura($directorioTemporal, $rutaRelativa);
             if (! is_file($rutaAbsoluta)) {
-                throw new ProvisioningException('Falta um documento declarado no manifesto: '.$rutaRelativa);
+                throw new ProvisioningException('Um arquivo do zip não foi localizado após a extração.');
             }
 
             $extension = strtolower(pathinfo($rutaAbsoluta, PATHINFO_EXTENSION));
-            if (! in_array($extension, $extensiones, true)) {
-                throw new ProvisioningException('O documento tem uma extensão não permitida: '.$rutaRelativa);
+            if (! in_array($extension, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+                throw new ProvisioningException('O documento tem uma extensão não permitida.');
             }
 
             $sha256 = hash_file('sha256', $rutaAbsoluta);
-            $esperado = $documento['sha256'] ?? null;
-            if (is_string($esperado) && $esperado !== '' && ! hash_equals(strtolower($esperado), $sha256)) {
-                throw new ProvisioningException('O hash SHA-256 não confere para o documento: '.$rutaRelativa);
+            $esperado = $documento['sha256'] ?? '';
+            if (! is_string($sha256) || preg_match('/\A[a-fA-F0-9]{64}\z/', (string) $esperado) !== 1
+                || ! hash_equals(strtolower((string) $esperado), $sha256)) {
+                throw new ProvisioningException('O hash SHA-256 do documento não confere com o manifesto.');
             }
 
+            $tipoOriginal = (string) $documento['tipo'];
+            [$tipoResolvido, $tipoNome] = $this->resolverTipo($documento, (int) $indice);
             $manifiesto[] = [
-                'tipo' => (string) $documento['tipo'],
+                'tipo' => $tipoOriginal,
+                'tipo_codigo' => $tipoResolvido->value,
+                'tipo_nome' => $tipoNome,
                 'nombre' => basename($rutaRelativa),
                 'tamano' => (int) filesize($rutaAbsoluta),
                 'sha256' => $sha256,
@@ -191,12 +252,73 @@ class IngresoCandidaturaService
             ];
         }
 
+        if (array_diff_key($archivosZip, $rutasManifiesto) !== []) {
+            throw new ProvisioningException('O manifesto deve corresponder exatamente aos arquivos da pasta documentos/.');
+        }
+
         return $manifiesto;
     }
 
     /**
-     * @param  array<int, array{tipo: string, nombre: string, tamano: int, sha256: ?string, ruta_temporal: string}>  $manifiesto
-     * @return array<int, array{tipo: string, nombre: string, tamano: int, sha256: ?string, ruta_temporal: string, archivo_path: string}>
+     * @param  array{tipo: string, tipo_codigo?: ?string, tipo_nome?: ?string}  $documento
+     * @return array{TipoDocumentoIngreso, string}
+     */
+    private function resolverTipo(array $documento, int $indice): array
+    {
+        $codigoInformado = $documento['tipo_codigo'] ?? null;
+
+        if (is_string($codigoInformado) && $codigoInformado !== '') {
+            $tipo = TipoDocumentoIngreso::tryFrom($codigoInformado);
+            if ($tipo === null) {
+                $tipo = TipoDocumentoIngreso::Outro;
+                Log::warning('Código de tipo de documento desconhecido no ingresso.', [
+                    'indice_documento' => $indice,
+                    'motivo' => 'tipo_codigo_desconhecido',
+                ]);
+            }
+        } else {
+            $tipo = TipoDocumentoIngreso::fromSlug((string) $documento['tipo']);
+            if ($tipo === null) {
+                $tipo = TipoDocumentoIngreso::Outro;
+                Log::warning('Tipo de documento sem equivalência conhecida no ingresso.', [
+                    'indice_documento' => $indice,
+                    'motivo' => 'tipo_slug_desconhecido',
+                ]);
+            }
+        }
+
+        $nomeInformado = $documento['tipo_nome'] ?? null;
+        $nome = is_string($nomeInformado) && trim($nomeInformado) !== ''
+            ? $nomeInformado
+            : ($tipo === TipoDocumentoIngreso::Outro ? (string) $documento['tipo'] : $tipo->etiqueta());
+
+        return [$tipo, $nome];
+    }
+
+    /**
+     * @param  array<int, array{tipo_codigo: string}>  $manifiesto
+     */
+    private function avisarObrigatoriosAusentes(array $manifiesto): void
+    {
+        $presentes = array_unique(array_column($manifiesto, 'tipo_codigo'));
+        $ausentes = array_values(array_map(
+            static fn (TipoDocumentoIngreso $tipo): string => $tipo->value,
+            array_filter(
+                TipoDocumentoIngreso::cases(),
+                static fn (TipoDocumentoIngreso $tipo): bool => $tipo->obrigatorio() && ! in_array($tipo->value, $presentes, true),
+            ),
+        ));
+
+        if ($ausentes !== []) {
+            Log::warning('O ingresso recebeu documentos, mas faltam tipos obrigatórios.', [
+                'tipos_ausentes' => $ausentes,
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<int, array{tipo: string, tipo_codigo: string, tipo_nome: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string}>  $manifiesto
+     * @return array<int, array{tipo: string, tipo_codigo: string, tipo_nome: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string, archivo_path: string}>
      */
     private function almacenarDocumentos(array $manifiesto, array $contexto): array
     {
@@ -213,8 +335,8 @@ class IngresoCandidaturaService
     }
 
     /**
-     * @param  array<int, array{tipo: string, nombre: string, tamano: int, sha256: ?string, ruta_temporal: string}>  $manifiesto
-     * @return array<int, array{tipo: string, nombre: string, tamano: int, sha256: ?string, ruta_temporal: string}>
+     * @param  array<int, array{tipo: string, tipo_codigo: string, tipo_nome: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string}>  $manifiesto
+     * @return array<int, array{tipo: string, tipo_codigo: string, tipo_nome: string, nombre: string, tamano: int, sha256: string, ruta_temporal: string}>
      */
     private function documentosParaDestino(string $directorioTemporal, array $manifiesto): array
     {

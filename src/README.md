@@ -553,13 +553,23 @@ Exemplo de `candidatura.json`:
   },
   "documentos": [
     {
-      "tipo": "contrato",
-      "archivo": "documentos/contrato.pdf",
-      "sha256": "<sha256-opcional>"
+      "tipo": "aso-atestado-de-saude-ocupacional",
+      "archivo": "documentos/aso.pdf",
+      "sha256": "<sha256-do-arquivo>",
+      "tipo_codigo": "aso",
+      "tipo_nome": "Atestado de Saúde Ocupacional"
     }
   ]
 }
 ```
+
+`tipo_codigo` e `tipo_nome` são opcionais para compatibilidade com zips antigos.
+Quando `tipo_codigo` não é informado, o sistema tenta reconhecer o `tipo` pelo
+slug. Códigos desconhecidos são classificados como `outro`, mantendo os valores
+originais de `tipo` e `tipo_nome`. Os códigos reconhecidos são `aso`,
+`atestado_pcd`, `cpf_filho`, `cartao_vacina_filho`, `cartao_vacinacao`,
+`certidao_casamento`, `certidao_nascimento_filho`, `reservista`,
+`comprovante_endereco`, `declaracao_escolar_filho`, `foto_3x4` e `outro`.
 
 Validações principais:
 
@@ -568,10 +578,14 @@ Validações principais:
 - CPF validado e normalizado para dígitos.
 - Proteção contra zip-slip e zip bombs (quantidade de arquivos e tamanho
   descomprimido).
-- Cada documento do manifesto deve existir, ter extensão permitida
-  (`pdf`, `jpg`, `jpeg`, `png`) e, quando informado, SHA-256 correspondente.
-- Os documentos são processados apenas em diretório temporário e descartados ao
-  final; nenhum conteúdo é persistido em disco nem anexado ao ticket GLPI.
+- Cada arquivo dentro de `documentos/` deve estar no manifesto, ter extensão
+  permitida (`pdf`, `jpg`, `jpeg`, `png`) e SHA-256 obrigatório correspondente.
+- A ausência dos tipos obrigatórios (`aso`, `cartao_vacinacao`,
+  `comprovante_endereco`, `foto_3x4`) gera um aviso no log, sem rejeitar o
+  ingresso.
+- Os arquivos extraídos são removidos ao final do processamento. Os documentos
+  validados ficam armazenados no disco configurado sob `ingresos/`; o ticket
+  GLPI recebe apenas a classificação e os nomes, não o conteúdo dos arquivos.
 - Se o `GestorUser` associado ao CPF existir e não estiver ativo, responde
   `422` antes de qualquer ação.
 
@@ -590,6 +604,8 @@ Resposta `202`:
   "documentos": [
     {
       "tipo": "contrato",
+      "tipo_codigo": "outro",
+      "tipo_nome": "contrato",
       "nombre": "contrato.pdf",
       "tamano": 12345,
       "sha256": "..."

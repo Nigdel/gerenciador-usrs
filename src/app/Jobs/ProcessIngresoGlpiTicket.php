@@ -95,7 +95,9 @@ class ProcessIngresoGlpiTicket implements ShouldQueue
         $documentos = collect($ingreso->documentos ?? [])
             ->filter(fn ($d) => is_array($d))
             ->map(function (array $d): string {
-                $tipo = e((string) ($d['tipo'] ?? '-'));
+                $codigo = $d['tipo_codigo'] ?? null;
+                $nome = (string) ($d['tipo_nome'] ?? $d['tipo'] ?? '-');
+                $tipo = e(is_string($codigo) && $codigo !== '' ? $codigo.' - '.$nome : $nome);
                 $nombre = e((string) ($d['nombre'] ?? '-'));
 
                 return "<li>{$tipo}: {$nombre}</li>";
