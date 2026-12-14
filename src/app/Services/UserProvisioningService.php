@@ -112,7 +112,13 @@ class UserProvisioningService
      */
     private function proponerUsuario(array $payload): array
     {
-        return $this->usernameGenerator->proponerConAviso($payload['nombre_completo'], $payload['empresa']);
+        $entidad = data_get($payload, 'subsystem_config.adagio.entidad') ?? null;
+
+        return $this->usernameGenerator->proponerConAviso(
+            $payload['nombre_completo'],
+            $payload['empresa'],
+            $entidad,
+        );
     }
 
     private function guardarUsuarioLocal(array $datos): GestorUser

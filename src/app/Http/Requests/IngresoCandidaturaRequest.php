@@ -54,6 +54,7 @@ class IngresoCandidaturaRequest extends FormRequest
             'documentos.*.tipo_nome' => ['nullable', 'string', 'max:255'],
             'documentos.*.archivo' => ['required', 'string', 'max:500'],
             'documentos.*.sha256' => ['required', 'string', 'regex:/\A[a-fA-F0-9]{64}\z/'],
+            'documentos.*.data_vencimiento' => ['nullable', 'date'],
             'cartorial' => [$tieneDocumentos ? 'required' : 'nullable', 'array'],
             'cartorial.operacao' => [$tieneDocumentos ? 'required' : 'nullable', 'string', 'max:100'],
             'cartorial.contratacao' => [$tieneDocumentos ? 'required' : 'nullable', 'date'],

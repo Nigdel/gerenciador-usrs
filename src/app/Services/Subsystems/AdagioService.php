@@ -169,9 +169,9 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
      * ("não foi possível comprobar"). Ver UsernameAvailabilityInterface: leer un 500
      * como "login libre" haría proponer al generador un login ya ocupado.
      */
-    public function loginEnUso(string $login, ?string $empresa, Subsystem $subsystem): ?bool
+    public function loginEnUso(string $login, ?string $empresa, Subsystem $subsystem, ?string $entidad = null): ?bool
     {
-        $dominio = $this->dominio($subsystem, $empresa);
+        $dominio = $this->dominio($subsystem, $empresa, $entidad);
 
         if (blank($dominio)) {
             // Sin dominio no hay forma de armar el email que Adagio usa como
@@ -245,7 +245,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             );
         }
 
-        $dominio = $this->dominio($subsystem, $userData['empresa'] ?? null);
+        $dominio = $this->dominio($subsystem, $userData['empresa'] ?? null, $userData['entidad'] ?? null);
         $email = $dominio ? $userData['usuario'].'@'.$dominio : ($userData['email_personal'] ?? null);
 
         if (! $email) {
@@ -304,25 +304,31 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         }
 
         $creado = $response->json('usuario') ?? $response->json() ?? [];
+        $externalAccountId = isset($creado['id']) ? (string) $creado['id'] : null;
         $meta = [];
 
         if ($crearCartorial) {
-            $idCartorialDado = $this->extraerIdCartorialDado($creado);
+            // La respuesta del alta no siempre incluye el cartorial recién
+            // creado: se confirma consultando el CPF en Adagio y de ahí se
+            // toma `cartorial.id_cartorial_dado` para los documentos.
+            $consulta = $this->request($subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento]);
+            $usuarioConsultado = $this->extraerUsuario($consulta);
 
-            if ($idCartorialDado === null) {
-                $consulta = $this->request($subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento]);
-                $usuarioConsultado = $this->extraerUsuario($consulta);
-                $idCartorialDado = $this->extraerIdCartorialDado($usuarioConsultado);
-            }
+            $idCartorialDado = $this->extraerIdCartorialDado($usuarioConsultado)
+                ?? $this->extraerIdCartorialDado($creado);
 
             if ($idCartorialDado !== null) {
                 $meta['id_cartorial_dado'] = $idCartorialDado;
+            }
+
+            if ($externalAccountId === null && filled($usuarioConsultado['id'] ?? null)) {
+                $externalAccountId = (string) $usuarioConsultado['id'];
             }
         }
 
         return SubsystemOperationResult::ok(
             credencialUsuario: $creado['email'] ?? $email,
-            externalAccountId: isset($creado['id']) ? (string) $creado['id'] : null,
+            externalAccountId: $externalAccountId,
             estado: 'activo',
             // La contraseña autogenerada por Adagio viaja en $raw['password'];
             // el llamador decide qué hacer con ella (ej. notificar al usuario).
@@ -646,11 +652,11 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
      * solo como respaldo cuando el usuario no trae empresa, para no crear
      * direcciones con el placeholder "empresa.com.br".
      */
-    private function dominio(Subsystem $subsystem, ?string $empresa): ?string
+    private function dominio(Subsystem $subsystem, ?string $empresa, ?string $entidad = null): ?string
     {
         $configurado = trim((string) ($subsystem->api_config['dominio'] ?? ''));
 
-        return DominioCorporativo::para($empresa)
+        return DominioCorporativo::para($empresa, $entidad)
             ?? ($configurado !== '' ? $configurado : null);
     }
 

@@ -9,6 +9,7 @@ use App\Models\ProvisioningOperation;
 use App\Models\ProvisioningOperationAccount;
 use App\Models\Subsystem;
 use App\Models\UserSubsystemAccount;
+use App\Services\Ingresos\CartorialDocumentosService;
 use App\Services\ProvisioningOperationService;
 use App\Services\UserDataSyncService;
 use App\Services\UserOffboardingService;
@@ -236,12 +237,28 @@ class ProcessOperationAccount implements ShouldQueue
             throw new RuntimeException('O subsistema '.$fila->subsistema.' não existe mais.');
         }
 
-        return $provisioning->crearEnSubsistema(
+        $resultado = $provisioning->crearEnSubsistema(
             $usuario,
             $subsistema,
             $operacion->payload ?? [],
             $operacion->payload['subsystem_config'] ?? [],
         );
+
+        if (($resultado['exito'] ?? false) && $subsistema->slug === 'adagio') {
+            $cuenta = $resultado['cuenta'] ?? null;
+
+            if ($cuenta instanceof UserSubsystemAccount) {
+                // La cuenta —y con ella el id_cartorial_dado— la crea este
+                // worker, así que los documentos se encolan aquí y no en el
+                // controlador.
+                app(CartorialDocumentosService::class)->encolar(
+                    $cuenta,
+                    (array) ($operacion->payload['cartorial_documentos'] ?? []),
+                );
+            }
+        }
+
+        return $resultado;
     }
 
     private function suspender(

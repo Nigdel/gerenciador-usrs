@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\CartorialDocumentoEstado;
 use App\Enums\GestorUserStatus;
 use App\Enums\IngresoStatus;
 use App\Enums\OperationType;
@@ -11,15 +10,12 @@ use App\Http\Controllers\Api\Concerns\RespondeErroresDeProvisionado;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\IngresoCandidaturaRequest;
 use App\Http\Resources\IngresoResource;
-use App\Jobs\EnviarDocumentoCartorialJob;
 use App\Jobs\ProcessIngresoGlpiTicket;
-use App\Models\CartorialDocumento;
 use App\Models\GestorUser;
 use App\Models\Ingreso;
-use App\Models\Subsystem;
-use App\Models\UserSubsystemAccount;
 use App\Services\AuditService;
 use App\Services\IngresoCandidaturaService;
+use App\Services\Ingresos\CartorialDocumentosService;
 use App\Services\ProvisioningOperationService;
 use App\Services\UserProvisioningService;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -36,6 +32,7 @@ class IngresoController extends Controller
         private readonly UserProvisioningService $provisioningService,
         private readonly ProvisioningOperationService $operationService,
         private readonly AuditService $audit,
+        private readonly CartorialDocumentosService $cartorialDocumentos,
     ) {
         $this->usaRespuestasControladas();
     }
@@ -89,11 +86,12 @@ class IngresoController extends Controller
                 $payloadProvision['crear_cartorial'] = true;
                 $payloadProvision['enviar_cartorial'] = true;
                 $payloadProvision['cartorial'] = (array) ($validado['cartorial'] ?? []);
+                $payloadProvision['cartorial_documentos'] = $this->cartorialDocumentos->desdeManifiesto($documentos);
             }
 
             $provision = $this->provisioningService->provisionar($payloadProvision);
 
-            /** @var Collection<int, Subsystem|UserSubsystemAccount> $subsistemas */
+            /** @var Collection<int, mixed> $subsistemas */
             $subsistemas = $provision['subsistemas'];
 
             $operacion = $this->operationService->describir(
@@ -127,37 +125,6 @@ class IngresoController extends Controller
                 ProcessIngresoGlpiTicket::dispatch($ingreso->id)->onQueue('subsistemas');
             } catch (\Throwable) {
                 // El job ya registró el fallo en failed(); no debe afectar al alta.
-            }
-
-            if ($documentos !== []) {
-                $cuentaAdagio = UserSubsystemAccount::query()
-                    ->where('gestor_user_id', $provision['gestor_user']->id)
-                    ->whereHas('subsystem', fn ($q) => $q->where('slug', 'adagio'))
-                    ->first();
-
-                $idCartorialDado = $cuentaAdagio?->meta['id_cartorial_dado'] ?? null;
-
-                if ($cuentaAdagio instanceof UserSubsystemAccount && filled($idCartorialDado)) {
-                    foreach ($documentos as $documento) {
-                        $archivoPath = $documento['archivo_path'] ?? null;
-                        $tipoId = $documento['tipo_id'] ?? null;
-
-                        if (! is_string($archivoPath) || $archivoPath === '' || ! is_int($tipoId)) {
-                            continue;
-                        }
-
-                        $cartorialDocumento = CartorialDocumento::query()->create([
-                            'user_subsystem_account_id' => $cuentaAdagio->id,
-                            'tipo' => $tipoId,
-                            'data_vencimiento' => $documento['data_vencimiento'] ?? null,
-                            'archivo_path' => $archivoPath,
-                            'estado' => CartorialDocumentoEstado::Pendiente,
-                            'intentos' => 0,
-                        ]);
-
-                        EnviarDocumentoCartorialJob::dispatch($cartorialDocumento->id)->onQueue('cartorial-documentos');
-                    }
-                }
             }
 
             $this->audit->log(AuditService::INGRESO_REGISTRADO, [

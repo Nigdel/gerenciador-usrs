@@ -44,9 +44,9 @@ class UsernameGeneratorService
      * @throws ProvisioningException Si no se encuentra ningún login libre tras todos
      *                               los intentos. El alta no se hace a ciegas.
      */
-    public function proponer(string $nombreCompleto, string $empresa): string
+    public function proponer(string $nombreCompleto, string $empresa, ?string $entidad = null): string
     {
-        return $this->proponerConAviso($nombreCompleto, $empresa)['usuario'];
+        return $this->proponerConAviso($nombreCompleto, $empresa, $entidad)['usuario'];
     }
 
     /**
@@ -61,10 +61,10 @@ class UsernameGeneratorService
      *
      * @return array{email: string, usuario: string, dominio: string, no_verificados: array<int, string>, mensaje: ?string}
      */
-    public function proponerEmail(string $nombreCompleto, string $empresa): array
+    public function proponerEmail(string $nombreCompleto, string $empresa, ?string $entidad = null): array
     {
-        $propuesta = $this->proponerConAviso($nombreCompleto, $empresa);
-        $dominio = $this->resolverDominio($empresa);
+        $propuesta = $this->proponerConAviso($nombreCompleto, $empresa, $entidad);
+        $dominio = $this->resolverDominio($empresa, $entidad);
 
         return [
             'email' => $propuesta['usuario'].'@'.$dominio,
@@ -80,9 +80,9 @@ class UsernameGeneratorService
      * dominio institucional "federalst.com.br"; el resto se normaliza a
      * slug.com.br.
      */
-    public function resolverDominio(string $empresa): string
+    public function resolverDominio(string $empresa, ?string $entidad = null): string
     {
-        return DominioCorporativo::para($empresa) ?? 'empresa.com.br';
+        return DominioCorporativo::para($empresa, $entidad) ?? 'empresa.com.br';
     }
 
     /**
@@ -95,11 +95,11 @@ class UsernameGeneratorService
      *
      * @return array{usuario: string, no_verificados: array<int, string>, mensaje: ?string}
      */
-    public function proponerConAviso(string $nombreCompleto, string $empresa): array
+    public function proponerConAviso(string $nombreCompleto, string $empresa, ?string $entidad = null): array
     {
         [$nombre, $apellido1, $apellido2] = $this->descomponerNombre($nombreCompleto);
 
-        $consultas = $this->consultasDeDisponibilidad($empresa);
+        $consultas = $this->consultasDeDisponibilidad($empresa, $entidad);
 
         // Los candidatos se prueban **una sola vez cada uno**: al evaluar el
         // ganador ya se sabe qué subsistemas respondieron y cuáles no, así que
@@ -160,7 +160,7 @@ class UsernameGeneratorService
      *
      * @return array<int, array{subsistema: Subsystem, servicio: UsernameAvailabilityInterface}>
      */
-    private function consultasDeDisponibilidad(string $empresa): array
+    private function consultasDeDisponibilidad(string $empresa, ?string $entidad = null): array
     {
         $consultas = [];
 
@@ -182,6 +182,7 @@ class UsernameGeneratorService
                     'subsistema' => $subsystem,
                     'servicio' => $servicio,
                     'empresa' => $empresa,
+                    'entidad' => $entidad,
                 ];
             }
         }
@@ -204,7 +205,12 @@ class UsernameGeneratorService
 
         foreach ($consultas as $consulta) {
             try {
-                $enUso = $consulta['servicio']->loginEnUso($login, $consulta['empresa'], $consulta['subsistema']);
+                $enUso = $consulta['servicio']->loginEnUso(
+                    $login,
+                    $consulta['empresa'],
+                    $consulta['subsistema'],
+                    $consulta['entidad'] ?? null,
+                );
             } catch (Throwable $exception) {
                 // Un driver que lanza no es motivo para abortar el alta: se
                 // trata igual que un subsistema caído.

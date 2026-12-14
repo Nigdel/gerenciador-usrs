@@ -558,14 +558,16 @@ Exemplo de `candidatura.json`:
       "sha256": "<sha256-do-arquivo>",
       "tipo_id": 5,
       "tipo_codigo": "aso",
-      "tipo_nome": "Atestado de Saúde Ocupacional"
+      "tipo_nome": "Atestado de Saúde Ocupacional",
+      "data_vencimiento": "2031-01-01"
     }
   ]
 }
 ```
 
 `tipo_id`, `tipo_codigo` e `tipo_nome` são opcionais para compatibilidade com
-zips antigos. A resolução prioriza um `tipo_id` conhecido; depois tenta mapear
+zips antigos. `data_vencimiento` também é opcional e, quando informado, é
+repassado ao Cartorial junto com o documento. A resolução prioriza um `tipo_id` conhecido; depois tenta mapear
 `tipo_codigo`; por fim, reconhece slugs antigos em `tipo`. Tipos sem ID
 correspondente ficam com `tipo_id` nulo e
 `status_classificacao` igual a `pendente_de_classificacao`; códigos ou slugs não
@@ -626,6 +628,26 @@ alimenta o cadastro do colaborador no Adagio/Cartorial:
 - `operacao` pode vir como número; é normalizado para texto antes da validação.
 - `uf` e `vinculo` aceitam o id numérico do Adagio ou o rótulo (`SC`, `CLT`); o
   gestor traduz o rótulo para o id correspondente.
+
+Depois de criar o usuário no Adagio, o worker consulta o CPF para obter
+`cartorial.id_cartorial_dado` e envia cada documento classificado do zip ao
+Cartorial, uma requisição por documento:
+
+```json
+{
+  "usuario_id": "<id do usuário no Adagio>",
+  "documentos": [
+    { "tipo": 5, "data_vencimiento": "2031-01-01", "base64": "..." }
+  ]
+}
+```
+
+- `usuario_id` é o id do usuário no Adagio e se mantém fixo entre os documentos.
+- `base64` é o conteúdo do arquivo e `tipo` é o `tipo_id` resolvido do manifesto.
+- `data_vencimiento` é opcional e vem do manifesto, quando informado.
+- Documentos sem `tipo_id` (pendentes de classificação) não são enviados.
+- O envio acontece em jobs separados, depois que a conta do Adagio já existe,
+  com novas tentativas por documento.
 
 Resposta `202`:
 

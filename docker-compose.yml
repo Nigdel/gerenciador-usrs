@@ -22,7 +22,14 @@ services:
     # storage/logs/laravel.log en 644 root. Los workers de php-fpm corren como
     # www-data y se quedan sin poder escribirlo, que es lo que vuelve cada error
     # con un UnexpectedValueException sobre el log que no se pudo abrir.
-    command: sh -c "mkdir -p /tmp/laravel-views storage/logs bootstrap/cache && chmod -R a+rwX storage bootstrap/cache && chown -R www-data:www-data /tmp/laravel-views && exec php-fpm"
+    #
+    # El guard de /var/www/artisan detecta el fallo intermitente de Docker
+    # Desktop/WSL2 donde el bind mount ./src:/var/www queda como un tmpfs vacío
+    # (placeholder) en lugar del código real. Sin esto php-fpm arranca pero no
+    # ve public/index.php y nginx devuelve "File not found". Salimos con error
+    # para que restart: unless-stopped lo reintente con un mount correcto.
+    command: >-
+      sh -c "for i in 1 2 3 4 5; do [ -f /var/www/artisan ] && break; echo 'Waiting for bind mount /var/www (attempt '$$i'/5)...'; sleep 1; done; [ -f /var/www/artisan ] || { echo 'ERROR: /var/www bind mount missing (Docker Desktop mount race). Exiting to retry.'; exit 1; }; mkdir -p /tmp/laravel-views storage/logs bootstrap/cache && chmod -R a+rwX storage bootstrap/cache && chown -R www-data:www-data /tmp/laravel-views && exec php-fpm"
     volumes:
       - ./src:/var/www
     networks:
@@ -52,7 +59,8 @@ services:
     # Mismo chmod que en el servicio app: los tres comparten el árbol montado, y
     # el orden de arranque no está garantizado, así que cada uno lo hace en vez
     # de fiarse de que otro ya lo hizo.
-    command: sh -c "mkdir -p storage/logs bootstrap/cache && chmod -R a+rwX storage bootstrap/cache && exec php artisan schedule:work"
+    command: >-
+      sh -c "for i in 1 2 3 4 5; do [ -f /var/www/artisan ] && break; echo 'Waiting for bind mount /var/www (attempt '$$i'/5)...'; sleep 1; done; [ -f /var/www/artisan ] || { echo 'ERROR: /var/www bind mount missing (Docker Desktop mount race). Exiting to retry.'; exit 1; }; mkdir -p storage/logs bootstrap/cache && chmod -R a+rwX storage bootstrap/cache && exec php artisan schedule:work"
     volumes:
       - ./src:/var/www
     networks:
@@ -77,7 +85,8 @@ services:
     working_dir: /var/www
     extra_hosts:
       - "dc1.klios.br:10.1.2.2"
-    command: sh -c "mkdir -p storage/logs bootstrap/cache && chmod -R a+rwX storage bootstrap/cache && exec php artisan queue:work --queue=subsistemas,cartorial-documentos,default --tries=3 --verbose"
+    command: >-
+      sh -c "for i in 1 2 3 4 5; do [ -f /var/www/artisan ] && break; echo 'Waiting for bind mount /var/www (attempt '$$i'/5)...'; sleep 1; done; [ -f /var/www/artisan ] || { echo 'ERROR: /var/www bind mount missing (Docker Desktop mount race). Exiting to retry.'; exit 1; }; mkdir -p storage/logs bootstrap/cache && chmod -R a+rwX storage bootstrap/cache && exec php artisan queue:work --queue=subsistemas,cartorial-documentos,default --tries=3 --verbose"
     volumes:
       - ./src:/var/www
     networks:

@@ -4,14 +4,17 @@ namespace Tests\Feature\Api;
 
 use App\Contracts\DestinoDocumentosInterface;
 use App\Enums\ApiAbility;
+use App\Enums\CartorialDocumentoEstado;
 use App\Enums\GestorUserStatus;
 use App\Enums\IngresoStatus;
 use App\Jobs\EnviarDocumentoCartorialJob;
 use App\Jobs\ProcessIngresoGlpiTicket;
+use App\Models\CartorialDocumento;
 use App\Models\GestorUser;
 use App\Models\Ingreso;
 use App\Models\Subsystem;
 use App\Models\User;
+use App\Models\UserSubsystemAccount;
 use App\Services\Ingresos\NullDestinoDocumentos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -88,6 +91,103 @@ class IngresoApiTest extends TestCase
             && str_contains($request->url(), 'proprietarios/internos')
             && $request['cartorial']['operacao'] === '1136'
             && $request['cartorial']['telefone'] === '11999990000');
+    }
+
+    public function test_envia_documentos_del_zip_al_cartorial_tras_crear_usuario(): void
+    {
+        Storage::fake('local');
+        Queue::fake([ProcessIngresoGlpiTicket::class, EnviarDocumentoCartorialJob::class]);
+        $this->fakeAdagioQueCreaConCartorial();
+
+        $this->crearSubsistemaAdagio();
+        $this->crearSubsistemaGlpi();
+        $this->tokenConAbility(ApiAbility::RegistrarIngreso, ApiAbility::Consultar);
+
+        $payload = $this->candidaturaPayload();
+        $payload['documentos'] = [[
+            'tipo' => 'aso',
+            'tipo_codigo' => 'aso',
+            'archivo' => 'documentos/aso.pdf',
+            'sha256' => hash('sha256', '%PDF-1.4 aso'),
+            'data_vencimiento' => '2031-01-01',
+        ]];
+
+        $zip = $this->crearZip([
+            'candidatura.json' => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            'documentos/aso.pdf' => '%PDF-1.4 aso',
+        ]);
+
+        $this->post('/api/ingresos', ['archivo' => $zip], ['Accept' => 'application/json'])
+            ->assertStatus(202);
+
+        $cuenta = UserSubsystemAccount::query()->firstOrFail();
+        $this->assertSame('900', $cuenta->external_account_id);
+        $this->assertSame('58357', $cuenta->meta['id_cartorial_dado'] ?? null);
+
+        $documento = CartorialDocumento::query()->firstOrFail();
+        $this->assertSame(5, $documento->tipo);
+        $this->assertSame('2031-01-01', $documento->data_vencimiento?->format('Y-m-d'));
+        $this->assertSame(CartorialDocumentoEstado::Pendiente, $documento->estado);
+        $this->assertSame($cuenta->id, $documento->user_subsystem_account_id);
+
+        Queue::assertPushed(EnviarDocumentoCartorialJob::class, 1);
+    }
+
+    public function test_envia_todos_los_documentos_clasificados_uno_por_uno(): void
+    {
+        Storage::fake('local');
+        Queue::fake([ProcessIngresoGlpiTicket::class, EnviarDocumentoCartorialJob::class]);
+        $this->fakeAdagioQueCreaConCartorial();
+
+        $this->crearSubsistemaAdagio();
+        $this->crearSubsistemaGlpi();
+        $this->tokenConAbility(ApiAbility::RegistrarIngreso, ApiAbility::Consultar);
+
+        $payload = $this->candidaturaPayload();
+        $payload['documentos'] = [
+            [
+                'tipo' => 'aso',
+                'tipo_codigo' => 'aso',
+                'archivo' => 'documentos/aso.pdf',
+                'sha256' => hash('sha256', '%PDF-1.4 aso'),
+                'data_vencimiento' => '2031-01-01',
+            ],
+            [
+                'tipo' => 'comprovante_endereco',
+                'tipo_codigo' => 'comprovante_endereco',
+                'archivo' => 'documentos/comprovante.pdf',
+                'sha256' => hash('sha256', '%PDF-1.4 comprovante'),
+            ],
+            [
+                // Sem tipo_id resolvido: fica pendente de classificação e não
+                // deve ser enviado ao cartorial.
+                'tipo' => 'contrato',
+                'archivo' => 'documentos/contrato.pdf',
+                'sha256' => hash('sha256', '%PDF-1.4 contrato'),
+            ],
+        ];
+
+        $zip = $this->crearZip([
+            'candidatura.json' => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            'documentos/aso.pdf' => '%PDF-1.4 aso',
+            'documentos/comprovante.pdf' => '%PDF-1.4 comprovante',
+            'documentos/contrato.pdf' => '%PDF-1.4 contrato',
+        ]);
+
+        $this->post('/api/ingresos', ['archivo' => $zip], ['Accept' => 'application/json'])
+            ->assertStatus(202);
+
+        $documentos = CartorialDocumento::query()->orderBy('tipo')->get();
+
+        $this->assertCount(2, $documentos);
+        $this->assertSame([5, 77], $documentos->pluck('tipo')->all());
+        $this->assertSame('2031-01-01', $documentos->first()->data_vencimiento?->format('Y-m-d'));
+        $this->assertNull($documentos->last()->data_vencimiento);
+        $this->assertTrue($documentos->every(
+            fn (CartorialDocumento $documento): bool => $documento->estado === CartorialDocumentoEstado::Pendiente,
+        ));
+
+        Queue::assertPushed(EnviarDocumentoCartorialJob::class, 2);
     }
 
     public function test_sin_token_o_sin_ability(): void
@@ -584,6 +684,41 @@ class IngresoApiTest extends TestCase
         $zip->close();
 
         return new UploadedFile($zipRuta, 'ingreso.zip', 'application/zip', null, true);
+    }
+
+    /**
+     * Finge Adagio: el primer GET por documento no encuentra al propietario y
+     * el POST lo crea; la consulta posterior devuelve el cartorial ya creado.
+     */
+    private function fakeAdagioQueCreaConCartorial(int $usuarioId = 900, int $idCartorialDado = 58357): void
+    {
+        $creado = false;
+
+        Http::fake(function ($request) use (&$creado, $usuarioId, $idCartorialDado) {
+            if (str_contains($request->url(), 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token'], 200);
+            }
+
+            if ($request->method() === 'GET' && str_contains($request->url(), 'proprietarios/internos')) {
+                return $creado
+                    ? Http::response([
+                        'usuario' => [
+                            'id' => $usuarioId,
+                            'email' => 'maria@klios.com.br',
+                            'cartorial' => ['id_cartorial_dado' => $idCartorialDado],
+                        ],
+                    ], 200)
+                    : Http::response(['usuario' => []], 200);
+            }
+
+            if ($request->method() === 'POST' && str_contains($request->url(), 'proprietarios/internos')) {
+                $creado = true;
+
+                return Http::response(['usuario' => ['id' => $usuarioId, 'email' => 'maria@klios.com.br']], 201);
+            }
+
+            return Http::response(null, 404);
+        });
     }
 
     private function crearSubsistemaAdagio(): Subsystem

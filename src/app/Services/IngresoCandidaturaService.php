@@ -45,6 +45,7 @@ class IngresoCandidaturaService
                 'tamano' => $documento['tamano'],
                 'sha256' => $documento['sha256'],
                 'archivo_path' => $documento['archivo_path'] ?? null,
+                'data_vencimiento' => $documento['data_vencimiento'] ?? null,
             ], $manifiesto);
         } finally {
             File::deleteDirectory($directorioTemporal);
@@ -253,6 +254,7 @@ class IngresoCandidaturaService
                 'tamano' => (int) filesize($rutaAbsoluta),
                 'sha256' => $sha256,
                 'ruta_temporal' => $rutaAbsoluta,
+                'data_vencimiento' => $documento['data_vencimiento'] ?? null,
             ];
         }
 
