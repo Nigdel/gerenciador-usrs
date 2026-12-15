@@ -112,12 +112,21 @@ class CartorialService
     {
         $subsystem ??= $this->resolveSubsystem();
 
-        $payload = $this->sinNulos([
-            'departamento' => $data['departamento'] ?? null,
-            'colaborador_situacao_empresa' => $data['colaborador_situacao_empresa'] ?? null,
-            'colaborador_afastamento_data_inicial' => $data['colaborador_afastamento_data_inicial'] ?? null,
-            'colaborador_afastamento_data_final' => $data['colaborador_afastamento_data_final'] ?? null,
-        ]);
+        // Solo se envían las claves presentes: un null explícito sirve para
+        // limpiar un campo (p. ej. las fechas de afastamiento al reactivar),
+        // mientras que una clave ausente no debe tocar el valor remoto.
+        $payload = [];
+
+        foreach ([
+            'departamento',
+            'colaborador_situacao_empresa',
+            'colaborador_afastamento_data_inicial',
+            'colaborador_afastamento_data_final',
+        ] as $campo) {
+            if (array_key_exists($campo, $data)) {
+                $payload[$campo] = $data[$campo];
+            }
+        }
 
         $result = $this->ejecutar(
             $subsystem,

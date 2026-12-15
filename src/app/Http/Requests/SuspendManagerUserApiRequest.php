@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\ApiAbility;
+use App\Enums\MotivoSuspensionGestor;
 use App\Rules\Cpf;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -35,7 +36,7 @@ class SuspendManagerUserApiRequest extends FormRequest
 
         return [
             'cpf' => ['required', 'string', 'max:20', new Cpf],
-            'motivo_suspension' => ['required', 'string', 'min:5', 'max:500'],
+            'motivo_suspension' => ['required', 'integer', 'in:'.implode(',', array_map(fn ($c) => $c->value, MotivoSuspensionGestor::cases()))],
             'inicio_suspension' => ['sometimes', 'date'],
             'fin_suspension' => $fechaFin,
         ];

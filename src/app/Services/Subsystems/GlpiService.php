@@ -161,7 +161,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
         return SubsystemOperationResult::ok(estado: 'suspendido', raw: $response->json() ?? []);
     }
 
-    public function reactivateUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function reactivateUser(UserSubsystemAccount $account, array $reactivationData = []): SubsystemOperationResult
     {
         $response = $this->http($account->subsystem)->put('/User/'.$account->external_account_id, [
             'input' => ['is_active' => true],
@@ -174,7 +174,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
         return SubsystemOperationResult::ok(estado: 'activo', raw: $response->json() ?? []);
     }
 
-    public function disableUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function disableUser(UserSubsystemAccount $account, array $suspensionData = []): SubsystemOperationResult
     {
         $response = $this->http($account->subsystem)->put('/User/'.$account->external_account_id, [
             'input' => ['is_active' => false],

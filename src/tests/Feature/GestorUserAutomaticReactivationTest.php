@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\GestorUserStatus;
+use App\Enums\MotivoSuspensionGestor;
 use App\Enums\OperationStatus;
 use App\Enums\OperationType;
 use App\Enums\SubsystemAccountStatus;
@@ -38,7 +39,7 @@ class GestorUserAutomaticReactivationTest extends TestCase
             'usuario' => 'gestor'.self::$contador.'.silva',
             'empresa' => 'klios',
             'estado' => 'suspendido',
-            'motivo_suspension_gestor' => 'Ausencia temporal',
+            'motivo_suspension_gestor' => MotivoSuspensionGestor::Atestado->value,
             'suspendido_at' => now()->subWeek(),
             'fin_suspension_gestor' => $finSuspension,
         ]);

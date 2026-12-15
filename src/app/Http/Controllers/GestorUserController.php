@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Contracts\IdentityProviderInterface;
+use App\Enums\MotivoSuspensionGestor;
 use App\Enums\OperationType;
 use App\Exceptions\ProvisioningException;
 use App\Http\Requests\GestorUserListRequest;
@@ -33,6 +34,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Throwable;
+use ValueError;
 
 class GestorUserController extends Controller
 {
@@ -410,9 +412,17 @@ class GestorUserController extends Controller
         $this->authorize('suspendManager', $gestorUser);
 
         try {
+            $motivo = MotivoSuspensionGestor::from($request->validated('motivo_suspension_gestor'));
+        } catch (ValueError) {
+            return redirect()
+                ->route('gestor-users.show', $gestorUser)
+                ->with('error', 'Motivo de suspensão inválido.');
+        }
+
+        try {
             $operacion = $this->gestorSuspensionService->suspender(
                 $gestorUser,
-                $request->validated('motivo_suspension_gestor'),
+                $motivo,
                 inicio: $request->validated('inicio_suspension_gestor') ?: null,
                 fin: $request->validated('fin_suspension_gestor') ?: null,
             );

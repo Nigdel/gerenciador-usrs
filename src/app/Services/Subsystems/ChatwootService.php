@@ -225,7 +225,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
      * agente. La diferencia entre los dos estados es solo local (suspendido o
      * deshabilitado), porque en Chatwoot não existe esa distinción.
      */
-    public function disableUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function disableUser(UserSubsystemAccount $account, array $suspensionData = []): SubsystemOperationResult
     {
         $resultado = $this->desactivarAgente($account);
 
@@ -253,7 +253,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
      * 3. Si existe, le asigna la caja de entrada y los equipos guardados en
      *    configuracion_adicional.
      */
-    public function reactivateUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function reactivateUser(UserSubsystemAccount $account, array $reactivationData = []): SubsystemOperationResult
     {
         $subsistema = $account->subsystem;
 

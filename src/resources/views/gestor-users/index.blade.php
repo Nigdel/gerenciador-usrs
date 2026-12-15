@@ -100,7 +100,7 @@
                                         </span>
                                         <span class="mt-1 block max-w-[18rem] text-xs leading-5 text-[#68756d]">
                                             @if ($gestorUser->motivo_suspension_gestor)
-                                                {{ $gestorUser->motivo_suspension_gestor }}
+                                                {{ $gestorUser->motivo_suspension_gestor->etiqueta() }}
                                             @endif
                                             @if ($gestorUser->suspendido_at)
                                                 · desde {{ $gestorUser->suspendido_at->format('d/m/Y') }}

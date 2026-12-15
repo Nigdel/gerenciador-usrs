@@ -125,7 +125,7 @@ class CreateUserCartorialTest extends SubsystemTestCase
 
         $this->assertTrue($result->success, $result->mensaje ?? '');
         $this->assertSame('77', $result->externalAccountId);
-        $this->assertSame('501', $result->meta['id_cartorial_dado'] ?? null);
+        $this->assertSame('501', $result->configuracionAdicional['id_cartorial_dado'] ?? null);
 
         Http::assertSent(fn (Request $request) => $request->method() === 'POST'
             && str_contains($request->url(), 'proprietarios/internos')
@@ -227,7 +227,7 @@ class CreateUserCartorialTest extends SubsystemTestCase
         ]), $this->subsystem());
 
         $this->assertTrue($result->success, $result->mensaje ?? '');
-        $this->assertSame('501', $result->meta['id_cartorial_dado'] ?? null);
+        $this->assertSame('501', $result->configuracionAdicional['id_cartorial_dado'] ?? null);
         $this->assertSame(2, $posteos);
     }
 
@@ -345,6 +345,153 @@ class CreateUserCartorialTest extends SubsystemTestCase
 
         $this->assertTrue($result->success, $result->mensaje ?? '');
         $this->assertSame(['inativar_cartorial', 'alterar_status'], $orden);
+    }
+
+    public function test_disable_user_con_motivo_ferias_actualiza_situacion_y_fechas_antes_de_desactivar(): void
+    {
+        $account = $this->makeAccount('adagio', [
+            'email' => 'a@b.com',
+            'password' => 'secret',
+            'dominio' => 'empresa.com.br',
+        ], apiUrl: 'https://adagio.test/api');
+        $account->forceFill([
+            'external_account_id' => '77',
+            'credencial_usuario' => 'ana.silva',
+            'meta' => ['id_cartorial_dado' => '501'],
+        ])->save();
+        $account->load('user', 'subsystem');
+
+        $orden = [];
+        $payloadCartorial = null;
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) use (&$orden, &$payloadCartorial) {
+            if (str_contains($request->url(), 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token']);
+            }
+
+            if ($request->method() === 'PUT' && str_ends_with($request->url(), 'proprietarios/internos/501')) {
+                $orden[] = 'actualizar_cartorial';
+                $payloadCartorial = $request->data();
+
+                return Http::response(['id_cartorial_dado' => 501]);
+            }
+
+            if ($request->method() === 'POST' && str_contains($request->url(), 'proprietarios/internos/alterarStatus')) {
+                $orden[] = 'alterar_status';
+
+                return Http::response(['status' => 'Usuário desativado']);
+            }
+
+            if ($request->method() === 'GET' && str_contains($request->url(), 'proprietarios/internos')) {
+                return Http::response(['usuario' => ['id' => 77, 'email' => 'ana.silva@empresa.com.br', 'deleted_at' => null]]);
+            }
+
+            return Http::response(null, 404);
+        });
+
+        $result = $this->adagio()->disableUser($account, [
+            'motivo_suspension_gestor' => 2,
+            'inicio_suspension_gestor' => '2026-12-15T00:00:00+00:00',
+            'fin_suspension_gestor' => '2026-12-21T00:00:00+00:00',
+        ]);
+
+        $this->assertTrue($result->success, $result->mensaje ?? '');
+        $this->assertSame(['actualizar_cartorial', 'alterar_status'], $orden);
+        $this->assertSame(3, $payloadCartorial['colaborador_situacao_empresa'] ?? null);
+        $this->assertSame('2026-12-15', $payloadCartorial['colaborador_afastamento_data_inicial'] ?? null);
+        $this->assertSame('2026-12-21', $payloadCartorial['colaborador_afastamento_data_final'] ?? null);
+    }
+
+    public function test_reactivate_user_limpia_las_fechas_de_afastamiento(): void
+    {
+        $account = $this->makeAccount('adagio', [
+            'email' => 'a@b.com',
+            'password' => 'secret',
+            'dominio' => 'empresa.com.br',
+        ], apiUrl: 'https://adagio.test/api');
+        $account->forceFill([
+            'external_account_id' => '77',
+            'credencial_usuario' => 'ana.silva',
+            'meta' => ['id_cartorial_dado' => '501'],
+        ])->save();
+        $account->load('user', 'subsystem');
+
+        $payloadCartorial = null;
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) use (&$payloadCartorial) {
+            if (str_contains($request->url(), 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token']);
+            }
+
+            if ($request->method() === 'PUT' && str_ends_with($request->url(), 'proprietarios/internos/501')) {
+                $payloadCartorial = $request->data();
+
+                return Http::response(['id_cartorial_dado' => 501]);
+            }
+
+            if ($request->method() === 'POST' && str_contains($request->url(), 'proprietarios/internos/alterarStatus')) {
+                return Http::response(['status' => 'Usuário ativado']);
+            }
+
+            if ($request->method() === 'GET' && str_contains($request->url(), 'proprietarios/internos')) {
+                return Http::response(['usuario' => ['id' => 77, 'email' => 'ana.silva@empresa.com.br', 'deleted_at' => null]]);
+            }
+
+            return Http::response(null, 404);
+        });
+
+        $result = $this->adagio()->reactivateUser($account);
+
+        $this->assertTrue($result->success, $result->mensaje ?? '');
+        $this->assertSame(1, $payloadCartorial['colaborador_situacao_empresa'] ?? null);
+        $this->assertArrayHasKey('colaborador_afastamento_data_inicial', $payloadCartorial);
+        $this->assertArrayHasKey('colaborador_afastamento_data_final', $payloadCartorial);
+        $this->assertNull($payloadCartorial['colaborador_afastamento_data_inicial']);
+        $this->assertNull($payloadCartorial['colaborador_afastamento_data_final']);
+    }
+
+    public function test_reactivate_user_activa_aunque_el_cartorial_ya_no_exista(): void
+    {
+        $account = $this->makeAccount('adagio', [
+            'email' => 'a@b.com',
+            'password' => 'secret',
+            'dominio' => 'empresa.com.br',
+        ], apiUrl: 'https://adagio.test/api');
+        $account->forceFill([
+            'external_account_id' => '77',
+            'credencial_usuario' => 'ana.silva',
+            'meta' => ['id_cartorial_dado' => '501'],
+        ])->save();
+        $account->load('user', 'subsystem');
+
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token']);
+            }
+
+            if ($request->method() === 'PUT' && str_ends_with($request->url(), 'proprietarios/internos/501')) {
+                return Http::response(['msg' => 'Cartorial não encontrado!'], 404);
+            }
+
+            if ($request->method() === 'POST' && str_contains($request->url(), 'proprietarios/internos/alterarStatus')) {
+                return Http::response(['status' => 'Usuário ativado']);
+            }
+
+            if ($request->method() === 'GET' && str_contains($request->url(), 'proprietarios/internos')) {
+                return Http::response(['usuario' => ['id' => 77, 'email' => 'ana.silva@empresa.com.br', 'deleted_at' => null]]);
+            }
+
+            return Http::response(null, 404);
+        });
+
+        $result = $this->adagio()->reactivateUser($account);
+
+        $this->assertTrue($result->success, $result->mensaje ?? '');
+        $this->assertSame('activo', $result->estado);
+        $this->assertArrayHasKey('cartorial_actualizar', $result->raw);
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+            && str_contains($request->url(), 'proprietarios/internos/alterarStatus'));
     }
 
     public function test_traduce_rotulos_de_vinculo_y_uf_a_los_ids_de_adagio(): void

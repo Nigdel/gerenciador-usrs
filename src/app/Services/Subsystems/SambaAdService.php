@@ -369,12 +369,12 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
         return $this->toggleUserAccountControl($account, disable: true);
     }
 
-    public function reactivateUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function reactivateUser(UserSubsystemAccount $account, array $reactivationData = []): SubsystemOperationResult
     {
         return $this->toggleUserAccountControl($account, disable: false);
     }
 
-    public function disableUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function disableUser(UserSubsystemAccount $account, array $suspensionData = []): SubsystemOperationResult
     {
         return $this->suspendUser($account, []);
     }

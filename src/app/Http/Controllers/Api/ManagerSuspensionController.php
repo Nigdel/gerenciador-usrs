@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\MotivoSuspensionGestor;
 use App\Http\Controllers\Api\Concerns\ConservaLaClaveDeIdempotencia;
 use App\Http\Controllers\Api\Concerns\RespondeErroresDeProvisionado;
 use App\Http\Controllers\Controller;
@@ -13,6 +14,7 @@ use App\Services\GestorUserReactivationService;
 use App\Services\GestorUserSuspensionService;
 use App\Services\ProvisioningOperationService;
 use Illuminate\Http\JsonResponse;
+use ValueError;
 
 class ManagerSuspensionController extends Controller
 {
@@ -32,9 +34,18 @@ class ManagerSuspensionController extends Controller
         return $this->conErroresControlados(function () use ($request): JsonResponse {
             $payload = $request->validated();
             $gestorUser = GestorUser::query()->where('cpf', $payload['cpf'])->firstOrFail();
+
+            try {
+                $motivo = MotivoSuspensionGestor::from($payload['motivo_suspension']);
+            } catch (ValueError) {
+                return response()->json([
+                    'message' => 'Motivo de suspensão inválido.',
+                ], 422);
+            }
+
             $operacion = $this->suspensionService->suspender(
                 $gestorUser,
-                $payload['motivo_suspension'],
+                $motivo,
                 $payload['inicio_suspension'] ?? null,
                 $payload['fin_suspension'] ?? null,
             );

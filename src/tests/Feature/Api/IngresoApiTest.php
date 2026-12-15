@@ -122,7 +122,7 @@ class IngresoApiTest extends TestCase
 
         $cuenta = UserSubsystemAccount::query()->firstOrFail();
         $this->assertSame('900', $cuenta->external_account_id);
-        $this->assertSame('58357', $cuenta->meta['id_cartorial_dado'] ?? null);
+        $this->assertSame('58357', $cuenta->configuracion_adicional['id_cartorial_dado'] ?? null);
 
         $documento = CartorialDocumento::query()->firstOrFail();
         $this->assertSame(5, $documento->tipo);

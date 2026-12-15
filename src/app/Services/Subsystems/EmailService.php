@@ -63,7 +63,7 @@ class EmailService extends BaseSubsystemService implements SubsystemConnectionIn
         return SubsystemOperationResult::ok(estado: 'suspendido', raw: $response->json() ?? []);
     }
 
-    public function reactivateUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function reactivateUser(UserSubsystemAccount $account, array $reactivationData = []): SubsystemOperationResult
     {
         $response = $this->http($account->subsystem)->patch('/mailboxes/'.$account->external_account_id, ['active' => true]);
 
@@ -74,7 +74,7 @@ class EmailService extends BaseSubsystemService implements SubsystemConnectionIn
         return SubsystemOperationResult::ok(estado: 'activo', raw: $response->json() ?? []);
     }
 
-    public function disableUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function disableUser(UserSubsystemAccount $account, array $suspensionData = []): SubsystemOperationResult
     {
         // Deshabilitar, no borrar. Antes hacía DELETE, con lo que la casilla
         // desaparecía de verdad y la baja (Fase 2.6) era irreversible: el

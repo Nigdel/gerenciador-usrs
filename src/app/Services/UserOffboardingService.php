@@ -159,9 +159,11 @@ class UserOffboardingService
      * A diferencia de la baja completa, conserva la cuenta como deshabilitada
      * en vez de marcarla como borrada y no elimina datos de suspensión propios.
      *
+     * @param  array  $suspensionData  datos de la suspensión del gestor
+     *                                 (motivo_suspension_gestor, etc.)
      * @return array{subsistema: ?string, exito: bool, mensaje: ?string, cuenta: ?UserSubsystemAccount}
      */
-    public function suspenderCuentaPorGestor(UserSubsystemAccount $cuenta): array
+    public function suspenderCuentaPorGestor(UserSubsystemAccount $cuenta, array $suspensionData = []): array
     {
         if ($cuenta->estado !== SubsystemAccountStatus::Activo) {
             return $this->resultado($cuenta, true, 'A conta já não estava ativa; o estado atual foi mantido.');
@@ -174,7 +176,7 @@ class UserOffboardingService
         }
 
         try {
-            $resultado = $servicio->disableUser($cuenta);
+            $resultado = $servicio->disableUser($cuenta, $suspensionData);
         } catch (Throwable $exception) {
             report($exception);
 
@@ -200,9 +202,11 @@ class UserOffboardingService
     }
 
     /**
+     * @param  array  $reactivationData  datos de la reactivación del gestor
+     *                                   (colaborador_situacao_empresa, fechas de afastamento...)
      * @return array{subsistema: ?string, exito: bool, mensaje: ?string, cuenta: ?UserSubsystemAccount}
      */
-    public function reactivarCuenta(UserSubsystemAccount $cuenta): array
+    public function reactivarCuenta(UserSubsystemAccount $cuenta, array $reactivationData = []): array
     {
         $subsistema = $cuenta->subsystem;
 
@@ -217,7 +221,7 @@ class UserOffboardingService
         }
 
         try {
-            $resultado = $servicio->reactivateUser($cuenta);
+            $resultado = $servicio->reactivateUser($cuenta, $reactivationData);
         } catch (Throwable $exception) {
             report($exception);
 

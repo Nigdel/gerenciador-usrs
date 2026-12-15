@@ -45,7 +45,7 @@ class DashboardController extends Controller
                 'nombre' => (string) $gestor->nombre_completo,
                 'usuario' => (string) $gestor->usuario,
                 'empresa' => (string) $gestor->empresa,
-                'motivo' => $gestor->motivo_suspension_gestor,
+                'motivo' => $gestor->motivo_suspension_gestor?->etiqueta(),
                 'suspendido_at' => $gestor->suspendido_at?->format('d/m/Y H:i'),
                 'fin' => $gestor->fin_suspension_gestor?->format('d/m/Y'),
                 'url' => route('gestor-users.show', $gestor),

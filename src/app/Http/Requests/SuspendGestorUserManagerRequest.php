@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\MotivoSuspensionGestor;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SuspendGestorUserManagerRequest extends FormRequest
@@ -23,7 +24,7 @@ class SuspendGestorUserManagerRequest extends FormRequest
         }
 
         return [
-            'motivo_suspension_gestor' => ['required', 'string', 'min:5', 'max:500'],
+            'motivo_suspension_gestor' => ['required', 'integer', 'in:'.implode(',', array_map(fn ($c) => $c->value, MotivoSuspensionGestor::cases()))],
             'inicio_suspension_gestor' => ['sometimes', 'nullable', 'date'],
             'fin_suspension_gestor' => $fechaFin,
         ];

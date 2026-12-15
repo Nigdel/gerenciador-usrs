@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\GestorUserStatus;
+use App\Enums\MotivoSuspensionGestor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -39,6 +40,7 @@ class GestorUser extends Model
         'baja_at' => 'datetime',
         'suspendido_at' => 'datetime',
         'fin_suspension_gestor' => 'datetime',
+        'motivo_suspension_gestor' => MotivoSuspensionGestor::class,
     ];
 
     /**

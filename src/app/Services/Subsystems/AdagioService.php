@@ -6,10 +6,12 @@ use App\Contracts\IdentityProviderInterface;
 use App\Contracts\SubsystemConnectionInterface;
 use App\Contracts\UsernameAvailabilityInterface;
 use App\DTO\SubsystemOperationResult;
+use App\Enums\MotivoSuspensionGestor;
 use App\Models\Subsystem;
 use App\Models\UserSubsystemAccount;
 use App\Services\Subsystems\Concerns\UsesKliosApi;
 use App\Support\DominioCorporativo;
+use Carbon\Carbon;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -226,9 +228,10 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             $idCartorialDado = $this->extraerIdCartorialDado($existente);
             $mensaje = 'Usuário já existia no Adagio; a conta foi reutilizada';
             $meta = [];
+            $configuracionAdicional = [];
 
             if ($idCartorialDado !== null) {
-                $meta['id_cartorial_dado'] = $idCartorialDado;
+                $configuracionAdicional['id_cartorial_dado'] = $idCartorialDado;
             } elseif ($crearCartorial) {
                 // Decisión confirmada: si el usuario ya existe en Adagio sin cartorial,
                 // no se intenta crear automáticamente; el proceso queda manual.
@@ -241,6 +244,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
                 estado: 'activo',
                 mensaje: $mensaje,
                 raw: $existente,
+                configuracionAdicional: $configuracionAdicional,
                 meta: $meta,
             );
         }
@@ -306,6 +310,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         $creado = $response->json('usuario') ?? $response->json() ?? [];
         $externalAccountId = isset($creado['id']) ? (string) $creado['id'] : null;
         $meta = [];
+        $configuracionAdicional = [];
 
         if ($crearCartorial) {
             // La respuesta del alta no siempre incluye el cartorial recién
@@ -318,7 +323,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
                 ?? $this->extraerIdCartorialDado($creado);
 
             if ($idCartorialDado !== null) {
-                $meta['id_cartorial_dado'] = $idCartorialDado;
+                $configuracionAdicional['id_cartorial_dado'] = $idCartorialDado;
             }
 
             if ($externalAccountId === null && filled($usuarioConsultado['id'] ?? null)) {
@@ -333,6 +338,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             // La contraseña autogenerada por Adagio viaja en $raw['password'];
             // el llamador decide qué hacer con ella (ej. notificar al usuario).
             raw: $creado,
+            configuracionAdicional: $configuracionAdicional,
             meta: $meta,
         );
     }
@@ -342,9 +348,65 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         return $this->desactivarConCartorial($account, $suspensionData);
     }
 
-    public function reactivateUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function reactivateUser(UserSubsystemAccount $account, array $reactivationData = []): SubsystemOperationResult
     {
-        return $this->cambiarEstado($account, [], activar: true);
+        // Al reactivar un gestor suspendido, restaurar colaborador_situacao_empresa
+        // a 1 (ativo) y limpiar las fechas de afastamiento. El cartorial puede
+        // faltar (Adagio lo elimina al desactivar al propietario), así que un
+        // fallo aquí no debe impedir la reactivación del propietario.
+        $falloCartorial = null;
+        $idCartorialDado = $this->resolverIdCartorialDado($account);
+
+        if ($idCartorialDado !== null) {
+            try {
+                $cartorialService = app(CartorialService::class);
+                $dataCartorial = $reactivationData !== [] ? $reactivationData : [
+                    'colaborador_situacao_empresa' => 1,
+                    'colaborador_afastamento_data_inicial' => null,
+                    'colaborador_afastamento_data_final' => null,
+                ];
+
+                $resultadoCartorial = $cartorialService->actualizarCartorial(
+                    $idCartorialDado,
+                    $dataCartorial,
+                    $account->subsystem,
+                );
+
+                if (! $resultadoCartorial->success) {
+                    $falloCartorial = [
+                        'cartorial_actualizar' => [
+                            'success' => false,
+                            'mensaje' => $resultadoCartorial->mensaje,
+                            'raw' => $resultadoCartorial->raw,
+                        ],
+                    ];
+                }
+            } catch (\Throwable $exception) {
+                $falloCartorial = [
+                    'cartorial' => [
+                        'success' => false,
+                        'mensaje' => $exception->getMessage(),
+                    ],
+                ];
+            }
+        }
+
+        $resultado = $this->cambiarEstado($account, [], activar: true);
+
+        if ($falloCartorial !== null) {
+            return new SubsystemOperationResult(
+                $resultado->success,
+                $resultado->credencialUsuario,
+                $resultado->externalAccountId,
+                $resultado->estado,
+                $resultado->mensaje,
+                array_merge($resultado->raw, $falloCartorial),
+                $resultado->configuracionAdicional,
+                $resultado->meta,
+            );
+        }
+
+        return $resultado;
     }
 
     private function cambiarEstado(UserSubsystemAccount $account, array $data, bool $activar): SubsystemOperationResult
@@ -385,7 +447,17 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             $status = $response->json('status');
 
             if ($status === 'Opção não permitida') {
-                return SubsystemOperationResult::fail('Adagio: Opção não permitida', $response->json() ?? []);
+                // El usuario ya está en el estado solicitado en Adagio:
+                // "Opção não permitida" al desactivar significa que ya está
+                // desactivado; al activar, que ya está activo. Es idempotente:
+                // no hay nada que hacer, la operación se dio por buena.
+                return SubsystemOperationResult::ok(
+                    estado: $activar ? 'activo' : 'suspendido',
+                    mensaje: $activar
+                        ? 'O usuário já estava ativo no Adagio'
+                        : 'O usuário já estava desativado no Adagio',
+                    raw: $response->json() ?? [],
+                );
             }
 
             $estadoInterno = match ($status) {
@@ -439,13 +511,29 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         ]);
     }
 
-    public function disableUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function disableUser(UserSubsystemAccount $account, array $suspensionData = []): SubsystemOperationResult
     {
-        return $this->desactivarConCartorial($account, []);
+        $motivo = $suspensionData['motivo_suspension_gestor'] ?? null;
+
+        return $this->desactivarConCartorial($account, $suspensionData, $motivo);
     }
 
-    private function desactivarConCartorial(UserSubsystemAccount $account, array $data): SubsystemOperationResult
-    {
+    /**
+     * Actúa sobre el cartorial de Adagio según el motivo de suspensión del gestor.
+     *
+     * - Desligamento (4): inactiva el cartorial (comportamiento previo).
+     * - Atestado (1): actualiza colaborador_situacao_empresa = 2.
+     * - Ferias (2): actualiza colaborador_situacao_empresa = 3.
+     * - Afastamento (3): actualiza colaborador_situacao_empresa = 4.
+     *
+     * Cualquier otro motivo (o null) deja el cartorial tal cual y solo cambia
+     * el estado del propietario.
+     */
+    private function desactivarConCartorial(
+        UserSubsystemAccount $account,
+        array $data,
+        ?int $motivoSuspensionGestor = null,
+    ): SubsystemOperationResult {
         $falloCartorial = null;
         $idCartorialDado = $this->resolverIdCartorialDado($account);
 
@@ -453,25 +541,75 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             try {
                 $cartorialService = app(CartorialService::class);
                 $usuarioId = $account->external_account_id ?: $account->user?->id;
-                $resultadoCartorial = $cartorialService->inactivarCartorial(
-                    $idCartorialDado,
-                    $usuarioId,
-                    $data['motivo'] ?? null,
-                    $account->subsystem,
-                );
 
-                if (! $resultadoCartorial->success) {
-                    $falloCartorial = [
-                        'cartorial_inactivar' => [
-                            'success' => false,
-                            'mensaje' => $resultadoCartorial->mensaje,
-                            'raw' => $resultadoCartorial->raw,
-                        ],
-                    ];
+                // Sin motivo (null) o Desligamento (4): inactivar el cartorial
+                // por completo (comportamiento previo).
+                if ($motivoSuspensionGestor === null
+                    || $motivoSuspensionGestor === MotivoSuspensionGestor::Desligamento->value) {
+                    $resultadoCartorial = $cartorialService->inactivarCartorial(
+                        $idCartorialDado,
+                        $usuarioId,
+                        $data['motivo'] ?? null,
+                        $account->subsystem,
+                    );
+
+                    if (! $resultadoCartorial->success) {
+                        $falloCartorial = [
+                            'cartorial_inactivar' => [
+                                'success' => false,
+                                'mensaje' => $resultadoCartorial->mensaje,
+                                'raw' => $resultadoCartorial->raw,
+                            ],
+                        ];
+                    }
+
+                } else {
+                    // Los demás motivos: actualizar colaborador_situacao_empresa
+                    // y, cuando correspondan, las fechas de afastamento.
+                    $situacao = match ($motivoSuspensionGestor) {
+                        MotivoSuspensionGestor::Atestado->value => 2,
+                        MotivoSuspensionGestor::Ferias->value => 3,
+                        MotivoSuspensionGestor::Afastamento->value => 4,
+                        default => null,
+                    };
+
+                    if ($situacao !== null) {
+                        $dataCartorial = [
+                            'colaborador_situacao_empresa' => $situacao,
+                        ];
+
+                        if (filled($data['inicio_suspension_gestor'] ?? null)) {
+                            $dataCartorial['colaborador_afastamento_data_inicial'] = Carbon::parse(
+                                $data['inicio_suspension_gestor']
+                            )->format('Y-m-d');
+                        }
+
+                        if (filled($data['fin_suspension_gestor'] ?? null)) {
+                            $dataCartorial['colaborador_afastamento_data_final'] = Carbon::parse(
+                                $data['fin_suspension_gestor']
+                            )->format('Y-m-d');
+                        }
+
+                        $resultadoCartorial = $cartorialService->actualizarCartorial(
+                            $idCartorialDado,
+                            $dataCartorial,
+                            $account->subsystem,
+                        );
+
+                        if (! $resultadoCartorial->success) {
+                            $falloCartorial = [
+                                'cartorial_actualizar' => [
+                                    'success' => false,
+                                    'mensaje' => $resultadoCartorial->mensaje,
+                                    'raw' => $resultadoCartorial->raw,
+                                ],
+                            ];
+                        }
+                    }
                 }
             } catch (\Throwable $exception) {
                 $falloCartorial = [
-                    'cartorial_inactivar' => [
+                    'cartorial' => [
                         'success' => false,
                         'mensaje' => $exception->getMessage(),
                     ],
@@ -825,9 +963,14 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
     public function resolverIdCartorialDado(UserSubsystemAccount $account): ?string
     {
         $meta = $account->meta ?? [];
+        $config = $account->configuracion_adicional ?? [];
 
         if (filled($meta['id_cartorial_dado'] ?? null)) {
             return (string) $meta['id_cartorial_dado'];
+        }
+
+        if (filled($config['id_cartorial_dado'] ?? null)) {
+            return (string) $config['id_cartorial_dado'];
         }
 
         $documento = $this->limpiarDocumento((string) ($account->user?->cpf ?? ''));

@@ -25,9 +25,9 @@ interface SubsystemServiceInterface
 
     public function suspendUser(UserSubsystemAccount $account, array $suspensionData): SubsystemOperationResult;
 
-    public function reactivateUser(UserSubsystemAccount $account): SubsystemOperationResult;
+    public function reactivateUser(UserSubsystemAccount $account, array $reactivationData = []): SubsystemOperationResult;
 
-    public function disableUser(UserSubsystemAccount $account): SubsystemOperationResult;
+    public function disableUser(UserSubsystemAccount $account, array $suspensionData = []): SubsystemOperationResult;
 
     public function supportsDeleteUser(): bool;
 

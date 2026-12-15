@@ -364,12 +364,12 @@ class FakeAdagioForImport implements IdentityProviderInterface, SubsystemService
         return SubsystemOperationResult::fail('El fake no suspende usuarios');
     }
 
-    public function reactivateUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function reactivateUser(UserSubsystemAccount $account, array $reactivationData = []): SubsystemOperationResult
     {
         return SubsystemOperationResult::fail('El fake no reactiva usuarios');
     }
 
-    public function disableUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function disableUser(UserSubsystemAccount $account, array $suspensionData = []): SubsystemOperationResult
     {
         return SubsystemOperationResult::fail('El fake no deshabilita usuarios');
     }

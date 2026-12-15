@@ -234,7 +234,7 @@ class GestorUserListingTest extends TestCase
         $this->usuario([
             'nombre_completo' => 'Ana Silva',
             'estado' => 'suspendido',
-            'motivo_suspension_gestor' => 'Atestado médico',
+            'motivo_suspension_gestor' => 1,
             'suspendido_at' => '2026-10-26 13:23:26',
             'fin_suspension_gestor' => '2026-10-27',
         ]);
@@ -242,7 +242,7 @@ class GestorUserListingTest extends TestCase
         $this->get(route('gestor-users.index'))
             ->assertOk()
             ->assertSee('Suspenso')
-            ->assertSee('Atestado médico')
+            ->assertSee('Atestado')
             ->assertSee('26/10/2026')
             ->assertSee('27/10/2026');
     }

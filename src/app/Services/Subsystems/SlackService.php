@@ -68,7 +68,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
         return $this->disableUser($account);
     }
 
-    public function reactivateUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function reactivateUser(UserSubsystemAccount $account, array $reactivationData = []): SubsystemOperationResult
     {
         $response = $this->http($account->subsystem)->patch('/scim/v1/Users/'.$account->external_account_id, [
             'Operations' => [['op' => 'replace', 'path' => 'active', 'value' => true]],
@@ -81,7 +81,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
         return SubsystemOperationResult::ok(estado: 'activo', raw: $response->json() ?? []);
     }
 
-    public function disableUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function disableUser(UserSubsystemAccount $account, array $suspensionData = []): SubsystemOperationResult
     {
         if (empty($account->external_account_id)) {
             return SubsystemOperationResult::ok(estado: 'deshabilitado', mensaje: 'Sem conta SCIM associada; nada para desabilitar no Slack');

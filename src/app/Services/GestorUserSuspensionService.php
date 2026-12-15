@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\GestorUserStatus;
+use App\Enums\MotivoSuspensionGestor;
 use App\Enums\OperationType;
 use App\Enums\SubsystemAccountStatus;
 use App\Exceptions\ProvisioningException;
@@ -20,7 +21,7 @@ class GestorUserSuspensionService
 
     public function suspender(
         GestorUser $gestorUser,
-        string $motivo,
+        MotivoSuspensionGestor $motivo,
         ?string $inicio = null,
         ?string $fin = null,
     ): ProvisioningOperation {
@@ -55,7 +56,7 @@ class GestorUserSuspensionService
                 $usuario,
                 $cuentas,
                 [
-                    'motivo_suspension_gestor' => $motivo,
+                    'motivo_suspension_gestor' => $motivo->value,
                     'inicio_suspension_gestor' => $inicioSuspension->toIso8601String(),
                     'fin_suspension_gestor' => $finSuspension?->toIso8601String(),
                     'suspension_programada' => $programada,
@@ -73,7 +74,7 @@ class GestorUserSuspensionService
             'nombre_completo' => $gestorUser->nombre_completo,
             'operacion_id' => $operacion->uuid,
             'cuentas' => $operacion->cuentas()->pluck('subsistema')->all(),
-            'motivo_suspension_gestor' => $motivo,
+            'motivo_suspension_gestor' => $motivo->value,
             'inicio_suspension_gestor' => $inicioSuspension->toIso8601String(),
             'fin_suspension_gestor' => $finSuspension?->toIso8601String(),
         ]);

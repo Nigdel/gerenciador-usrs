@@ -240,7 +240,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
         <p class="mt-2 text-sm text-[#68756d]">Suspensão sem data de fim: não será reativada automaticamente.</p>
         @endif
         @if ($gestorUser->motivo_suspension_gestor)
-        <p class="mt-2 text-sm text-[#68756d]">Motivo: {{ $gestorUser->motivo_suspension_gestor }}</p>
+        <p class="mt-2 text-sm text-[#68756d]">Motivo: {{ $gestorUser->motivo_suspension_gestor?->etiqueta() }}</p>
         @endif
     </div>
     @endif
@@ -630,7 +630,14 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
                 @csrf
                 <p class="mb-4 text-sm text-[#68756d]">As contas ativas serão capturadas agora e desabilitadas ao chegar a data de início (hoje por padrão). Essa seleção será salva para reativar apenas essas mesmas contas.</p>
                 <label class="{{ $label }}" for="motivo_suspension_gestor">Motivo</label>
-                <input id="motivo_suspension_gestor" class="{{ $input }}" name="motivo_suspension_gestor" type="text" minlength="5" maxlength="500" required value="{{ old('motivo_suspension_gestor') }}">
+                <select id="motivo_suspension_gestor" class="{{ $input }}" name="motivo_suspension_gestor" required>
+                    <option value="">Selecione o motivo</option>
+                    @foreach (App\Enums\MotivoSuspensionGestor::cases() as $motivo)
+                        <option value="{{ $motivo->value }}" {{ old('motivo_suspension_gestor', $gestorUser->motivo_suspension_gestor?->value) == $motivo->value ? 'selected' : '' }}>
+                            {{ $motivo->etiqueta() }}
+                        </option>
+                    @endforeach
+                </select>
                 @error('motivo_suspension_gestor')<small class="{{ $err }}">{{ $message }}</small>@enderror
                 <div class="mt-4 grid gap-4 sm:grid-cols-2">
                     <div>

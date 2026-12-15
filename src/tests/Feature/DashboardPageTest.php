@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\MotivoSuspensionGestor;
 use App\Models\GestorUser;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,7 +49,7 @@ class DashboardPageTest extends TestCase
             'password_general' => 'secreto123',
             'empresa' => 'Klios',
             'estado' => 'suspendido',
-            'motivo_suspension_gestor' => 'Atestado',
+            'motivo_suspension_gestor' => MotivoSuspensionGestor::Atestado->value,
             'suspendido_at' => '2026-10-26 13:23:26',
             'fin_suspension_gestor' => '2026-10-27',
         ]);
@@ -75,7 +76,7 @@ class DashboardPageTest extends TestCase
             'password_general' => 'secreto123',
             'empresa' => 'Klios',
             'estado' => 'suspendido',
-            'motivo_suspension_gestor' => 'Atestado',
+            'motivo_suspension_gestor' => MotivoSuspensionGestor::Atestado->value,
         ]);
 
         $response = $this->actingAs(User::factory()->operador()->create())

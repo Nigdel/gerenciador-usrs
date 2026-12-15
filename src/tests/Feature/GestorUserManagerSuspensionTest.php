@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\GestorUserStatus;
+use App\Enums\MotivoSuspensionGestor;
 use App\Enums\OperationAccountStatus;
 use App\Enums\OperationStatus;
 use App\Enums\SubsystemAccountStatus;
@@ -92,12 +93,12 @@ class GestorUserManagerSuspensionTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
 
         $this->post(route('gestor-users.suspend-manager', $gestorUser), [
-            'motivo_suspension_gestor' => 'Ausencia temporal',
+            'motivo_suspension_gestor' => MotivoSuspensionGestor::Atestado->value,
             'fin_suspension_gestor' => now()->addMonth()->toDateString(),
         ])->assertRedirect(route('gestor-users.show', $gestorUser));
 
         $this->assertSame(GestorUserStatus::Suspendido, $gestorUser->fresh()->estado);
-        $this->assertSame('Ausencia temporal', $gestorUser->fresh()->motivo_suspension_gestor);
+        $this->assertSame(MotivoSuspensionGestor::Atestado, $gestorUser->fresh()->motivo_suspension_gestor);
         $this->assertSame(now()->addMonth()->toDateString(), $gestorUser->fresh()->fin_suspension_gestor->toDateString());
         $this->assertSame(3, $gestorUser->cuentasSuspendidasPorGestor()->count());
         $this->assertSame(
@@ -153,7 +154,7 @@ class GestorUserManagerSuspensionTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
 
         $this->post(route('gestor-users.suspend-manager', $gestorUser), [
-            'motivo_suspension_gestor' => 'Ausencia temporal',
+            'motivo_suspension_gestor' => MotivoSuspensionGestor::Atestado->value,
         ])->assertRedirect(route('gestor-users.show', $gestorUser));
 
         $this->assertSame(GestorUserStatus::Activo, $gestorUser->fresh()->estado);
@@ -181,7 +182,7 @@ class GestorUserManagerSuspensionTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
 
         $this->post(route('gestor-users.suspend-manager', $gestorUser), [
-            'motivo_suspension_gestor' => 'Ausencia temporal',
+            'motivo_suspension_gestor' => MotivoSuspensionGestor::Atestado->value,
         ])->assertRedirect(route('gestor-users.show', $gestorUser));
 
         $this->assertSame(GestorUserStatus::Suspendido, $gestorUser->fresh()->estado);
@@ -200,7 +201,7 @@ class GestorUserManagerSuspensionTest extends TestCase
 
         $this->actingAs(User::factory()->operador()->create());
         $this->post(route('gestor-users.suspend-manager', $gestorUser), [
-            'motivo_suspension_gestor' => 'Ausencia temporal',
+            'motivo_suspension_gestor' => MotivoSuspensionGestor::Atestado->value,
         ])->assertForbidden();
 
         $this->actingAs(User::factory()->admin()->create());
@@ -214,7 +215,7 @@ class GestorUserManagerSuspensionTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
 
         $this->post(route('gestor-users.suspend-manager', $gestorUser), [
-            'motivo_suspension_gestor' => 'Ausencia temporal',
+            'motivo_suspension_gestor' => MotivoSuspensionGestor::Atestado->value,
             'fin_suspension_gestor' => now()->subDay()->toDateString(),
         ])->assertSessionHasErrors('fin_suspension_gestor');
 
@@ -247,7 +248,7 @@ class GestorUserManagerSuspensionTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
 
         $this->post(route('gestor-users.suspend-manager', $gestorUser), [
-            'motivo_suspension_gestor' => 'Ausencia temporal',
+            'motivo_suspension_gestor' => MotivoSuspensionGestor::Atestado->value,
             'inicio_suspension_gestor' => '2026-10-31',
             'fin_suspension_gestor' => '2026-11-05',
         ])->assertRedirect(route('gestor-users.show', $gestorUser));
@@ -266,7 +267,7 @@ class GestorUserManagerSuspensionTest extends TestCase
         $this->actingAs(User::factory()->admin()->create());
 
         $this->post(route('gestor-users.suspend-manager', $gestorUser), [
-            'motivo_suspension_gestor' => 'Ausencia temporal',
+            'motivo_suspension_gestor' => MotivoSuspensionGestor::Atestado->value,
             'inicio_suspension_gestor' => now()->addDays(10)->toDateString(),
             'fin_suspension_gestor' => now()->addDays(5)->toDateString(),
         ])->assertSessionHasErrors('fin_suspension_gestor');

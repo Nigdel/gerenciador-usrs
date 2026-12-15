@@ -112,7 +112,14 @@ class ProcessOperationAccount implements ShouldQueue
             OperationType::Suspension => $this->suspender($fila, $suspension),
             OperationType::SuspensionGestor => $this->sobreLaCuentaDeGestor(
                 $fila,
-                fn (UserSubsystemAccount $cuenta) => $offboarding->suspenderCuentaPorGestor($cuenta),
+                fn (UserSubsystemAccount $cuenta) => $offboarding->suspenderCuentaPorGestor(
+                    $cuenta,
+                    [
+                        'motivo_suspension_gestor' => $operacion->payload['motivo_suspension_gestor'] ?? null,
+                        'inicio_suspension_gestor' => $operacion->payload['inicio_suspension_gestor'] ?? null,
+                        'fin_suspension_gestor' => $operacion->payload['fin_suspension_gestor'] ?? null,
+                    ],
+                ),
             ),
             OperationType::Baja => $this->sobreLaCuenta(
                 $fila,
@@ -124,7 +131,14 @@ class ProcessOperationAccount implements ShouldQueue
             ),
             OperationType::ReactivacionGestor => $this->sobreLaCuentaDeGestor(
                 $fila,
-                fn (UserSubsystemAccount $cuenta) => $offboarding->reactivarCuenta($cuenta),
+                fn (UserSubsystemAccount $cuenta) => $offboarding->reactivarCuenta(
+                    $cuenta,
+                    [
+                        'colaborador_situacao_empresa' => 1,
+                        'colaborador_afastamento_data_inicial' => null,
+                        'colaborador_afastamento_data_final' => null,
+                    ],
+                ),
             ),
             OperationType::Sincronizacion => $this->sobreLaCuenta(
                 $fila,

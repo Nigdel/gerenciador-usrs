@@ -546,7 +546,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         return SubsystemOperationResult::ok(estado: 'suspendido');
     }
 
-    public function reactivateUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function reactivateUser(UserSubsystemAccount $account, array $reactivationData = []): SubsystemOperationResult
     {
         $response = $this->http($account->subsystem, $account->user->empresa ?? null)->patch('/v1.0/users/'.$account->external_account_id, [
             'accountEnabled' => true,
@@ -559,7 +559,7 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
         return SubsystemOperationResult::ok(estado: 'activo');
     }
 
-    public function disableUser(UserSubsystemAccount $account): SubsystemOperationResult
+    public function disableUser(UserSubsystemAccount $account, array $suspensionData = []): SubsystemOperationResult
     {
         $response = $this->http($account->subsystem, $account->user->empresa ?? null)->patch('/v1.0/users/'.$account->external_account_id, [
             'accountEnabled' => false,
