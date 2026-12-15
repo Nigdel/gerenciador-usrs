@@ -32,6 +32,17 @@ class CartorialService
 {
     use UsesKliosApi;
 
+    /**
+     * Grupo del cartorial según el contexto del alta (`cartorial.grupo_id`):
+     * contexto 64 (klios) → 1818, contexto 72 (federal) → 88.
+     *
+     * @var array<string, int>
+     */
+    private const GRUPO_POR_CONTEXTO = [
+        '64' => 1818,
+        '72' => 88,
+    ];
+
     public function testConnection(Subsystem $subsystem): SubsystemOperationResult
     {
         Cache::forget($this->kliosTokenCacheKey($subsystem));
@@ -82,7 +93,17 @@ class CartorialService
             $payload['cartorial']['cpf_condutor'] = $this->limpiarDocumento((string) $payload['cartorial']['cpf_condutor']);
         }
 
-        $payload = $this->sinNulos($payload);
+        $grupoId = self::GRUPO_POR_CONTEXTO[(string) ($payload['contexto_id'] ?? '')] ?? null;
+
+        if ($grupoId !== null) {
+            $payload['cartorial']['grupo_id'] = $grupoId;
+        }
+
+        // Ni la raíz ni el cartorial anidado envían nulls o vacíos a Adagio:
+        // las claves sin valor simplemente se omiten.
+        $payload['cartorial'] = $this->sinNulosNiVacios((array) ($payload['cartorial'] ?? []));
+
+        $payload = $this->sinNulosNiVacios($payload);
 
         $result = $this->ejecutar($subsystem, 'POST', 'proprietarios/internos', $payload, 'crear cartorial');
 

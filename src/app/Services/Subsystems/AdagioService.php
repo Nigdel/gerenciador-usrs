@@ -52,6 +52,16 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
     ];
 
     /**
+     * Grupo del cartorial según la entidad del alta (`cartorial.grupo_id`).
+     *
+     * @var array<string, int>
+     */
+    private const GRUPO_POR_ENTIDAD = [
+        'klios' => 1818,
+        'federal' => 88,
+    ];
+
+    /**
      * Códigos que espera Adagio para `cartorial.vinculo`.
      *
      * Las claves están normalizadas (sin acentos y en mayúsculas) para poder
@@ -272,6 +282,10 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
                 $cartorial['email'] = (string) $userData['email_personal'];
             }
 
+            // El grupo es fijo por entidad (klios 1818, federal 88), siempre
+            // entero; se impone sobre lo que pueda venir en el manifiesto.
+            $cartorial['grupo_id'] = $this->resolverGrupoId($userData, $subsystem);
+
             $faltantes = $this->camposFaltantesCartorial($cartorial);
 
             if ($faltantes !== []) {
@@ -279,6 +293,10 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
                     'Faltam campos obrigatórios do cartorial: '.implode(', ', $faltantes),
                 );
             }
+
+            // Los opcionales sin valor (null, '' o solo espacios) no viajan:
+            // Adagio los rechaza y basta con omitir la clave.
+            $cartorial = $this->sinNulosNiVacios($cartorial);
         }
 
         $payload = [
@@ -291,7 +309,11 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         if ($crearCartorial) {
             $payload['enviar_cartorial'] = (bool) ($userData['enviar_cartorial'] ?? true);
             $payload['cartorial'] = $cartorial;
+        }
 
+        $payload = $this->sinNulosNiVacios($payload);
+
+        if ($crearCartorial) {
             $response = $this->kliosRequest(
                 $subsystem,
                 'POST',
@@ -350,10 +372,18 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
     public function reactivateUser(UserSubsystemAccount $account, array $reactivationData = []): SubsystemOperationResult
     {
-        // Al reactivar un gestor suspendido, restaurar colaborador_situacao_empresa
-        // a 1 (ativo) y limpiar las fechas de afastamiento. El cartorial puede
-        // faltar (Adagio lo elimina al desactivar al propietario), así que un
-        // fallo aquí no debe impedir la reactivación del propietario.
+        /*
+         * TODO(cartorial): al reactivar un gestor suspendido había que restaurar
+         * colaborador_situacao_empresa a 1 (ativo) y limpiar las fechas de
+         * afastamiento. Está comentado hasta que Adagio corrija su API
+         * (alterarStatus status=0 borra el cartorial y status=1 no lo restaura,
+         * así que el PUT posterior devuelve 404 "Cartorial não encontrado!").
+         *
+         * Al reactivar un gestor suspendido, restaurar colaborador_situacao_empresa
+         * a 1 (ativo) y limpiar las fechas de afastamiento. El cartorial puede
+         * faltar (Adagio lo elimina al desactivar al propietario), así que un
+         * fallo aquí no debe impedir la reactivación del propietario.
+         *
         $falloCartorial = null;
         $idCartorialDado = $this->resolverIdCartorialDado($account);
 
@@ -407,6 +437,9 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         }
 
         return $resultado;
+         */
+
+        return $this->cambiarEstado($account, [], activar: true);
     }
 
     private function cambiarEstado(UserSubsystemAccount $account, array $data, bool $activar): SubsystemOperationResult
@@ -522,12 +555,13 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
      * Actúa sobre el cartorial de Adagio según el motivo de suspensión del gestor.
      *
      * - Desligamento (4): inactiva el cartorial (comportamiento previo).
-     * - Atestado (1): actualiza colaborador_situacao_empresa = 2.
-     * - Ferias (2): actualiza colaborador_situacao_empresa = 3.
-     * - Afastamento (3): actualiza colaborador_situacao_empresa = 4.
+     * - Atestado (1): actualiza colaborador_situacao_empresa = 2. (Comentado, ver TODO en el cuerpo)
+     * - Ferias (2): actualiza colaborador_situacao_empresa = 3. (Comentado, ver TODO en el cuerpo)
+     * - Afastamento (3): actualiza colaborador_situacao_empresa = 4. (Comentado, ver TODO en el cuerpo)
      *
      * Cualquier otro motivo (o null) deja el cartorial tal cual y solo cambia
-     * el estado del propietario.
+     * el estado del propietario. Con los motivos temporales comentados, en
+     * la práctica también solo cambia el estado del propietario.
      */
     private function desactivarConCartorial(
         UserSubsystemAccount $account,
@@ -564,6 +598,17 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
                     }
 
                 } else {
+                    /*
+                     * TODO(cartorial): los demás motivos actualizaban
+                     * colaborador_situacao_empresa y las fechas de afastamento
+                     * antes de desactivar al propietario. Está comentado hasta
+                     * que Adagio corrija su API (alterarStatus status=0 borra el
+                     * cartorial y status=1 no lo restaura, así que en la siguiente
+                     * suspensión/reactivación el PUT devuelve 404
+                     * "Cartorial não encontrado!"). Al descomentar, verificar que
+                     * el import Carbon\Carbon sigue presente (Pint puede quitarlo
+                     * mientras el código esté comentado).
+                     *
                     // Los demás motivos: actualizar colaborador_situacao_empresa
                     // y, cuando correspondan, las fechas de afastamento.
                     $situacao = match ($motivoSuspensionGestor) {
@@ -606,6 +651,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
                             ];
                         }
                     }
+                     */
                 }
             } catch (\Throwable $exception) {
                 $falloCartorial = [
@@ -996,7 +1042,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         return preg_replace('/\D/', '', $documento) ?? '';
     }
 
-    private function resolverContextoId(array $userData, Subsystem $subsystem): string
+    private function resolverEntidad(array $userData, Subsystem $subsystem): string
     {
         $entidad = strtolower((string) ($userData['entidad'] ?? $subsystem->api_config['entidad_default'] ?? ''));
 
@@ -1007,7 +1053,17 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             );
         }
 
-        return self::ENTIDAD_CONTEXTO[$entidad];
+        return $entidad;
+    }
+
+    private function resolverContextoId(array $userData, Subsystem $subsystem): string
+    {
+        return self::ENTIDAD_CONTEXTO[$this->resolverEntidad($userData, $subsystem)];
+    }
+
+    private function resolverGrupoId(array $userData, Subsystem $subsystem): int
+    {
+        return self::GRUPO_POR_ENTIDAD[$this->resolverEntidad($userData, $subsystem)];
     }
 
     private function resolveSubsystem(): Subsystem

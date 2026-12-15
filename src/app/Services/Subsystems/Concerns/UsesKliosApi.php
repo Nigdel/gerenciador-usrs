@@ -135,6 +135,23 @@ trait UsesKliosApi
         return "adagio:token:{$subsystem->id}";
     }
 
+    /**
+     * Quita las claves con valor null o string vacío (solo espacios incluidos).
+     *
+     * Adagio/Cartorial rechaza campos vacíos en el alta; las claves ausentes
+     * simplemente no se envían. Se conservan false, 0 y '0'.
+     *
+     * @param  array<string, mixed>  $datos
+     * @return array<string, mixed>
+     */
+    protected function sinNulosNiVacios(array $datos): array
+    {
+        return array_filter(
+            $datos,
+            fn ($valor) => $valor !== null && ! (is_string($valor) && trim($valor) === ''),
+        );
+    }
+
     protected function kliosLog(string $mensaje, array $contexto = []): void
     {
         Log::channel(config('logging.default'))->info('[gestor:'.static::class.'] '.$mensaje, $contexto);

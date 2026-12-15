@@ -3,6 +3,7 @@
 namespace Tests\Feature\Subsystems\Adagio;
 
 use App\Services\Subsystems\AdagioService;
+use App\Services\Subsystems\CartorialService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\Feature\Subsystems\SubsystemTestCase;
@@ -139,7 +140,164 @@ class CreateUserCartorialTest extends SubsystemTestCase
             && $request['cartorial']['nome_social'] === 'ana.silva'
             && $request['cartorial']['vinculo'] === 3
             && $request['cartorial']['cnpj'] === '1234'
+            && $request['cartorial']['grupo_id'] === 1818
             && $request['cartorial']['colaborador_situacao_empresa'] === 1);
+    }
+
+    public function test_crea_usuario_federal_envia_grupo_88_en_el_cartorial(): void
+    {
+        Http::preventStrayRequests();
+        $consultas = 0;
+        $payloadEnviado = null;
+        Http::fake(function (Request $request) use (&$consultas, &$payloadEnviado) {
+            if (str_contains($request->url(), 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token']);
+            }
+
+            if ($request->method() === 'GET' && str_contains($request->url(), 'proprietarios/internos')) {
+                $consultas++;
+
+                if ($consultas === 1) {
+                    return Http::response(['usuario' => []]);
+                }
+
+                return Http::response([
+                    'usuario' => [
+                        'id' => 77,
+                        'email' => 'ana.silva@federalst.com.br',
+                        'cartorial' => ['id_cartorial_dado' => 501, 'status' => 'ativo'],
+                    ],
+                ]);
+            }
+
+            if ($request->method() === 'POST' && str_contains($request->url(), 'proprietarios/internos')) {
+                $payloadEnviado = $request->data();
+
+                return Http::response(['usuario' => ['id' => 77, 'email' => 'ana.silva@federalst.com.br']]);
+            }
+
+            return Http::response(null, 404);
+        });
+
+        $result = $this->adagio()->createUser($this->datosBase([
+            'entidad' => 'federal',
+            'crear_cartorial' => true,
+            'cartorial' => $this->cartorial(['grupo_id' => 999]),
+        ]), $this->subsystem());
+
+        $this->assertTrue($result->success, $result->mensaje ?? '');
+        $this->assertNotNull($payloadEnviado);
+        $this->assertSame('72', $payloadEnviado['contexto_id']);
+        $this->assertSame(88, $payloadEnviado['cartorial']['grupo_id']);
+    }
+
+    public function test_crea_usuario_omituiendo_nulls_y_vacios_del_payload_y_del_cartorial(): void
+    {
+        Http::preventStrayRequests();
+        $consultas = 0;
+        $payloadEnviado = null;
+        Http::fake(function (Request $request) use (&$consultas, &$payloadEnviado) {
+            if (str_contains($request->url(), 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token']);
+            }
+
+            if ($request->method() === 'GET' && str_contains($request->url(), 'proprietarios/internos')) {
+                $consultas++;
+
+                if ($consultas === 1) {
+                    return Http::response(['usuario' => []]);
+                }
+
+                return Http::response([
+                    'usuario' => [
+                        'id' => 77,
+                        'email' => 'ana.silva@empresa.com.br',
+                        'cartorial' => ['id_cartorial_dado' => 501, 'status' => 'ativo'],
+                    ],
+                ]);
+            }
+
+            if ($request->method() === 'POST' && str_contains($request->url(), 'proprietarios/internos')) {
+                $payloadEnviado = $request->data();
+
+                return Http::response(['usuario' => ['id' => 77, 'email' => 'ana.silva@empresa.com.br']]);
+            }
+
+            return Http::response(null, 404);
+        });
+
+        $result = $this->adagio()->createUser($this->datosBase([
+            'crear_cartorial' => true,
+            'cartorial' => $this->cartorial([
+                'nome_social' => null,
+                'cnpj' => '',
+                'vinculo' => '   ',
+                'email' => '',
+                'colaborador_situacao_empresa' => null,
+            ]),
+        ]), $this->subsystem());
+
+        $this->assertTrue($result->success, $result->mensaje ?? '');
+        $this->assertNotNull($payloadEnviado);
+
+        foreach (array_keys($payloadEnviado) as $clave) {
+            $this->assertNotNull($payloadEnviado[$clave], "La raíz no debe enviar null en {$clave}");
+            $this->assertFalse(is_string($payloadEnviado[$clave]) && trim($payloadEnviado[$clave]) === '', "La raíz no debe enviar vacíos en {$clave}");
+        }
+
+        foreach (['nome_social', 'cnpj', 'vinculo', 'colaborador_situacao_empresa'] as $clave) {
+            $this->assertArrayNotHasKey($clave, $payloadEnviado['cartorial'], "El cartorial no debe enviar {$clave} sin valor");
+        }
+
+        $this->assertSame('inclusao', $payloadEnviado['cartorial']['operacao']);
+        $this->assertSame('ana.silva@klios.com.br', $payloadEnviado['cartorial']['email_empresarial']);
+        $this->assertArrayNotHasKey('email', $payloadEnviado['cartorial']);
+    }
+
+    public function test_crear_cartorial_omite_nulls_y_vacios_pero_conserva_false(): void
+    {
+        Http::preventStrayRequests();
+        $payloadEnviado = null;
+        Http::fake(function (Request $request) use (&$payloadEnviado) {
+            if (str_contains($request->url(), 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token']);
+            }
+
+            if ($request->method() === 'POST' && str_contains($request->url(), 'proprietarios/internos')) {
+                $payloadEnviado = $request->data();
+
+                return Http::response(['usuario' => ['id' => 77, 'email' => 'ana.silva@empresa.com.br']]);
+            }
+
+            return Http::response(null, 404);
+        });
+
+        $result = app(CartorialService::class)->crearCartorial([
+            'contexto_id' => '64',
+            'nome' => 'Ana Silva',
+            'documento' => '529.982.247-25',
+            'email' => 'ana.silva@klios.com.br',
+            'password' => null,
+            'enviar_cartorial' => false,
+            'cartorial' => array_merge($this->cartorial(), [
+                'nome_social' => null,
+                'cnpj' => '',
+                'colaborador_situacao_empresa' => null,
+            ]),
+        ], $this->subsystem());
+
+        $this->assertTrue($result->success, $result->mensaje ?? '');
+        $this->assertNotNull($payloadEnviado);
+        $this->assertArrayNotHasKey('password', $payloadEnviado);
+        $this->assertFalse($payloadEnviado['enviar_cartorial']);
+
+        foreach (['nome_social', 'cnpj', 'colaborador_situacao_empresa'] as $clave) {
+            $this->assertArrayNotHasKey($clave, $payloadEnviado['cartorial'], "El cartorial no debe enviar {$clave} sin valor");
+        }
+
+        $this->assertSame('52998224725', $payloadEnviado['cartorial']['cpf_condutor']);
+        $this->assertSame('ana.silva@klios.com.br', $payloadEnviado['cartorial']['email_empresarial']);
+        $this->assertSame(1818, $payloadEnviado['cartorial']['grupo_id']);
     }
 
     public function test_falla_sin_llamar_api_si_faltan_campos_obligatorios_del_cartorial(): void
@@ -349,6 +507,8 @@ class CreateUserCartorialTest extends SubsystemTestCase
 
     public function test_disable_user_con_motivo_ferias_actualiza_situacion_y_fechas_antes_de_desactivar(): void
     {
+        $this->markTestSkipped('Actualización del cartorial por motivo comentada en AdagioService (bug de la API de Adagio); reactivar al descomentar el código.');
+
         $account = $this->makeAccount('adagio', [
             'email' => 'a@b.com',
             'password' => 'secret',
@@ -404,6 +564,8 @@ class CreateUserCartorialTest extends SubsystemTestCase
 
     public function test_reactivate_user_limpia_las_fechas_de_afastamiento(): void
     {
+        $this->markTestSkipped('Limpieza del cartorial al reactivar comentada en AdagioService (bug de la API de Adagio); reactivar al descomentar el código.');
+
         $account = $this->makeAccount('adagio', [
             'email' => 'a@b.com',
             'password' => 'secret',
@@ -452,6 +614,8 @@ class CreateUserCartorialTest extends SubsystemTestCase
 
     public function test_reactivate_user_activa_aunque_el_cartorial_ya_no_exista(): void
     {
+        $this->markTestSkipped('Reactivación con cartorial inexistente comentada en AdagioService (bug de la API de Adagio); reactivar al descomentar el código.');
+
         $account = $this->makeAccount('adagio', [
             'email' => 'a@b.com',
             'password' => 'secret',
