@@ -27,6 +27,7 @@ use RuntimeException;
  *  - PUT  /proprietarios/internos/{id}                             actualizar
  *  - PUT  /proprietarios/internos/{id}/inativar                    inactivar
  *  - POST /proprietarios/internos/{id}/enviarDocumento             enviar documento
+ *  - GET  /proprietarios/internos/{id}/documentos                  obtener documentos
  */
 class CartorialService
 {
@@ -251,6 +252,50 @@ class CartorialService
         return SubsystemOperationResult::ok(
             mensaje: (string) ($result['response']->json('msg') ?? 'Documento(s) enviado(s)'),
             raw: $result['response']->json() ?? [],
+        );
+    }
+
+    /**
+     * Obtiene los documentos del cartorial del usuario.
+     *
+     * GET /proprietarios/internos/{id}/documentos devuelve `arquivos`, donde
+     * cada archivo trae en `pivot.arquivo_type` el id numérico del tipo de
+     * documento en Adagio. Ese id se resuelve a nombre con el catálogo de
+     * config/cartorial_tipos_documento.php y se agrega como `tipo_nombre`
+     * (null si el id no está en el catálogo); el resto de cada archivo y
+     * del pivot se entrega tal cual vino de Adagio.
+     */
+    public function obtenerDocumentos(int|string $idCartorialDado, ?Subsystem $subsystem = null): SubsystemOperationResult
+    {
+        $subsystem ??= $this->resolveSubsystem();
+
+        $result = $this->ejecutar(
+            $subsystem,
+            'GET',
+            "proprietarios/internos/{$idCartorialDado}/documentos",
+            [],
+            'obtener documentos del cartorial',
+        );
+
+        if (! $result['ok']) {
+            return $result['fail'];
+        }
+
+        $archivos = $result['response']->json('arquivos') ?? [];
+        $tipos = config('cartorial_tipos_documento', []);
+
+        $archivos = array_map(function ($archivo) use ($tipos) {
+            $tipoId = $archivo['pivot']['arquivo_type'] ?? null;
+            $archivo['arquivo_type'] = $tipoId !== null ? (int) $tipoId : null;
+            $archivo['tipo_nombre'] = $tipoId !== null ? ($tipos[(int) $tipoId] ?? null) : null;
+
+            return $archivo;
+        }, is_array($archivos) ? $archivos : []);
+
+        return SubsystemOperationResult::ok(
+            externalAccountId: (string) $idCartorialDado,
+            mensaje: 'Documentos obtidos',
+            raw: ['arquivos' => $archivos],
         );
     }
 

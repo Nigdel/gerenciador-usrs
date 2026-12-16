@@ -374,20 +374,24 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
     public function reactivateUser(UserSubsystemAccount $account, array $reactivationData = []): SubsystemOperationResult
     {
-        /*
-         * TODO(cartorial): al reactivar un gestor suspendido había que restaurar
-         * colaborador_situacao_empresa a 1 (ativo) y limpiar las fechas de
-         * afastamiento. Está comentado hasta que Adagio corrija su API
-         * (alterarStatus status=0 borra el cartorial y status=1 no lo restaura,
-         * así que el PUT posterior devuelve 404 "Cartorial não encontrado!").
-         *
-         * Al reactivar un gestor suspendido, restaurar colaborador_situacao_empresa
-         * a 1 (ativo) y limpiar las fechas de afastamiento. El cartorial puede
-         * faltar (Adagio lo elimina al desactivar al propietario), así que un
-         * fallo aquí no debe impedir la reactivación del propietario.
-         *
+        // Primero se reactiva al propietario: el PUT del cartorial solo
+        // funciona con el propietario activo en Adagio, así que restaurar
+        // la situación antes de reactivarlo devolvería 404. Si la
+        // reactivación falla no se toca el cartorial.
+        $resultado = $this->cambiarEstado($account, [], activar: true);
+
+        if (! $resultado->success) {
+            return $resultado;
+        }
+
+        // Restaurar colaborador_situacao_empresa a 1 (ativo) y limpiar las
+        // fechas de afastamiento. El id sale de configuracion_adicional
+        // (misma fuente que al desactivar). El cartorial puede faltar (p.
+        // ej. si Adagio lo eliminó al desactivar al propietario), así que
+        // un fallo aquí no debe impedir la reactivación ya lograda: queda
+        // registrado en raw.
         $falloCartorial = null;
-        $idCartorialDado = $this->resolverIdCartorialDado($account);
+        $idCartorialDado = $this->idCartorialDesdeConfiguracion($account);
 
         if ($idCartorialDado !== null) {
             try {
@@ -423,8 +427,6 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             }
         }
 
-        $resultado = $this->cambiarEstado($account, [], activar: true);
-
         if ($falloCartorial !== null) {
             return new SubsystemOperationResult(
                 $resultado->success,
@@ -439,9 +441,6 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         }
 
         return $resultado;
-         */
-
-        return $this->cambiarEstado($account, [], activar: true);
     }
 
     private function cambiarEstado(UserSubsystemAccount $account, array $data, bool $activar): SubsystemOperationResult
@@ -556,14 +555,21 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
     /**
      * Actúa sobre el cartorial de Adagio según el motivo de suspensión del gestor.
      *
-     * - Desligamento (4): inactiva el cartorial (comportamiento previo).
-     * - Atestado (1): actualiza colaborador_situacao_empresa = 2. (Comentado, ver TODO en el cuerpo)
-     * - Ferias (2): actualiza colaborador_situacao_empresa = 3. (Comentado, ver TODO en el cuerpo)
-     * - Afastamento (3): actualiza colaborador_situacao_empresa = 4. (Comentado, ver TODO en el cuerpo)
+     * - Desligamento (4) o sin motivo: inactiva el cartorial (comportamiento previo).
+     * - Atestado (1): actualiza colaborador_situacao_empresa = 2.
+     * - Ferias (2): actualiza colaborador_situacao_empresa = 3.
+     * - Afastamento (3): actualiza colaborador_situacao_empresa = 4.
      *
-     * Cualquier otro motivo (o null) deja el cartorial tal cual y solo cambia
-     * el estado del propietario. Con los motivos temporales comentados, en
-     * la práctica también solo cambia el estado del propietario.
+     * Los motivos temporales actualizan el cartorial ANTES de desactivar
+     * al propietario (con el propietario activo el PUT funciona en
+     * Adagio). Cualquier otro motivo deja el cartorial tal cual y solo
+     * cambia el estado del propietario.
+     *
+     * El id del cartorial sale de configuracion_adicional de la cuenta (la
+     * foto que dejan sincronizarCartorial()/getUserStatus()): desactivar no
+     * consulta Adagio para buscarlo. Sin id guardado no se toca el
+     * cartorial, ni para inactivarlo ni para actualizarlo por motivos
+     * temporales.
      */
     private function desactivarConCartorial(
         UserSubsystemAccount $account,
@@ -571,7 +577,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         ?int $motivoSuspensionGestor = null,
     ): SubsystemOperationResult {
         $falloCartorial = null;
-        $idCartorialDado = $this->resolverIdCartorialDado($account);
+        $idCartorialDado = $this->idCartorialDesdeConfiguracion($account);
 
         if ($idCartorialDado !== null) {
             try {
@@ -600,17 +606,6 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
                     }
 
                 } else {
-                    /*
-                     * TODO(cartorial): los demás motivos actualizaban
-                     * colaborador_situacao_empresa y las fechas de afastamento
-                     * antes de desactivar al propietario. Está comentado hasta
-                     * que Adagio corrija su API (alterarStatus status=0 borra el
-                     * cartorial y status=1 no lo restaura, así que en la siguiente
-                     * suspensión/reactivación el PUT devuelve 404
-                     * "Cartorial não encontrado!"). Al descomentar, verificar que
-                     * el import Carbon\Carbon sigue presente (Pint puede quitarlo
-                     * mientras el código esté comentado).
-                     *
                     // Los demás motivos: actualizar colaborador_situacao_empresa
                     // y, cuando correspondan, las fechas de afastamento.
                     $situacao = match ($motivoSuspensionGestor) {
@@ -653,7 +648,6 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
                             ];
                         }
                     }
-                     */
                 }
             } catch (\Throwable $exception) {
                 $falloCartorial = [
@@ -1113,6 +1107,24 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
         return filled($meta['id_cartorial_dado'] ?? null)
             ? (string) $meta['id_cartorial_dado']
+            : null;
+    }
+
+    /**
+     * Id cartorial guardado en configuracion_adicional de la cuenta.
+     *
+     * Es la foto que dejan sincronizarCartorial(), getUserStatus() y el
+     * alta: si la cuenta no tiene id guardado, se da por hecho que no hay
+     * cartorial que desactivar, sin consultar Adagio en el momento de la
+     * suspensión. A diferencia de resolverIdCartorialDado(), aquí no se
+     * mira meta (legado) ni se sincroniza en vivo.
+     */
+    private function idCartorialDesdeConfiguracion(UserSubsystemAccount $account): ?string
+    {
+        $configuracion = $account->configuracion_adicional ?? [];
+
+        return filled($configuracion['id_cartorial_dado'] ?? null)
+            ? (string) $configuracion['id_cartorial_dado']
             : null;
     }
 

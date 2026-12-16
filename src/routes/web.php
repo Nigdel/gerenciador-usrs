@@ -89,6 +89,15 @@ Route::middleware('auth')->group(function () {
         [GestorUserController::class, 'medio']
     )->name('gestor-users.medios.show');
 
+    // Los documentos del cartorial del gestor en Adagio. Van dentro de
+    // {gestorUser} por la misma razón que los medios: el cartorial es de esta
+    // persona. Se piden bajo demanda al activar la pestaña Cartorial, porque
+    // viven en Adagio y la ficha no debe depender de ese sistema para abrirse.
+    Route::get(
+        'gestor-users/{gestorUser}/cartorial-documentos',
+        [GestorUserController::class, 'cartorialDocumentos']
+    )->name('gestor-users.cartorial-documentos');
+
     // Termos de responsabilidad. Van dentro de {gestorUser} por la misma razón
     // que los medios: el documento pertenece a una persona, y la ruta lo dice.
     Route::prefix('gestor-users/{gestorUser}/termos')

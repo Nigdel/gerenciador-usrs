@@ -684,7 +684,7 @@ class CreateUserCartorialTest extends SubsystemTestCase
         $account->forceFill([
             'external_account_id' => '77',
             'credencial_usuario' => 'ana.silva',
-            'meta' => ['id_cartorial_dado' => '501'],
+            'configuracion_adicional' => ['id_cartorial_dado' => '501', 'tem_cartorial' => true],
         ])->save();
         $account->load('user', 'subsystem');
 
@@ -720,10 +720,8 @@ class CreateUserCartorialTest extends SubsystemTestCase
         $this->assertSame(['inativar_cartorial', 'alterar_status'], $orden);
     }
 
-    public function test_disable_user_con_motivo_ferias_actualiza_situacion_y_fechas_antes_de_desactivar(): void
+    public function test_disable_user_con_id_solo_en_meta_no_toca_el_cartorial(): void
     {
-        $this->markTestSkipped('Actualización del cartorial por motivo comentada en AdagioService (bug de la API de Adagio); reactivar al descomentar el código.');
-
         $account = $this->makeAccount('adagio', [
             'email' => 'a@b.com',
             'password' => 'secret',
@@ -732,7 +730,55 @@ class CreateUserCartorialTest extends SubsystemTestCase
         $account->forceFill([
             'external_account_id' => '77',
             'credencial_usuario' => 'ana.silva',
+            // El id quedó solo en meta (legado): desactivar solo mira
+            // configuracion_adicional, así que no hay nada que inactivar.
             'meta' => ['id_cartorial_dado' => '501'],
+            'configuracion_adicional' => ['tem_cartorial' => false],
+        ])->save();
+        $account->load('user', 'subsystem');
+
+        $llamadasCartorial = 0;
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) use (&$llamadasCartorial) {
+            if (str_contains($request->url(), 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token']);
+            }
+
+            if ($request->method() === 'PUT' && str_contains($request->url(), 'proprietarios/internos/501/inativar')) {
+                $llamadasCartorial++;
+
+                return Http::response(['id_cartorial_dado' => 501, 'status' => 'inativo']);
+            }
+
+            if ($request->method() === 'POST' && str_contains($request->url(), 'proprietarios/internos/alterarStatus')) {
+                return Http::response(['status' => 'Usuário desativado']);
+            }
+
+            if ($request->method() === 'GET' && str_contains($request->url(), 'proprietarios/internos')) {
+                return Http::response(['usuario' => ['id' => 77, 'email' => 'ana.silva@empresa.com.br', 'deleted_at' => '2026-01-01 00:00:00']]);
+            }
+
+            return Http::response(null, 404);
+        });
+
+        $result = $this->adagio()->disableUser($account);
+
+        $this->assertTrue($result->success, $result->mensaje ?? '');
+        $this->assertSame('suspendido', $result->estado);
+        $this->assertSame(0, $llamadasCartorial);
+    }
+
+    public function test_disable_user_con_motivo_ferias_actualiza_situacion_y_fechas_antes_de_desactivar(): void
+    {
+        $account = $this->makeAccount('adagio', [
+            'email' => 'a@b.com',
+            'password' => 'secret',
+            'dominio' => 'empresa.com.br',
+        ], apiUrl: 'https://adagio.test/api');
+        $account->forceFill([
+            'external_account_id' => '77',
+            'credencial_usuario' => 'ana.silva',
+            'configuracion_adicional' => ['id_cartorial_dado' => '501', 'tem_cartorial' => true],
         ])->save();
         $account->load('user', 'subsystem');
 
@@ -779,8 +825,6 @@ class CreateUserCartorialTest extends SubsystemTestCase
 
     public function test_reactivate_user_limpia_las_fechas_de_afastamiento(): void
     {
-        $this->markTestSkipped('Limpieza del cartorial al reactivar comentada en AdagioService (bug de la API de Adagio); reactivar al descomentar el código.');
-
         $account = $this->makeAccount('adagio', [
             'email' => 'a@b.com',
             'password' => 'secret',
@@ -789,24 +833,28 @@ class CreateUserCartorialTest extends SubsystemTestCase
         $account->forceFill([
             'external_account_id' => '77',
             'credencial_usuario' => 'ana.silva',
-            'meta' => ['id_cartorial_dado' => '501'],
+            'configuracion_adicional' => ['id_cartorial_dado' => '501', 'tem_cartorial' => true],
         ])->save();
         $account->load('user', 'subsystem');
 
+        $orden = [];
         $payloadCartorial = null;
         Http::preventStrayRequests();
-        Http::fake(function (Request $request) use (&$payloadCartorial) {
+        Http::fake(function (Request $request) use (&$orden, &$payloadCartorial) {
             if (str_contains($request->url(), 'kliosAnalise/login')) {
                 return Http::response(['token' => 'fake-token']);
             }
 
             if ($request->method() === 'PUT' && str_ends_with($request->url(), 'proprietarios/internos/501')) {
+                $orden[] = 'actualizar_cartorial';
                 $payloadCartorial = $request->data();
 
                 return Http::response(['id_cartorial_dado' => 501]);
             }
 
             if ($request->method() === 'POST' && str_contains($request->url(), 'proprietarios/internos/alterarStatus')) {
+                $orden[] = 'alterar_status';
+
                 return Http::response(['status' => 'Usuário ativado']);
             }
 
@@ -820,6 +868,8 @@ class CreateUserCartorialTest extends SubsystemTestCase
         $result = $this->adagio()->reactivateUser($account);
 
         $this->assertTrue($result->success, $result->mensaje ?? '');
+        // Primero el propietario (el PUT del cartorial exige propietario activo).
+        $this->assertSame(['alterar_status', 'actualizar_cartorial'], $orden);
         $this->assertSame(1, $payloadCartorial['colaborador_situacao_empresa'] ?? null);
         $this->assertArrayHasKey('colaborador_afastamento_data_inicial', $payloadCartorial);
         $this->assertArrayHasKey('colaborador_afastamento_data_final', $payloadCartorial);
@@ -829,8 +879,6 @@ class CreateUserCartorialTest extends SubsystemTestCase
 
     public function test_reactivate_user_activa_aunque_el_cartorial_ya_no_exista(): void
     {
-        $this->markTestSkipped('Reactivación con cartorial inexistente comentada en AdagioService (bug de la API de Adagio); reactivar al descomentar el código.');
-
         $account = $this->makeAccount('adagio', [
             'email' => 'a@b.com',
             'password' => 'secret',
@@ -839,7 +887,7 @@ class CreateUserCartorialTest extends SubsystemTestCase
         $account->forceFill([
             'external_account_id' => '77',
             'credencial_usuario' => 'ana.silva',
-            'meta' => ['id_cartorial_dado' => '501'],
+            'configuracion_adicional' => ['id_cartorial_dado' => '501', 'tem_cartorial' => true],
         ])->save();
         $account->load('user', 'subsystem');
 
@@ -871,6 +919,56 @@ class CreateUserCartorialTest extends SubsystemTestCase
         $this->assertArrayHasKey('cartorial_actualizar', $result->raw);
         Http::assertSent(fn (Request $request) => $request->method() === 'POST'
             && str_contains($request->url(), 'proprietarios/internos/alterarStatus'));
+    }
+
+    public function test_obtener_documentos_resuelve_tipo_nombre_desde_arquivo_type(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token']);
+            }
+
+            if ($request->method() === 'GET' && str_ends_with($request->url(), 'proprietarios/internos/501/documentos')) {
+                return Http::response(['arquivos' => [
+                    ['id' => 9843014, 'sha256' => 'abc', 'url' => 'https://adagio.test/storage/abc', 'pivot' => ['arquivo_type' => 114, 'data_vencimento' => null, 'aprovado' => 1]],
+                    ['id' => 9843009, 'sha256' => 'def', 'url' => 'https://adagio.test/storage/def', 'pivot' => ['arquivo_type' => 5, 'data_vencimento' => null, 'aprovado' => 1]],
+                    ['id' => 1, 'sha256' => 'ghi', 'url' => 'https://adagio.test/storage/ghi', 'pivot' => ['arquivo_type' => 9999, 'data_vencimento' => null, 'aprovado' => 1]],
+                ]]);
+            }
+
+            return Http::response(null, 404);
+        });
+
+        $result = app(CartorialService::class)->obtenerDocumentos(501, $this->subsystem());
+
+        $this->assertTrue($result->success, $result->mensaje ?? '');
+        $this->assertSame('501', $result->externalAccountId);
+
+        $archivos = $result->raw['arquivos'] ?? [];
+        $this->assertCount(3, $archivos);
+        $this->assertSame(114, $archivos[0]['arquivo_type']);
+        $this->assertSame('FOTO 3X4', $archivos[0]['tipo_nombre']);
+        $this->assertSame('ASO', $archivos[1]['tipo_nombre']);
+        $this->assertNull($archivos[2]['tipo_nombre']);
+        $this->assertSame(1, $archivos[0]['pivot']['aprovado']);
+    }
+
+    public function test_obtener_documentos_falla_si_el_cartorial_no_existe(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token']);
+            }
+
+            return Http::response(['msg' => 'Cartorial não encontrado!'], 404);
+        });
+
+        $result = app(CartorialService::class)->obtenerDocumentos(501, $this->subsystem());
+
+        $this->assertFalse($result->success);
+        $this->assertStringContainsString('no encontrado', $result->mensaje ?? '');
     }
 
     public function test_traduce_rotulos_de_vinculo_y_uf_a_los_ids_de_adagio(): void

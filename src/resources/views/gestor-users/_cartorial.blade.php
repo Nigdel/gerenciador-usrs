@@ -39,6 +39,7 @@
                 },
                 firmado: { abierto: false, termo: null, url: null },
                 anulacion: { abierto: false, termo: null, url: null, motivo: '' },
+                documentosCartorial: { cargando: false, cargado: false, error: null, items: [] },
                 async abrir(tipo, id) {
                     this.cargando = true;
                     this.error = null;
@@ -114,6 +115,37 @@
                         this.termoNuevo.cargando = false;
                     }
                 },
+                async cargarDocumentosCartorial() {
+                    // Una sola carga por visita a la ficha: si ya cargó (o se
+                    // está cargando) no se vuelve a preguntar a Adagio. Si
+                    // falló, `cargado` queda en false y el próximo cambio a
+                    // esta pestaña lo reintenta.
+                    if (this.documentosCartorial.cargado || this.documentosCartorial.cargando) {
+                        return;
+                    }
+
+                    this.documentosCartorial.cargando = true;
+                    this.documentosCartorial.error = null;
+
+                    try {
+                        const respuesta = await fetch(@js(route('gestor-users.cartorial-documentos', $gestorUser)), {
+                            headers: { 'Accept': 'application/json' },
+                        });
+
+                        const datos = await respuesta.json();
+
+                        if (! respuesta.ok) {
+                            throw new Error(datos.message || 'HTTP ' + respuesta.status);
+                        }
+
+                        this.documentosCartorial.items = datos.documentos ?? [];
+                        this.documentosCartorial.cargado = true;
+                    } catch (e) {
+                        this.documentosCartorial.error = e.message || 'Não foi possível consultar os documentos no cartorial.';
+                    } finally {
+                        this.documentosCartorial.cargando = false;
+                    }
+                },
                 fecharTermo() {
                     this.termoNuevo.abierto = false;
                 },
@@ -124,7 +156,8 @@
                     this.anulacion = { abierto: true, termo: id, url: url, motivo: '' };
                 },
             }"
-    @keydown.escape.window="medio = null; termoNuevo.abierto = false; firmado.abierto = false; anulacion.abierto = false">
+    @keydown.escape.window="medio = null; termoNuevo.abierto = false; firmado.abierto = false; anulacion.abierto = false"
+    x-effect="if (pestana === 'cartorial') cargarDocumentosCartorial()">
 
     <p class="mb-4 text-sm text-[#68756d]">
         Segunda comprovação documental do gestor: quem é, com qual conta foi cadastrado
@@ -233,26 +266,45 @@
     {{--
         Documentos del cartorial.
 
-        Va después de los bloques porque es el listado que los complementa: los
-        bloques dicen quién es la persona y con qué cuenta, y los documentos
-        son lo que se le ha exigido y en qué situación está.
+        A diferencia de los bloques (que salen de lo ya guardado), estos
+        documentos viven en Adagio: se piden al activar esta pestaña y cada
+        uno enlaza al archivo en el almacenamiento de Adagio. El estado de
+        la consulta (cargando, error, vacío, lista) vive en Alpine.
     --}}
-    @if (! empty($cartorialDocumentos['filas']))
     <div class="mt-6 overflow-hidden rounded-xl border border-[#d9e2dc] bg-white">
         <div class="border-b border-[#d9e2dc] bg-[#f7faf8] px-4 py-3">
             <h3 class="font-bold text-[#17211b]">Documentos</h3>
             <p class="mt-0.5 text-xs text-[#68756d]">
-                Documentos exigidos ao gestor e em que situação se encontra cada um.
+                Arquivos enviados ao cartorial deste gestor no Adagio.
             </p>
         </div>
 
-        @include('gestor-users._cartorial-tabla', [
-            'columnas' => $cartorialDocumentos['columnas'],
-            'filas' => $cartorialDocumentos['filas'],
-            'gestorUser' => $gestorUser,
-        ])
+        <p x-show="documentosCartorial.cargando" x-cloak class="px-4 py-4 text-sm text-[#68756d]">Consultando o cartorial…</p>
+
+        <p x-show="documentosCartorial.error !== null" x-cloak class="px-4 py-4 text-sm font-bold text-red-700" x-text="documentosCartorial.error"></p>
+
+        <p x-show="documentosCartorial.cargado && documentosCartorial.items.length === 0 && documentosCartorial.error === null"
+            x-cloak
+            class="px-4 py-4 text-sm text-[#68756d]">
+            Nenhum documento encontrado no cartorial.
+        </p>
+
+        <ul x-show="documentosCartorial.items.length > 0" x-cloak class="divide-y divide-[#e8eee9]">
+            <template x-for="doc in documentosCartorial.items" :key="doc.id">
+                <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+                    <span class="text-sm font-bold text-[#17211b]" x-text="doc.tipo_nombre ?? ('Documento ' + doc.arquivo_type)"></span>
+                    <span x-show="doc.data_vencimento" x-cloak class="text-xs text-[#68756d]" x-text="'Vence ' + doc.data_vencimento"></span>
+                    <a x-show="doc.url"
+                        :href="doc.url"
+                        target="_blank"
+                        rel="noopener"
+                        class="ml-auto inline-flex items-center gap-2 rounded-lg border border-[#d9e2dc] bg-white px-3 py-1.5 text-sm font-bold text-emerald-800 transition hover:bg-[#f7faf8] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                        Abrir
+                    </a>
+                </li>
+            </template>
+        </ul>
     </div>
-    @endif
 
     {{--
         Ficha de un medio.

@@ -34,6 +34,18 @@ class GestorUserCartorialTest extends TestCase
      */
     private array $equipos = [];
 
+    /**
+     * Los archivos que Adagio devuelve para el cartorial en las pruebas del
+     * endpoint de documentos.
+     *
+     * @var list<array<string, mixed>>
+     */
+    private array $documentosAdagio = [];
+
+    private int $consultasDocumentosAdagio = 0;
+
+    private bool $documentosAdagioNoEncontrado = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -110,6 +122,20 @@ class GestorUserCartorialTest extends TestCase
                 return Http::response($pedido);
             }
 
+            // Adagio (cartorial): login y documentos. Van en este mismo fake
+            // porque Http::fake() acumula stubs y el primero registrado gana.
+            if (str_contains($peticion->url(), 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token']);
+            }
+
+            if ($peticion->method() === 'GET' && str_contains($peticion->url(), '/documentos')) {
+                $this->consultasDocumentosAdagio++;
+
+                return $this->documentosAdagioNoEncontrado
+                    ? Http::response(['msg' => 'Cartorial não encontrado!'], 404)
+                    : Http::response(['arquivos' => $this->documentosAdagio]);
+            }
+
             return Http::response([], 404);
         });
     }
@@ -132,7 +158,7 @@ class GestorUserCartorialTest extends TestCase
             'nombre' => 'Adagio',
             'slug' => 'adagio',
             'api_url' => 'https://adagio.test/api',
-            'api_config' => [],
+            'api_config' => ['email' => 'a@b.com', 'password' => 'secret'],
             'activo' => true,
             'es_proveedor_identidad' => true,
         ]);
@@ -168,6 +194,21 @@ class GestorUserCartorialTest extends TestCase
                 'name' => 'ana.silva',
                 'realname' => 'Ana Silva',
             ],
+        ]);
+    }
+
+    /**
+     * Cuenta en Adagio, con el id cartorial guardado en su configuración.
+     */
+    private function cuentaAdagio(GestorUser $gestor, ?array $configuracionAdicional = null): UserSubsystemAccount
+    {
+        return UserSubsystemAccount::create([
+            'gestor_user_id' => $gestor->id,
+            'subsystem_id' => $this->adagio()->id,
+            'credencial_usuario' => 'ana.silva@klios.com.br',
+            'external_account_id' => '15040',
+            'estado' => 'activo',
+            'configuracion_adicional' => $configuracionAdicional,
         ]);
     }
 
@@ -312,41 +353,70 @@ class GestorUserCartorialTest extends TestCase
         $this->assertStringNotContainsString('x-show="showCreateAccount"', $general);
     }
 
-    public function test_la_pestana_cartorial_incluye_el_listado_de_documentos(): void
+    public function test_la_pestana_cartorial_carga_los_documentos_bajo_demanda(): void
     {
-        $panel = $this->panel($this->ficha($this->gestor()), 'panel-cartorial');
+        $gestor = $this->gestor();
+        $html = $this->ficha($gestor);
 
+        $panel = $this->panel($html, 'panel-cartorial');
         $this->assertStringContainsString('Documentos', $panel);
+        $this->assertStringContainsString('cargarDocumentosCartorial', $panel);
 
-        // Las columnas van agrupadas como en el sistema de origen: partirlas
-        // daría una lectura distinta de la que tiene el operador delante.
-        foreach ([
-            'Documento',
-            'Situação',
-            'Vencimento',
-            'Dias',
-            'Usuário Alteração Status',
-            'Data Alteração',
-            'Status',
-            'Cadastro',
-        ] as $columna) {
-            $this->assertStringContainsString($columna, $panel, "Falta la columna {$columna}.");
-        }
+        // Los documentos no vienen en la ficha: van a Adagio al activar la
+        // pestaña, así que la URL de la consulta ya está en el HTML (con las
+        // barras escapadas como las emite @js).
+        $urlConsulta = str_replace('/', '\\/', route('gestor-users.cartorial-documentos', $gestor));
+        $this->assertStringContainsString($urlConsulta, $html);
 
-        // "Status e Cadastro" era una sola columna y ahora son dos: si la
-        // vieja siguiera ahí, la tabla seguiría mostrando el estado y la
-        // fecha de registro juntas.
-        $this->assertStringNotContainsString('Status e Cadastro', $panel);
+        // Y los ficticios ya no están: el listado se llena desde Adagio.
+        $this->assertStringNotContainsString('Marina Duarte', $html);
+        $this->assertStringNotContainsString('Rafael Nogueira', $html);
     }
 
-    public function test_el_listado_de_documentos_tiene_filas(): void
+    public function test_los_documentos_del_cartorial_devuelven_los_archivos_de_adagio(): void
     {
-        $panel = $this->panel($this->ficha($this->gestor()), 'panel-cartorial');
+        $gestor = $this->gestor();
+        $this->cuentaAdagio($gestor, ['id_cartorial_dado' => '501', 'tem_cartorial' => true]);
 
-        // Cada fila tiene un valor por columna: una celda vacía en un listado
-        // documental se lee como un documento sin documento.
-        $this->assertGreaterThan(0, substr_count($panel, '<tr'));
-        $this->assertStringContainsString('CTPS', $panel);
+        $this->documentosAdagio = [
+            ['id' => 9843014, 'tamanho' => '63.8', 'sha256' => 'abc', 'url' => 'https://adagio.test/storage/abc', 'pivot' => ['arquivo_type' => 114, 'data_vencimento' => null, 'aprovado' => 1]],
+            ['id' => 9843009, 'tamanho' => '483.1', 'sha256' => 'def', 'url' => 'https://adagio.test/storage/def', 'pivot' => ['arquivo_type' => 5, 'data_vencimento' => '2027-01-01', 'aprovado' => 1]],
+        ];
+
+        $documentos = $this->get(route('gestor-users.cartorial-documentos', $gestor))
+            ->assertOk()
+            ->json('documentos');
+
+        $this->assertCount(2, $documentos);
+        $this->assertSame(114, $documentos[0]['arquivo_type']);
+        $this->assertSame('FOTO 3X4', $documentos[0]['tipo_nombre']);
+        $this->assertSame('https://adagio.test/storage/abc', $documentos[0]['url']);
+        $this->assertSame('ASO', $documentos[1]['tipo_nombre']);
+        $this->assertSame('2027-01-01', $documentos[1]['data_vencimento']);
+        $this->assertSame(1, $this->consultasDocumentosAdagio);
+    }
+
+    public function test_sin_id_cartorial_guardado_no_se_consulta_adagio(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaAdagio($gestor, ['tem_cartorial' => false]);
+
+        $this->get(route('gestor-users.cartorial-documentos', $gestor))
+            ->assertOk()
+            ->assertJsonPath('documentos', []);
+
+        $this->assertSame(0, $this->consultasDocumentosAdagio);
+    }
+
+    public function test_si_adagio_no_encuentra_el_cartorial_el_endpoint_devuelve_502(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaAdagio($gestor, ['id_cartorial_dado' => '501', 'tem_cartorial' => true]);
+        $this->documentosAdagioNoEncontrado = true;
+
+        $this->get(route('gestor-users.cartorial-documentos', $gestor))
+            ->assertStatus(502)
+            ->assertJsonStructure(['message']);
     }
 
     public function test_la_pestana_cartorial_incluye_el_listado_de_medios(): void

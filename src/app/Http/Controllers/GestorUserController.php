@@ -22,6 +22,7 @@ use App\Services\GestorUserCartorialService;
 use App\Services\GestorUserReactivationService;
 use App\Services\GestorUserSuspensionService;
 use App\Services\ProvisioningOperationService;
+use App\Services\Subsystems\CartorialService;
 use App\Services\Subsystems\GlpiMediosService;
 use App\Services\SubsystemServiceRegistry;
 use App\Services\UserDataSyncService;
@@ -239,11 +240,8 @@ class GestorUserController extends Controller
             // El cartorial: los bloques que documentan a esta persona. Los arma
             // el servicio, no la vista, porque van a crecer sección a sección.
             'cartorial' => $this->cartorialService->bloques($gestorUser),
-            // El listado de documentos del cartorial, que es una tabla y no un
-            // bloque de campos: viaja aparte para no forzar a los bloques a
-            // saber de tablas. Los medios no vienen por aquí porque cuelgan
-            // del panel de GLPI, que los lleva dentro.
-            'cartorialDocumentos' => $this->cartorialService->documentos(),
+            // Los documentos del cartorial no viajan aquí: viven en Adagio y
+            // se piden bajo demanda al activar la pestaña (cartorialDocumentos).
             // Los termos emitidos para esta persona, con su ciclo de vida.
             'cartorialTermos' => $this->cartorialService->termosDe($gestorUser),
         ]);
@@ -278,6 +276,56 @@ class GestorUserController extends Controller
         }
 
         return response()->json($medio);
+    }
+
+    /**
+     * Los documentos del cartorial del gestor, tal como están en Adagio.
+     *
+     * Es lo que se muestra al activar la pestaña Cartorial: los archivos
+     * viven en Adagio, así que se piden bajo demanda y no vienen en la
+     * respuesta de la ficha. El id del cartorial es el guardado en
+     * configuracion_adicional de la cuenta de Adagio; sin ese id no hay
+     * nada que consultar y el listado viene vacío.
+     */
+    public function cartorialDocumentos(
+        GestorUser $gestorUser,
+        CartorialService $cartorial,
+    ): JsonResponse {
+        $this->authorize('view', $gestorUser);
+
+        $cuenta = $gestorUser->subsystemAccounts
+            ->first(fn (UserSubsystemAccount $cuenta): bool => $cuenta->subsystem?->slug === 'adagio');
+
+        $idCartorialDado = $cuenta?->configuracion_adicional['id_cartorial_dado'] ?? null;
+
+        if ($cuenta === null || $cuenta->subsystem === null || blank($idCartorialDado)) {
+            return response()->json([
+                'documentos' => [],
+                'mensaje' => 'O gestor não tem cartorial no Adagio.',
+            ]);
+        }
+
+        $resultado = $cartorial->obtenerDocumentos($idCartorialDado, $cuenta->subsystem);
+
+        if (! $resultado->success) {
+            return response()->json([
+                'message' => $resultado->mensaje ?? 'Não foi possível consultar os documentos no Adagio.',
+            ], 502);
+        }
+
+        $documentos = array_map(fn (array $archivo): array => [
+            'id' => $archivo['id'] ?? null,
+            'arquivo_type' => $archivo['arquivo_type'] ?? null,
+            'tipo_nombre' => $archivo['tipo_nombre'] ?? null,
+            'url' => $archivo['url'] ?? $archivo['src'] ?? null,
+            'data_vencimento' => $archivo['pivot']['data_vencimento'] ?? null,
+            'aprovado' => $archivo['pivot']['aprovado'] ?? null,
+        ], $resultado->raw['arquivos'] ?? []);
+
+        return response()->json([
+            'documentos' => $documentos,
+            'mensaje' => $resultado->mensaje,
+        ]);
     }
 
     /**
