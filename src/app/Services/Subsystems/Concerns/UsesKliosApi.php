@@ -26,12 +26,13 @@ trait UsesKliosApi
         array $form = [],
         array $query = [],
         string $bodyFormat = 'json',
+        ?int $timeout = null,
     ): Response {
-        $response = $this->kliosSend($subsystem, $method, $endpoint, $json, $form, $query, $bodyFormat, $this->kliosToken($subsystem));
+        $response = $this->kliosSend($subsystem, $method, $endpoint, $json, $form, $query, $bodyFormat, $this->kliosToken($subsystem), $timeout);
 
         if (in_array($response->status(), [401, 403], true)) {
             Cache::forget($this->kliosTokenCacheKey($subsystem));
-            $response = $this->kliosSend($subsystem, $method, $endpoint, $json, $form, $query, $bodyFormat, $this->kliosToken($subsystem));
+            $response = $this->kliosSend($subsystem, $method, $endpoint, $json, $form, $query, $bodyFormat, $this->kliosToken($subsystem), $timeout);
         }
 
         return $response;
@@ -46,8 +47,9 @@ trait UsesKliosApi
         array $query,
         string $bodyFormat,
         string $token,
+        ?int $timeout = null,
     ): Response {
-        $client = $this->kliosClient($subsystem, $token);
+        $client = $this->kliosClient($subsystem, $token, $timeout);
         $url = trim($endpoint, '/');
         $method = strtoupper($method);
 
@@ -89,10 +91,10 @@ trait UsesKliosApi
         };
     }
 
-    protected function kliosClient(Subsystem $subsystem, string $token): PendingRequest
+    protected function kliosClient(Subsystem $subsystem, string $token, ?int $timeout = null): PendingRequest
     {
         return Http::baseUrl(rtrim((string) $subsystem->api_url, '/').'/')
-            ->timeout($subsystem->api_config['timeout'] ?? 30)
+            ->timeout($timeout ?? ($subsystem->api_config['timeout'] ?? 30))
             ->acceptJson()
             ->withHeaders([
                 'Authorization' => "Bearer {$token}",

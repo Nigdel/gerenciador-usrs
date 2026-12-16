@@ -9,6 +9,7 @@ use App\Models\UserSubsystemAccount;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -45,6 +46,17 @@ class GestorUserCartorialTest extends TestCase
     private int $consultasDocumentosAdagio = 0;
 
     private bool $documentosAdagioNoEncontrado = false;
+
+    /**
+     * El propietario que Adagio devuelve por documento, con su `cartorial`.
+     *
+     * @var ?array<string, mixed>
+     */
+    private ?array $propietarioAdagio = null;
+
+    private bool $adagioPropietarioFalla = false;
+
+    private bool $adagioPropietarioTimeout = false;
 
     protected function setUp(): void
     {
@@ -136,6 +148,18 @@ class GestorUserCartorialTest extends TestCase
                     : Http::response(['arquivos' => $this->documentosAdagio]);
             }
 
+            if ($peticion->method() === 'GET' && str_contains($peticion->url(), 'proprietarios/internos') && ! str_contains($peticion->url(), '/documentos')) {
+                if ($this->adagioPropietarioTimeout) {
+                    throw new ConnectionException('cURL error 28: Connection timed out');
+                }
+
+                if ($this->adagioPropietarioFalla) {
+                    return Http::response(['errors' => ['server' => 'boom']], 500);
+                }
+
+                return Http::response(['usuario' => $this->propietarioAdagio ?? []]);
+            }
+
             return Http::response([], 404);
         });
     }
@@ -210,6 +234,47 @@ class GestorUserCartorialTest extends TestCase
             'estado' => 'activo',
             'configuracion_adicional' => $configuracionAdicional,
         ]);
+    }
+
+    /**
+     * Un propietario de Adagio con su cartorial, ya con datos de mentira.
+     *
+     * @param  array<string, mixed>  $cartorialExtra
+     * @return array<string, mixed>
+     */
+    private function propietarioAdagioCompleto(array $cartorialExtra = []): array
+    {
+        return [
+            'id' => 15040,
+            'nome' => 'ANA SILVA',
+            'documento' => '12345678909',
+            'email' => 'ana.silva@klios.com.br',
+            'deleted_at' => null,
+            'cartorial' => array_merge([
+                'id_cartorial_dado' => 58361,
+                'nome_condutor' => 'Ana Silva Souza',
+                'nome_social' => 'Ana Souza',
+                'cpf_condutor_mascara' => '123.456.789-09',
+                'rg_condutor' => '12.345.678',
+                'nascimento_condutor' => '1990-05-20',
+                'celular' => '11999998888',
+                'telefone' => '1133334444',
+                'email_empresarial' => 'ana.silva@klios.com.br',
+                'codigo' => 'ana.silva@klios.com.br',
+                'contratacao' => '2026-01-15',
+                'colaborador_situacao_empresa' => 1,
+                'vinculo' => 3,
+                'departamento' => 'Operações',
+                'uf' => 11,
+                'cnpj' => '12.345.678/0001-90',
+                'funcao' => 'Analista  ',
+                'status' => true,
+                'colaborador_afastamento_data_inicial' => null,
+                'colaborador_afastamento_data_final' => null,
+                'created_at' => '2026-01-15 10:30:00',
+                'updated_at' => '2026-06-01 09:05:00',
+            ], $cartorialExtra),
+        ];
     }
 
     private function ficha(GestorUser $gestor): string
@@ -334,7 +399,7 @@ class GestorUserCartorialTest extends TestCase
 
         $panel = $this->panel($html, 'panel-cartorial');
 
-        $this->assertStringContainsString('Identificação', $panel);
+        $this->assertStringNotContainsString('Identificação', $panel);
         $this->assertStringNotContainsString('Contas em subsistemas', $panel);
         $this->assertStringNotContainsString('Histórico', $panel);
     }
@@ -614,76 +679,167 @@ class GestorUserCartorialTest extends TestCase
         $this->assertStringContainsString('Sem conta em GLPI', $panel);
     }
 
-    public function test_identificacion_y_adagio_comparten_fila_y_glpi_ocupa_la_entera(): void
+    public function test_la_ficha_cartorial_ocupa_la_fila_entera_sin_identificacion(): void
     {
-        // Identificación y Adagio se leen en la misma fila; GLPI, que lleva
-        // dentro el listado de medios, ocupa la fila entera.
+        // La sección ya no lleva el panel de Identificação: la ficha ocupa la
+        // fila entera (como el GLPI, que lleva dentro el listado de medios),
+        // y la tarjeta «Conta em Adagio» tampoco existe.
         $panel = $this->panel($this->ficha($this->gestor()), 'panel-cartorial');
 
-        $identificacao = $this->panelDeTitulo($panel, 'Identificação');
-        $adagio = $this->panelDeTitulo($panel, 'Conta em Adagio');
         $glpi = $this->panelDeTitulo($panel, 'Conta em GLPI');
 
-        $this->assertNotNull($identificacao);
-        $this->assertNotNull($adagio);
         $this->assertNotNull($glpi);
+        $this->assertNull($this->panelDeTitulo($panel, 'Identificação'));
+        $this->assertNull($this->panelDeTitulo($panel, 'Conta em Adagio'));
 
-        $this->assertStringContainsString('lg:col-span-6', $identificacao);
-        $this->assertStringContainsString('lg:col-span-6', $adagio);
         $this->assertStringContainsString('lg:col-span-12', $glpi);
+        $this->assertGreaterThanOrEqual(2, substr_count($panel, 'lg:col-span-12'));
     }
 
-    public function test_el_bloque_de_identificacion_muestra_los_datos_del_gestor(): void
+    public function test_la_pestana_cartorial_ya_no_muestra_identificacion(): void
     {
+        $panel = $this->panel($this->ficha($this->gestor()), 'panel-cartorial');
+
+        $this->assertStringNotContainsString('Identificação', $panel);
+    }
+
+    public function test_la_ficha_del_cartorial_muestra_los_datos_de_adagio(): void
+    {
+        $this->adagio();
+        $this->propietarioAdagio = $this->propietarioAdagioCompleto();
+
         $html = $this->ficha($this->gestor());
 
-        $this->assertStringContainsString('Identificação', $html);
-        $this->assertStringContainsString('Ana Silva', $html);
-        $this->assertStringContainsString('ana.silva', $html);
+        // Cabecera: iniciales, nombre, función (sin espacios finales) y desde.
+        $this->assertStringContainsString('>AS<', $html);
+        $this->assertStringContainsString('Ana Silva Souza', $html);
+        $this->assertStringContainsString('Analista · desde 15/01/2026', $html);
+        $this->assertStringContainsString('Cadastro ativo', $html);
+
+        // Columnas: personales, de contacto y de vínculo, con fechas en d/m/Y
+        // y los códigos traducidos (3 = CLT, 11 = MT).
+        $this->assertStringContainsString('Ana Souza', $html);
+        $this->assertStringContainsString('123.456.789-09', $html);
+        $this->assertStringContainsString('20/05/1990', $html);
+        $this->assertStringContainsString('CLT', $html);
+        $this->assertStringContainsString('MT', $html);
+
+        // Pie con id y fechas de alta y actualización.
+        $this->assertStringContainsString('Cartorial nº 58361 · criado em 15/01/2026 10:30 · atualizado em 01/06/2026 09:05', $html);
+
+        // Las tres columnas van siempre una al lado de la otra.
+        $this->assertStringContainsString('class="grid grid-cols-3 gap-px', $html);
+
+        // La tarjeta vieja de la cuenta de Adagio ya no está.
+        $this->assertStringNotContainsString('Conta em Adagio', $html);
     }
 
-    public function test_el_bloque_de_adagio_muestra_el_id_externo_y_el_estado(): void
+    public function test_sin_cartorial_en_adagio_la_ficha_lo_dice(): void
     {
-        $gestor = $this->gestor();
+        $this->adagio();
+        $this->propietarioAdagio = [
+            'id' => 15040,
+            'nome' => 'ANA SILVA',
+            'documento' => '12345678909',
+            'email' => 'ana.silva@klios.com.br',
+            'deleted_at' => null,
+            'cartorial' => null,
+        ];
 
-        UserSubsystemAccount::create([
-            'gestor_user_id' => $gestor->id,
-            'subsystem_id' => $this->adagio()->id,
-            'credencial_usuario' => 'ana.silva@klios.com.br',
-            'external_account_id' => '15040',
-            'estado' => 'activo',
-            'meta' => [
-                'id' => 15040,
-                'nome' => 'ANA SILVA',
-                'documento' => '12345678909',
-                'email' => 'ana.silva@klios.com.br',
-                'tipo_contrato' => 'Spot',
-                'contextos' => [
-                    ['contexto' => 'FEDERAL_ST_ADM'],
-                    ['contexto' => 'FEDERAL_ST_ADM'],
-                ],
-            ],
+        $html = $this->ficha($this->gestor());
+
+        $this->assertStringContainsString('Sem dados cartoriais', $html);
+        $this->assertStringNotContainsString('Conta em Adagio', $html);
+    }
+
+    public function test_campos_sin_valor_no_se_muestran_y_el_cero_se_conserva(): void
+    {
+        $this->adagio();
+        $this->propietarioAdagio = $this->propietarioAdagioCompleto([
+            'nome_social' => null,
+            'rg_condutor' => '   ',
+            'celular' => null,
+            'telefone' => '',
+            'email_empresarial' => null,
+            'codigo' => null,
+            'departamento' => 0,
         ]);
 
-        $html = $this->ficha($gestor);
+        $panel = $this->panel($this->ficha($this->gestor()), 'panel-cartorial');
 
-        $this->assertStringContainsString('Conta em Adagio', $html);
-        $this->assertStringContainsString('15040', $html);
-        $this->assertStringContainsString('ID externo', $html);
-        $this->assertStringContainsString('Status', $html);
+        // Filas sin valor no aparecen, y la columna Contato queda vacía y se omite.
+        $this->assertStringNotContainsString('Nome social', $panel);
+        $this->assertStringNotContainsString('Contato', $panel);
 
-        // El panel de Adagio se queda en lo esencial: el nombre, el documento
-        // y el contexto ya están en la Identificación o no aportan nada.
-        $this->assertStringNotContainsString('FEDERAL_ST_ADM', $html);
-        $this->assertStringNotContainsString('Tipo de contrato', $html);
+        // El 0 sí es un valor: el departamento se muestra como 0.
+        $this->assertStringContainsString('>0<', $panel);
     }
 
-    public function test_sin_cuenta_en_adagio_se_lo_dice_en_lugar_de_dejar_huecos(): void
+    public function test_error_de_adagio_muestra_aviso_sin_romper_la_ficha(): void
     {
+        $this->adagio();
+        $this->adagioPropietarioFalla = true;
+
         $html = $this->ficha($this->gestor());
 
-        $this->assertStringContainsString('Conta em Adagio', $html);
-        $this->assertStringContainsString('Sem conta em Adagio', $html);
+        $this->assertStringContainsString('Não foi possível consultar o cartorial no Adagio.', $html);
+        $this->assertStringContainsString('General', $html);
+    }
+
+    public function test_timeout_de_adagio_muestra_aviso_sin_romper_la_ficha(): void
+    {
+        $this->adagio();
+        $this->adagioPropietarioTimeout = true;
+
+        $html = $this->ficha($this->gestor());
+
+        $this->assertStringContainsString('Não foi possível consultar o cartorial no Adagio.', $html);
+        $this->assertStringContainsString('General', $html);
+    }
+
+    public function test_afastamento_solo_es_visible_entre_inicio_y_fin_inclusive(): void
+    {
+        $this->adagio();
+        $this->propietarioAdagio = $this->propietarioAdagioCompleto([
+            'colaborador_afastamento_data_inicial' => '2026-06-10',
+            'colaborador_afastamento_data_final' => '2026-06-20',
+        ]);
+
+        $gestor = $this->gestor();
+
+        foreach ([
+            ['2026-06-09', false],
+            ['2026-06-10', true],
+            ['2026-06-15', true],
+            ['2026-06-20', true],
+            ['2026-06-21', false],
+        ] as [$hoy, $visible]) {
+            $this->travelTo($hoy.' 12:00:00');
+
+            $html = $this->ficha($gestor);
+
+            if ($visible) {
+                $this->assertStringContainsString('Afastado 10/06 a 20/06/2026', $html, "El {$hoy} debería mostrar el afastamento.");
+            } else {
+                $this->assertStringNotContainsString('Afastado 10/06', $html, "El {$hoy} no debería mostrar el afastamento.");
+            }
+        }
+
+        $this->travelBack();
+    }
+
+    public function test_conta_excluida_y_cadastro_inativo_se_muestran_como_etiquetas(): void
+    {
+        $this->adagio();
+        $propietario = $this->propietarioAdagioCompleto(['status' => false]);
+        $propietario['deleted_at'] = '2026-01-01 00:00:00';
+        $this->propietarioAdagio = $propietario;
+
+        $html = $this->ficha($this->gestor());
+
+        $this->assertStringContainsString('Cadastro inativo', $html);
+        $this->assertStringNotContainsString('Cadastro ativo', $html);
+        $this->assertStringContainsString('Conta excluída', $html);
     }
 
     public function test_la_cuenta_de_glpi_se_muestra_al_lado_de_la_de_adagio(): void

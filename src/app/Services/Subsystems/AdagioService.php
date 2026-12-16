@@ -156,6 +156,78 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         return $this->mapearPropietario($response, $email);
     }
 
+    /**
+     * El propietario tal como lo devuelve Adagio para un documento, sin mapear.
+     *
+     * A diferencia de findByCpf() —que devuelve los datos de contacto ya
+     * traducidos—, aquí va el registro crudo, con su bloque `cartorial`: es
+     * lo que necesita la ficha del cartorial del gestor. Devuelve null si
+     * Adagio no tiene propietario para ese documento; ante un fallo de
+     * comunicación o un HTTP que no sea 404, la excepción se propaga para
+     * que el llamador decida cómo avisar.
+     *
+     * El timeout es corto a propósito (5 s): esta consulta alimenta una
+     * página y no puede dejarla esperando al timeout general de la API.
+     *
+     * @return ?array<string, mixed>
+     */
+    public function obtenerPropietarioPorDocumento(string $documento, ?Subsystem $subsystem = null): ?array
+    {
+        $subsystem ??= $this->resolveSubsystem();
+        $documento = $this->limpiarDocumento($documento);
+
+        if ($documento === '') {
+            return null;
+        }
+
+        $response = $this->request($subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento], timeout: 5);
+
+        if ($response->status() === 404) {
+            return null;
+        }
+
+        if ($response->failed()) {
+            throw new RuntimeException("[Adagio] Falha ao consultar proprietário por documento (HTTP {$response->status()})");
+        }
+
+        $usuario = $this->extraerUsuario($response);
+
+        return empty($usuario['id']) && empty($usuario['email']) ? null : $usuario;
+    }
+
+    /**
+     * Rótulo en portugués de un código de `cartorial.vinculo` de Adagio.
+     *
+     * Null si el código no está en el catálogo del alta (VINCULOS): el
+     * llamador decide si muestra el código tal cual.
+     */
+    public function rotuloVinculo(int|string $codigo): ?string
+    {
+        if (! is_numeric($codigo)) {
+            return null;
+        }
+
+        return array_flip(self::VINCULOS)[(int) $codigo] ?? null;
+    }
+
+    /**
+     * Sigla de la UF para un código de `cartorial.uf` de Adagio.
+     *
+     * Null si el código no está en el catálogo del alta (UFS).
+     */
+    public function rotuloUf(int|string $codigo): ?string
+    {
+        if (! is_numeric($codigo)) {
+            if (is_string($codigo) && preg_match('/^[A-Za-z]{2}$/', trim($codigo))) {
+                return Str::upper(trim($codigo));
+            }
+
+            return null;
+        }
+
+        return array_flip(self::UFS)[(int) $codigo] ?? null;
+    }
+
     public function existsByEmail(string $email): bool
     {
         $subsystem = $this->resolveSubsystem();
@@ -859,6 +931,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         string $endpoint,
         ?array $form = null,
         ?array $query = null,
+        ?int $timeout = null,
     ): Response {
         $bodyFormat = $form !== null ? 'form' : ($query !== null ? 'query' : 'json');
 
@@ -869,6 +942,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             form: $form ?? [],
             query: $query ?? [],
             bodyFormat: $bodyFormat,
+            timeout: $timeout,
         );
     }
 

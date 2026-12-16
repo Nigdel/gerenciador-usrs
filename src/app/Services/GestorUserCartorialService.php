@@ -5,9 +5,12 @@ namespace App\Services;
 use App\Models\GestorUser;
 use App\Models\Termo;
 use App\Models\UserSubsystemAccount;
+use App\Services\Subsystems\AdagioService;
 use App\Services\Subsystems\GlpiMediosService;
 use App\Services\Termos\TermoService;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Cartorial del gestor: su segunda constancia documental.
@@ -23,14 +26,31 @@ use Illuminate\Support\Collection;
  * esta página se abre en cada consulta y preguntar al exterior en cada visita
  * la haría depender de un sistema de terceros para pintar una tabla.
  *
- * Los medios son la excepción: salen de GLPI, que es donde están, y el
+ * La ficha del cartorial es la excepción: el bloque `cartorial` vive en
+ * Adagio, así que se consulta allí por el CPF con un timeout corto (5 s) y,
+ * si Adagio no responde, se muestra un aviso en vez de romper la página.
+ * Los medios son la otra excepción: salen de GLPI, que es donde están, y el
  * servicio de medios se encarga de la llamada y de su caché.
  */
 class GestorUserCartorialService
 {
+    /**
+     * Rótulos de colaborador_situacao_empresa: los mismos códigos que la
+     * suspensión del gestor escribe en Adagio (ver AdagioService).
+     *
+     * @var array<int, string>
+     */
+    private const SITUACAO_CARTORIAL = [
+        1 => 'Ativo',
+        2 => 'Atestado',
+        3 => 'Férias',
+        4 => 'Afastamento',
+    ];
+
     public function __construct(
         private readonly GlpiMediosService $mediosGlpi,
         private readonly TermoService $termos,
+        private readonly AdagioService $adagio,
     ) {}
 
     /**
@@ -52,12 +72,11 @@ class GestorUserCartorialService
     {
         return [
             [
-                // Identificación y Adagio en la misma fila: la cuenta del
-                // proveedor de identidad se lee junto a los datos de la persona.
-                'clave' => 'identificacion',
+                // La ficha del cartorial ocupa la fila entera: trae cabecera,
+                // tres columnas y pie, y no comparte fila con ningún panel.
+                'clave' => 'cartorial',
                 'paneles' => [
-                    $this->panelIdentificacion($gestorUser),
-                    $this->panelCuentaAdagio($gestorUser),
+                    $this->panelCartorial($gestorUser),
                 ],
             ],
             [
@@ -132,59 +151,268 @@ class GestorUserCartorialService
     }
 
     /**
-     * Quién es la persona, con los datos que ya viven en su ficha.
+     * La ficha del cartorial, ocupando la fila entera bajo la identificación.
      *
-     * @return array{titulo: string, descripcion: string, ancho: string, campos: list<array{etiqueta: string, valor: ?string}>}
+     * El bloque `cartorial` del propietario vive en Adagio, así que estos
+     * datos no salen de lo guardado: se consultan allí por el CPF (ver
+     * fichaCartorial()). Sin cartorial —o si Adagio no responde— la ficha
+     * lo dice en vez de dejar huecos.
+     *
+     * @return array{titulo: string, descripcion: string, ancho: string, campos: list<array{etiqueta: string, valor: ?string}>, ficha: array<string, mixed>}
      */
-    private function panelIdentificacion(GestorUser $gestorUser): array
+    private function panelCartorial(GestorUser $gestorUser): array
     {
         return [
-            'titulo' => 'Identificação',
-            'descripcion' => 'Dados com os quais a pessoa está cadastrada no Gestor.',
-            'ancho' => 'mitad',
-            'campos' => [
-                ['etiqueta' => 'Nome', 'valor' => $gestorUser->nombre_completo],
-                ['etiqueta' => 'Usuário', 'valor' => $gestorUser->usuario],
-                ['etiqueta' => 'Empresa', 'valor' => $gestorUser->empresa],
-                ['etiqueta' => 'CPF', 'valor' => $gestorUser->cpf],
-                ['etiqueta' => 'E-mail', 'valor' => $gestorUser->email_personal],
-            ],
+            'titulo' => 'Cartorial',
+            'descripcion' => '',
+            'ancho' => 'completo',
+            'campos' => [],
+            'ficha' => $this->fichaCartorial($gestorUser),
         ];
     }
 
     /**
-     * La cuenta en Adagio, que es donde el email es la credencial.
+     * El bloque `cartorial` del propietario en Adagio, ya mapeado para la vista.
      *
-     * Cuando la persona todavía não tem conta en Adagio se informa en vez de
-     * dejar huecos: un panel vacío se lee como un dato que falta, y aquí lo
-     * que falta es que el alta en el proveedor de identidad no ha ocurrido.
+     * Los campos sin valor (null, vacío o solo espacios) no se incluyen;
+     * el 0 sí es un valor y se conserva. Las fechas van en d/m/Y y la
+     * fecha-hora en d/m/Y H:i.
      *
-     * @return array{titulo: string, descripcion: string, ancho: string, campos: list<array{etiqueta: string, valor: ?string}>}
+     * @return array<string, mixed>
      */
-    private function panelCuentaAdagio(GestorUser $gestorUser): array
+    private function fichaCartorial(GestorUser $gestorUser): array
     {
-        $cuenta = $this->cuentaDe($gestorUser, 'adagio');
-
-        if ($cuenta === null) {
-            return [
-                'titulo' => 'Conta em Adagio',
-                'descripcion' => 'A conta do proprietário no Adagio, que é o provedor de identidade.',
-                'ancho' => 'mitad',
-                'campos' => [
-                    ['etiqueta' => 'Conta', 'valor' => 'Sem conta em Adagio'],
-                ],
-            ];
+        try {
+            $usuario = $this->adagio->obtenerPropietarioPorDocumento($gestorUser->cpf);
+        } catch (\Throwable) {
+            return ['aviso' => 'Não foi possível consultar o cartorial no Adagio.'];
         }
 
+        $cartorial = $usuario['cartorial'] ?? null;
+
+        if (! is_array($cartorial)) {
+            return ['sem_cartorial' => true];
+        }
+
+        $status = $cartorial['status'] ?? null;
+
         return [
-            'titulo' => 'Conta em Adagio',
-            'descripcion' => 'A conta do proprietário no Adagio, que é o provedor de identidade.',
-            'ancho' => 'mitad',
-            'campos' => [
-                ['etiqueta' => 'ID externo', 'valor' => $cuenta->external_account_id],
-                ['etiqueta' => 'Status', 'valor' => $cuenta->estado?->value],
-            ],
+            'iniciais' => $this->iniciaisCartorial((string) ($cartorial['nome_condutor'] ?? '')),
+            'nome' => $this->textoCartorial($cartorial['nome_condutor'] ?? null),
+            'funcao' => $this->textoCartorial($cartorial['funcao'] ?? null),
+            'desde' => $this->dataCartorial($cartorial['contratacao'] ?? null),
+            'afastamento' => $this->afastamentoCartorial($cartorial),
+            'cadastro_ativo' => $status === true || $status === 1 || $status === '1',
+            'conta_excluida' => filled($usuario['deleted_at'] ?? null),
+            'columnas' => array_values(array_filter([
+                ['titulo' => 'Pessoal', 'filas' => array_values(array_filter([
+                    $this->linhaCartorial($cartorial, 'nome_social', 'Nome social'),
+                    $this->linhaCartorial($cartorial, 'cpf_condutor_mascara', 'CPF'),
+                    $this->linhaCartorial($cartorial, 'rg_condutor', 'RG'),
+                    $this->linhaDataCartorial($cartorial, 'nascimento_condutor', 'Nascimento'),
+                ]))],
+                ['titulo' => 'Contato', 'filas' => array_values(array_filter([
+                    $this->linhaCartorial($cartorial, 'celular', 'Celular'),
+                    $this->linhaCartorial($cartorial, 'telefone', 'Telefone'),
+                    $this->linhaCartorial($cartorial, 'email_empresarial', 'E-mail empresarial'),
+                    $this->linhaCartorial($cartorial, 'codigo', 'Código'),
+                ]))],
+                ['titulo' => 'Vínculo', 'filas' => array_values(array_filter([
+                    $this->linhaDataCartorial($cartorial, 'contratacao', 'Contratação'),
+                    $this->linhaSituacaoCartorial($cartorial),
+                    $this->linhaVinculoCartorial($cartorial),
+                    $this->linhaCartorial($cartorial, 'departamento', 'Departamento'),
+                    $this->linhaUfCartorial($cartorial),
+                    $this->linhaCartorial($cartorial, 'cnpj', 'CNPJ'),
+                ]))],
+            ], fn (array $coluna): bool => $coluna['filas'] !== [])),
+            'pie' => $this->pieCartorial($cartorial),
         ];
+    }
+
+    /**
+     * Una fila etiqueta/valor si el campo viene con valor; null si no.
+     *
+     * @return ?array{etiqueta: string, valor: string}
+     */
+    private function linhaCartorial(array $cartorial, string $campo, string $etiqueta): ?array
+    {
+        $valor = $this->textoCartorial($cartorial[$campo] ?? null);
+
+        return $valor !== null ? ['etiqueta' => $etiqueta, 'valor' => $valor] : null;
+    }
+
+    /**
+     * @return ?array{etiqueta: string, valor: string}
+     */
+    private function linhaDataCartorial(array $cartorial, string $campo, string $etiqueta): ?array
+    {
+        $valor = $this->dataCartorial($cartorial[$campo] ?? null);
+
+        return $valor !== null ? ['etiqueta' => $etiqueta, 'valor' => $valor] : null;
+    }
+
+    /**
+     * @return ?array{etiqueta: string, valor: string}
+     */
+    private function linhaSituacaoCartorial(array $cartorial): ?array
+    {
+        $valor = $cartorial['colaborador_situacao_empresa'] ?? null;
+
+        if (blank($valor)) {
+            return null;
+        }
+
+        $rotulo = is_numeric($valor)
+            ? (self::SITUACAO_CARTORIAL[(int) $valor] ?? trim((string) $valor))
+            : trim((string) $valor);
+
+        return ['etiqueta' => 'Situação na empresa', 'valor' => $rotulo];
+    }
+
+    /**
+     * @return ?array{etiqueta: string, valor: string}
+     */
+    private function linhaVinculoCartorial(array $cartorial): ?array
+    {
+        $valor = $cartorial['vinculo'] ?? null;
+
+        if (blank($valor)) {
+            return null;
+        }
+
+        $rotulo = is_numeric($valor)
+            ? ($this->adagio->rotuloVinculo($valor) ?? trim((string) $valor))
+            : trim((string) $valor);
+
+        return ['etiqueta' => 'Vínculo', 'valor' => $rotulo];
+    }
+
+    /**
+     * @return ?array{etiqueta: string, valor: string}
+     */
+    private function linhaUfCartorial(array $cartorial): ?array
+    {
+        $valor = $cartorial['uf'] ?? null;
+
+        if (blank($valor)) {
+            return null;
+        }
+
+        $rotulo = is_numeric($valor)
+            ? ($this->adagio->rotuloUf($valor) ?? trim((string) $valor))
+            : trim((string) $valor);
+
+        return ['etiqueta' => 'UF', 'valor' => $rotulo];
+    }
+
+    /**
+     * Texto listo para mostrar: null si no escalar o viene vacío (el 0 se conserva).
+     */
+    private function textoCartorial(mixed $valor): ?string
+    {
+        if (! is_scalar($valor)) {
+            return null;
+        }
+
+        $texto = trim((string) $valor);
+
+        return $texto === '' ? null : $texto;
+    }
+
+    private function dataCartorial(mixed $valor): ?string
+    {
+        $data = $this->fechaCartorial($valor);
+
+        return $data?->format('d/m/Y');
+    }
+
+    private function dataHoraCartorial(mixed $valor): ?string
+    {
+        if (blank($valor) || ! is_scalar($valor)) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse((string) $valor)->format('d/m/Y H:i');
+        } catch (\Throwable) {
+            return $this->textoCartorial($valor);
+        }
+    }
+
+    private function fechaCartorial(mixed $valor): ?Carbon
+    {
+        if (blank($valor) || ! is_scalar($valor)) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse((string) $valor)->startOfDay();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * "Afastado dd/mm a dd/mm/aaaa" solo si hoy cae entre el inicio y el fin
+     * del afastamiento, ambas inclusive; si no, null (sin etiqueta).
+     */
+    private function afastamentoCartorial(array $cartorial): ?string
+    {
+        $inicio = $this->fechaCartorial($cartorial['colaborador_afastamento_data_inicial'] ?? null);
+        $fin = $this->fechaCartorial($cartorial['colaborador_afastamento_data_final'] ?? null);
+
+        if ($inicio === null || $fin === null) {
+            return null;
+        }
+
+        $hoy = now()->startOfDay();
+
+        if ($hoy->lt($inicio) || $hoy->gt($fin)) {
+            return null;
+        }
+
+        return 'Afastado '.$inicio->format('d/m').' a '.$fin->format('d/m/Y');
+    }
+
+    private function pieCartorial(array $cartorial): ?string
+    {
+        $partes = [];
+
+        $id = $this->textoCartorial($cartorial['id_cartorial_dado'] ?? null);
+
+        if ($id !== null) {
+            $partes[] = 'Cartorial nº '.$id;
+        }
+
+        $creado = $this->dataHoraCartorial($cartorial['created_at'] ?? null);
+
+        if ($creado !== null) {
+            $partes[] = 'criado em '.$creado;
+        }
+
+        $actualizado = $this->dataHoraCartorial($cartorial['updated_at'] ?? null);
+
+        if ($actualizado !== null) {
+            $partes[] = 'atualizado em '.$actualizado;
+        }
+
+        return $partes !== [] ? implode(' · ', $partes) : null;
+    }
+
+    private function iniciaisCartorial(string $nome): string
+    {
+        $partes = array_values(array_filter(preg_split('/\s+/', trim($nome)) ?: []));
+
+        if ($partes === []) {
+            return '';
+        }
+
+        if (count($partes) === 1) {
+            return Str::upper(mb_substr($partes[0], 0, 2));
+        }
+
+        return Str::upper(mb_substr($partes[0], 0, 1).mb_substr($partes[count($partes) - 1], 0, 1));
     }
 
     /**

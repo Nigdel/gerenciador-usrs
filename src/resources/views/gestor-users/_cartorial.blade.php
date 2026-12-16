@@ -171,13 +171,16 @@
     @else
     <div class="space-y-6">
         @foreach ($cartorial as $seccion)
-        {{-- Los paneles de una misma sección van uno al lado del otro: la
-             identificación y la cuenta de Adagio se leen juntas. La grid es de
-             12 columnas para que un panel pueda ocupar la fila entera, como
-             el de GLPI, que lleva dentro el listado de medios. --}}
+        {{-- Los paneles de una misma sección van uno al lado del otro. La
+             grid es de 12 columnas para que un panel pueda ocupar la fila
+             entera, como la ficha del cartorial y el de GLPI, que lleva
+             dentro el listado de medios. --}}
         <div class="grid items-start gap-6 lg:grid-cols-12">
             @foreach ($seccion['paneles'] as $panel)
             <div class="rounded-xl border border-[#d9e2dc] bg-white {{ ($panel['ancho'] ?? 'mitad') === 'completo' ? 'lg:col-span-12' : 'lg:col-span-6' }}">
+                @isset($panel['ficha'])
+                @include('gestor-users._cartorial-ficha', ['ficha' => $panel['ficha']])
+                @else
                 <div class="border-b border-[#d9e2dc] bg-[#f7faf8] px-4 py-3">
                     <h3 class="font-bold text-[#17211b]">{{ $panel['titulo'] }}</h3>
                     @if (filled($panel['descripcion']))
@@ -228,6 +231,7 @@
                     @endif
                 </div>
                 @endif
+                @endisset
             </div>
             @endforeach
         </div>
