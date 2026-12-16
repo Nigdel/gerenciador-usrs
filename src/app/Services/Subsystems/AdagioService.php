@@ -242,6 +242,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
             if ($idCartorialDado !== null) {
                 $configuracionAdicional['id_cartorial_dado'] = $idCartorialDado;
+                $configuracionAdicional['tem_cartorial'] = true;
             } elseif ($crearCartorial) {
                 // Decisión confirmada: si el usuario ya existe en Adagio sin cartorial,
                 // no se intenta crear automáticamente; el proceso queda manual.
@@ -346,6 +347,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
             if ($idCartorialDado !== null) {
                 $configuracionAdicional['id_cartorial_dado'] = $idCartorialDado;
+                $configuracionAdicional['tem_cartorial'] = true;
             }
 
             if ($externalAccountId === null && filled($usuarioConsultado['id'] ?? null)) {
@@ -727,6 +729,18 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             $meta['id_cartorial_dado'] = $idCartorialDado;
         }
 
+        // La presencia/ausencia del cartorial queda en configuracion_adicional
+        // de la cuenta —la misma foto que ya traen el alta y
+        // resolverIdCartorialDado()—, así no hay que volver a consultar
+        // Adagio para saber si el propietario tiene cartorial. Si la
+        // respuesta no identifica al propietario (sin id ni email) no se
+        // toca lo guardado.
+        $configuracionAdicional = $account->configuracion_adicional ?? [];
+
+        if (! empty($usuario['id']) || ! empty($usuario['email'])) {
+            $configuracionAdicional = $this->guardarCartorialEnConfiguracion($account, $idCartorialDado);
+        }
+
         // Decisión: si el propietario tiene cartorial, su estado también se considera.
         // Un cartorial con deleted_at o status inativo/desativado/suspendido se trata
         // como suspendido. Para usuarios sin cartorial no se cambia el resultado.
@@ -745,6 +759,7 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             externalAccountId: isset($usuario['id']) ? (string) $usuario['id'] : null,
             estado: $estado,
             raw: $usuario,
+            configuracionAdicional: $configuracionAdicional,
             meta: $meta,
         );
     }
@@ -1004,37 +1019,135 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
     }
 
     /**
-     * Resuelve el id_cartorial_dado a demanda consultando Adagio por documento.
+     * Consulta Adagio por el documento de la cuenta y deja en
+     * `configuracion_adicional` si el propietario tiene cartorial:
+     * `id_cartorial_dado` + `tem_cartorial=true` si tiene, o sin id y
+     * `tem_cartorial=false` si no tiene. Un id guardado de antes que ya
+     * no exista en Adagio se retira: la foto deja de ser cierta.
+     *
+     * Si Adagio no responde (error HTTP, excepción, sin CPF o sin
+     * propietario para ese documento) no se toca lo guardado y se devuelve
+     * el id que ya hubiera en la cuenta, si lo hay.
+     *
+     * Con $persistir=false (dry-run) la foto calculada queda solo en la
+     * instancia recibida: la cuenta en BD no se toca.
+     *
+     * @return ?string el id_cartorial_dado vigente tras la consulta
      */
-    public function resolverIdCartorialDado(UserSubsystemAccount $account): ?string
+    public function sincronizarCartorial(UserSubsystemAccount $account, bool $persistir = true): ?string
     {
-        $meta = $account->meta ?? [];
-        $config = $account->configuracion_adicional ?? [];
-
-        if (filled($meta['id_cartorial_dado'] ?? null)) {
-            return (string) $meta['id_cartorial_dado'];
-        }
-
-        if (filled($config['id_cartorial_dado'] ?? null)) {
-            return (string) $config['id_cartorial_dado'];
-        }
-
         $documento = $this->limpiarDocumento((string) ($account->user?->cpf ?? ''));
         $subsystem = $account->subsystem;
 
         if ($documento === '' || ! $subsystem instanceof Subsystem) {
-            return null;
+            return $this->idCartorialGuardado($account);
         }
 
-        $response = $this->request($subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento]);
+        try {
+            $response = $this->request($subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento]);
+        } catch (\Throwable) {
+            return $this->idCartorialGuardado($account);
+        }
+
+        if ($response->failed()) {
+            return $this->idCartorialGuardado($account);
+        }
+
         $usuario = $this->extraerUsuario($response);
-        $id = $this->extraerIdCartorialDado($usuario);
 
-        if ($id !== null) {
-            $account->forceFill(['meta' => array_merge($meta, ['id_cartorial_dado' => $id])])->save();
+        if (empty($usuario['id']) && empty($usuario['email'])) {
+            return $this->idCartorialGuardado($account);
         }
 
-        return $id;
+        $idCartorialDado = $this->extraerIdCartorialDado($usuario);
+        $this->guardarCartorialEnConfiguracion($account, $idCartorialDado, $persistir);
+
+        return $idCartorialDado;
+    }
+
+    /**
+     * Si el propietario de la cuenta tiene cartorial en Adagio.
+     *
+     * Consulta y sincroniza como sincronizarCartorial(); ante un fallo de
+     * comunicación manda lo que ya hubiera guardado en la cuenta.
+     */
+    public function tieneCartorial(UserSubsystemAccount $account, bool $persistir = true): bool
+    {
+        return $this->sincronizarCartorial($account, $persistir) !== null;
+    }
+
+    /**
+     * Resuelve el id_cartorial_dado de la cuenta.
+     *
+     * Orden: `configuracion_adicional` (foto vigente), `meta` (legado de
+     * las cuentas anteriores a guardar el id en la configuración; al
+     * leerlo de ahí se migra a configuracion_adicional sin consultar
+     * Adagio) y, si no está en ninguna, sincronizarCartorial().
+     */
+    public function resolverIdCartorialDado(UserSubsystemAccount $account): ?string
+    {
+        $idCartorialDado = $this->idCartorialGuardado($account);
+
+        if ($idCartorialDado !== null) {
+            $this->guardarCartorialEnConfiguracion($account, $idCartorialDado);
+
+            return $idCartorialDado;
+        }
+
+        return $this->sincronizarCartorial($account);
+    }
+
+    /**
+     * Id cartorial guardado en la cuenta sin consultar Adagio:
+     * primero configuracion_adicional, después meta (legado).
+     */
+    private function idCartorialGuardado(UserSubsystemAccount $account): ?string
+    {
+        $configuracion = $account->configuracion_adicional ?? [];
+
+        if (filled($configuracion['id_cartorial_dado'] ?? null)) {
+            return (string) $configuracion['id_cartorial_dado'];
+        }
+
+        $meta = $account->meta ?? [];
+
+        return filled($meta['id_cartorial_dado'] ?? null)
+            ? (string) $meta['id_cartorial_dado']
+            : null;
+    }
+
+    /**
+     * Escribe en configuracion_adicional la presencia/ausencia de cartorial
+     * y persiste la cuenta solo si la foto cambia. Con $persistir=false la
+     * foto queda en la instancia recibida pero no se guarda (dry-run).
+     *
+     * @return array<string, mixed> la configuración resultante
+     */
+    private function guardarCartorialEnConfiguracion(UserSubsystemAccount $account, ?string $idCartorialDado, bool $persistir = true): array
+    {
+        $configuracion = $account->configuracion_adicional ?? [];
+
+        // La clave se llamaba tiene_cartorial; al escribir la foto nueva se
+        // retira la vieja para que no queden las dos en la cuenta.
+        unset($configuracion['tiene_cartorial']);
+
+        if ($idCartorialDado !== null) {
+            $configuracion['id_cartorial_dado'] = $idCartorialDado;
+            $configuracion['tem_cartorial'] = true;
+        } else {
+            unset($configuracion['id_cartorial_dado']);
+            $configuracion['tem_cartorial'] = false;
+        }
+
+        if ($configuracion !== ($account->configuracion_adicional ?? [])) {
+            $account->forceFill(['configuracion_adicional' => $configuracion]);
+
+            if ($persistir) {
+                $account->save();
+            }
+        }
+
+        return $configuracion;
     }
 
     private function limpiarDocumento(string $documento): string
