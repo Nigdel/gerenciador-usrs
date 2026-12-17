@@ -118,6 +118,54 @@ class GlpiMediosService extends GlpiService
     }
 
     /**
+     * Consulta los medios del usuario en GLPI y los deja en
+     * `configuracion_adicional` de su cuenta (`medios` + `tem_meios`).
+     *
+     * De cada medio se guarda solo su referencia —tipo e id—, que es lo
+     * que permite volver a pedir su detalle a GLPI; el resto de la fila
+     * (descripción, serial, estado…) vive en GLPI y se consulta al mostrar.
+     *
+     * Si la consulta falló (ver falloEnUltimaConsulta()), no se toca lo
+     * guardado y se devuelve la lista ya guardada, si la hay: un fallo de
+     * GLPI no debe borrar el inventario conocido. Con $persistir=false
+     * (dry-run) la lista calculada queda solo en la instancia recibida.
+     *
+     * @return list<array{tipo: ?string, id: ?string}>
+     */
+    public function sincronizarMedios(UserSubsystemAccount $cuenta, bool $persistir = true): array
+    {
+        // medios() solo reinicia el contador en el camino sin caché; sin
+        // esto, un fallo de la cuenta anterior contaminaría a esta si su
+        // listado viene de la caché.
+        $this->fallos = 0;
+
+        $filas = $this->medios($cuenta);
+
+        if ($this->falloEnUltimaConsulta()) {
+            return $cuenta->configuracion_adicional['medios'] ?? [];
+        }
+
+        $medios = array_values(array_map(fn (array $fila): array => [
+            'tipo' => $fila['medio']['tipo'] ?? null,
+            'id' => $fila['medio']['id'] ?? null,
+        ], $filas));
+
+        $configuracion = $cuenta->configuracion_adicional ?? [];
+        $configuracion['medios'] = $medios;
+        $configuracion['tem_meios'] = $medios !== [];
+
+        if ($configuracion !== ($cuenta->configuracion_adicional ?? [])) {
+            $cuenta->forceFill(['configuracion_adicional' => $configuracion]);
+
+            if ($persistir) {
+                $cuenta->save();
+            }
+        }
+
+        return $medios;
+    }
+
+    /**
      * Si la última consulta del listado falló por cualquier motivo.
      *
      * Sirve para distinguir "este usuario no tiene medios" de "no se pudo
