@@ -34,7 +34,7 @@
                         observaciones: '',
                     },
                 },
-                firmado: { abierto: false, termo: null, url: null },
+                firmado: { abierto: false, termo: null, url: null, archivo: '' },
                 anulacion: { abierto: false, termo: null, url: null, motivo: '' },
                 async abrir(tipo, id) {
                     this.cargando = true;
@@ -115,7 +115,7 @@
                     this.termoNuevo.abierto = false;
                 },
                 abrirFirmado(id, url) {
-                    this.firmado = { abierto: true, termo: id, url: url };
+                    this.firmado = { abierto: true, termo: id, url: url, archivo: '' };
                 },
                 abrirAnulacion(id, url) {
                     this.anulacion = { abierto: true, termo: id, url: url, motivo: '' };
@@ -379,11 +379,19 @@
             <form :action="firmado.url" method="POST" enctype="multipart/form-data" class="p-6">
                 @csrf
                 <p class="mb-4 text-sm text-[#68756d]">O PDF assinado substitui o estado do termo por «Assinado». Guarde aqui o documento devolvido pelo colaborador.</p>
-                <input type="file" name="pdf_firmado" accept="application/pdf,.pdf" required class="block w-full text-sm text-[#17211b] file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-700 file:px-3 file:py-2 file:text-sm file:font-bold file:text-white">
+                <div class="flex flex-wrap items-center gap-3">
+                    <label class="inline-flex cursor-pointer items-center justify-center rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-800">
+                        Selecionar PDF
+                        <input type="file" name="pdf_firmado" accept="application/pdf,.pdf" required class="sr-only"
+                            @change="firmado.archivo = $event.target.files[0]?.name ?? ''">
+                    </label>
+                    <span x-show="firmado.archivo" x-cloak x-text="firmado.archivo" class="text-sm text-[#17211b]"></span>
+                    <span x-show="!firmado.archivo" x-cloak class="text-sm text-[#68756d]">Nenhum arquivo escolhido</span>
+                </div>
                 @error('pdf_firmado')<small class="mt-2 block text-xs font-bold text-red-700">{{ $message }}</small>@enderror
                 <div class="mt-6 flex justify-end gap-3">
                     <button type="button" @click="firmado.abierto = false" class="inline-flex items-center justify-center rounded-lg border border-[#d9e2dc] bg-white px-4 py-2 text-sm font-bold text-[#17211b] hover:bg-[#f7faf8]">Cancelar</button>
-                    <button type="submit" class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800">Guardar PDF</button>
+                    <button type="submit" class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800">Salvar PDF</button>
                 </div>
             </form>
         </div>

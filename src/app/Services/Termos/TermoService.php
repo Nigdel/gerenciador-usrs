@@ -87,8 +87,8 @@ class TermoService
 
         return [
             'usuario' => [
-                'nombre' => $cartorial['nombre'] ?? $gestorUser->nombre_completo,
-                'cpf' => $gestorUser->cpf,
+                'nombre' => $this->titularizar($cartorial['nombre'] ?? $gestorUser->nombre_completo),
+                'cpf' => $this->cpfFormateado($gestorUser->cpf),
                 'email' => $gestorUser->email_personal,
                 'empresa' => $gestorUser->empresa,
             ],
@@ -148,7 +148,7 @@ class TermoService
         }
 
         if (isset($datos['cnpj']) && trim((string) $datos['cnpj']) !== '') {
-            $empresa['cnpj'] = trim((string) $datos['cnpj']);
+            $empresa['cnpj'] = $this->cnpjFormateado(trim((string) $datos['cnpj']));
         }
 
         $cuenta = $this->cuentaGlpi($gestorUser);
@@ -389,6 +389,9 @@ class TermoService
             $empresa['nombre'] = EmpresasGrupo::nombrePorCnpj($cnpjCartorial) ?? $empresa['nombre'];
         }
 
+        $empresa['nombre'] = $this->titularizar($empresa['nombre']);
+        $empresa['cnpj'] = $this->cnpjFormateado($empresa['cnpj']);
+
         return $empresa;
     }
 
@@ -424,5 +427,39 @@ class TermoService
             'nombre' => $nombre !== '' ? $nombre : null,
             'cnpj' => $cnpj !== '' ? $cnpj : null,
         ]);
+    }
+
+    /**
+     * El texto en formato título (primera letra de cada palabra en
+     * mayúscula): los nombres vienen en mayúsculas desde GLPI/cartorial
+     * y en el termo se leen en su forma habitual.
+     */
+    private function titularizar(string $texto): string
+    {
+        $texto = trim($texto);
+
+        return $texto === '' ? $texto : mb_convert_case($texto, MB_CASE_TITLE, 'UTF-8');
+    }
+
+    private function cpfFormateado(mixed $valor): string
+    {
+        $digitos = preg_replace('/\D/', '', (string) ($valor ?? '')) ?? '';
+
+        if (strlen($digitos) !== 11) {
+            return trim((string) ($valor ?? ''));
+        }
+
+        return substr($digitos, 0, 3).'.'.substr($digitos, 3, 3).'.'.substr($digitos, 6, 3).'-'.substr($digitos, 9, 2);
+    }
+
+    private function cnpjFormateado(mixed $valor): string
+    {
+        $digitos = preg_replace('/\D/', '', (string) ($valor ?? '')) ?? '';
+
+        if (strlen($digitos) !== 14) {
+            return trim((string) ($valor ?? ''));
+        }
+
+        return substr($digitos, 0, 2).'.'.substr($digitos, 2, 3).'.'.substr($digitos, 5, 3).'/'.substr($digitos, 8, 4).'-'.substr($digitos, 12, 2);
     }
 }

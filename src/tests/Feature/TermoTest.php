@@ -458,7 +458,7 @@ class TermoTest extends TestCase
         $this->getJson(route('gestor-users.termos.formulario', [$gestor, 'Computer', '91']))
             ->assertOk()
             ->assertJsonPath('usuario.nombre', 'Ana Silva')
-            ->assertJsonPath('usuario.cpf', '12345678909')
+            ->assertJsonPath('usuario.cpf', '123.456.789-09')
             ->assertJsonPath('empresa.nombre', 'Klios')
             ->assertJsonPath('dispositivo.tipo', 'Computador')
             ->assertJsonPath('dispositivo.procesador', 'Intel Core i5-1335U')
@@ -504,7 +504,8 @@ class TermoTest extends TestCase
         $this->getJson(route('gestor-users.termos.formulario', [$gestor, 'Computer', '91']))
             ->assertOk()
             ->assertJsonPath('usuario.nombre', 'Ana Silva Souza')
-            ->assertJsonPath('empresa.nombre', 'KLIOS TRATAMENTO DE DADOS E GESTAO EM TRANSPORTES LTDA')
+            ->assertJsonPath('usuario.cpf', '123.456.789-09')
+            ->assertJsonPath('empresa.nombre', 'Klios Tratamento De Dados E Gestao Em Transportes Ltda')
             ->assertJsonPath('empresa.cnpj', '02.608.213/0001-26');
     }
 
@@ -605,7 +606,17 @@ class TermoTest extends TestCase
         $termo = Termo::firstOrFail();
 
         $this->assertSame('Ana Silva Souza', $termo->datos['usuario']['nombre'] ?? null);
-        $this->assertSame('KLIOS TRATAMENTO DE DADOS E GESTAO EM TRANSPORTES LTDA', $termo->datos['empresa']['nombre'] ?? null);
+        $this->assertSame('123.456.789-09', $termo->datos['usuario']['cpf'] ?? null);
+
+        // El modal de adjuntar el firmado habla portugués: nada de
+        // «No file chosen» del navegador ni textos en español.
+        $this->get(route('gestor-users.show', $gestor))
+            ->assertOk()
+            ->assertSee('Selecionar PDF')
+            ->assertSee('Nenhum arquivo escolhido')
+            ->assertSee('Salvar PDF')
+            ->assertDontSee('Guardar PDF');
+        $this->assertSame('Klios Tratamento De Dados E Gestao Em Transportes Ltda', $termo->datos['empresa']['nombre'] ?? null);
         $this->assertSame('02.608.213/0001-26', $termo->datos['empresa']['cnpj'] ?? null);
     }
 
