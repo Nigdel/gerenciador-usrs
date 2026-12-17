@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\OperationController;
 use App\Http\Controllers\Api\UserLookupController;
 use App\Http\Controllers\Api\UserProvisioningController;
 use App\Http\Controllers\Api\UserSuspensionController;
+use App\Http\Controllers\Api\ZapSignDocumentController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,6 +31,13 @@ use Illuminate\Support\Facades\Route;
  * El throttle de /api/* sigue aplicando.
  */
 Route::get('/health', [HealthController::class, 'show'])->name('api.health');
+
+/*
+ * Webhook de ZapSign. Sin sesión: lo protege el secreto en la URL, y de su
+ * payload solo se toma el token del documento (el job vuelve a consultar
+ * la API). Va fuera del grupo autenticado a propósito.
+ */
+Route::post('/webhooks/zapsign/{secret}', [ZapSignDocumentController::class, 'webhook'])->name('api.webhooks.zapsign');
 
 Route::middleware('auth:sanctum')->group(function () {
     /*
@@ -115,5 +123,24 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{uuid}', [IngresoController::class, 'show'])
             ->middleware('abilities:'.ApiAbility::Consultar->value)
             ->name('api.ingresos.show');
+    });
+
+    /*
+     * Documentos enviados a firmar a ZapSign. Crear exige su ability
+     * porque dispara un envío real (con correos a los firmantes); leer el
+     * estado y descargar el firmado ya guardado comparten la de consultar.
+     */
+    Route::prefix('zapsign/documentos')->group(function () {
+        Route::post('/', [ZapSignDocumentController::class, 'store'])
+            ->middleware('abilities:'.ApiAbility::CrearDocumentoZapSign->value)
+            ->name('api.zapsign.documentos.store');
+
+        Route::get('/{token}', [ZapSignDocumentController::class, 'show'])
+            ->middleware('abilities:'.ApiAbility::ConsultarZapSign->value)
+            ->name('api.zapsign.documentos.show');
+
+        Route::get('/{token}/descargar', [ZapSignDocumentController::class, 'descargar'])
+            ->middleware('abilities:'.ApiAbility::ConsultarZapSign->value)
+            ->name('api.zapsign.documentos.descargar');
     });
 });

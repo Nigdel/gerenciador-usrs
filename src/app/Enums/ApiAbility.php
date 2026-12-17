@@ -13,6 +13,8 @@ enum ApiAbility: string
     case ConsultarUsuario = 'usuarios:consultar';
     case Consultar = 'operaciones:consultar';
     case RegistrarIngreso = 'ingresos:registrar';
+    case CrearDocumentoZapSign = 'zapsign:documentos';
+    case ConsultarZapSign = 'zapsign:consultar';
 
     /**
      * @return array<int, string>

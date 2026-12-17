@@ -94,3 +94,16 @@ Schedule::command('idempotency:prune')
     ->hourly()
     ->withoutOverlapping()
     ->onOneServer();
+
+/*
+ * Respaldo de ZapSign: el webhook avisa cuando un firmante actúa, pero si
+ * no llega (o el gestor no es accesible desde internet) nadie se entera de
+ * que el documento ya está firmado y el enlace de descarga caduca a la
+ * hora. Cada diez minutos se despacha la sincronización de los documentos
+ * a los que todavía no se les bajó el PDF firmado; el job solo descarga
+ * cuando ZapSign dice que el documento está firmado del todo.
+ */
+Schedule::command('zapsign:sync')
+    ->everyTenMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();

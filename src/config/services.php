@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'zapsign' => [
+        'env' => env('ZAPSIGN_ENV', 'sandbox'),
+        'token' => env('ZAPSIGN_TOKEN'),
+        'webhook_secret' => env('ZAPSIGN_WEBHOOK_SECRET'),
+        'base_url' => env('ZAPSIGN_ENV', 'sandbox') === 'prod'
+            ? 'https://api.zapsign.com.br/api/v1'
+            : 'https://sandbox.api.zapsign.com.br/api/v1',
+    ],
+
 ];
