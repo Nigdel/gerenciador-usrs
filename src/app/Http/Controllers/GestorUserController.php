@@ -329,6 +329,21 @@ class GestorUserController extends Controller
     }
 
     /**
+     * La ficha del cartorial del gestor, tal como está en Adagio.
+     *
+     * Se pide al activar la pestaña Cartorial, en diferido: consultar a
+     * Adagio en cada carga de la ficha hacía esperar la página entera por
+     * una sección que quizá no se mira. Los datos ya vienen mapeados del
+     * servicio (incluido el aviso cuando Adagio no responde).
+     */
+    public function cartorialFicha(GestorUser $gestorUser): JsonResponse
+    {
+        $this->authorize('view', $gestorUser);
+
+        return response()->json($this->cartorialService->fichaCartorial($gestorUser));
+    }
+
+    /**
      * Estado de una operación, para el polling del panel (Fase 3.2).
      *
      * Es un GET de solo lectura con la misma autorización que la ficha: quien

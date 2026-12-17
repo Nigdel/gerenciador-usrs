@@ -159,15 +159,16 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
     @endcan
 
     {{--
-        Pestañas de la ficha: la ficha completa y el cartorial.
+        Pestañas de la ficha: la ficha completa, el cartorial y los termos.
 
-        El estado vive en Alpine y los dos paneles siguen en el DOM: el cartorial
+        El estado vive en Alpine y los paneles siguen en el DOM: el cartorial
         se lee en el mismo HTML que el resto de la ficha, así que sus datos están
         disponibles sin depender de qué pestaña esté abierta.
 
         "General" es la ficha de siempre (datos, avisos, cuentas en subsistemas,
-        operaciones e histórico) y "Cartorial" es la segunda constancia
-        documental, que irá creciendo con procesos y documentos.
+        operaciones e histórico), "Cartorial" es la segunda constancia
+        documental (que irá creciendo con procesos y documentos) y "Termos"
+        lleva la cuenta de GLPI con sus medios y los termos emitidos.
 
         Los modales quedan FUERA de los paneles a propósito: son overlays
         (position: fixed) que se disparan desde la cabecera, y dentro de un panel
@@ -176,8 +177,8 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
     <div role="tablist"
         aria-label="Seções da ficha do gestor"
         class="mt-8 flex flex-wrap gap-2 border-b border-[#d9e2dc]"
-        @keydown.left.prevent="pestana = 'general'; $nextTick(() => $refs.tabGeneral.focus())"
-        @keydown.right.prevent="pestana = 'cartorial'; $nextTick(() => $refs.tabCartorial.focus())">
+        @keydown.left.prevent="pestana = pestana === 'termos' ? 'cartorial' : 'general'; $nextTick(() => ({ general: $refs.tabGeneral, cartorial: $refs.tabCartorial, termos: $refs.tabTermos })[pestana].focus())"
+        @keydown.right.prevent="pestana = pestana === 'general' ? 'cartorial' : 'termos'; $nextTick(() => ({ general: $refs.tabGeneral, cartorial: $refs.tabCartorial, termos: $refs.tabTermos })[pestana].focus())">
         <button type="button"
             role="tab"
             id="tab-general"
@@ -201,6 +202,18 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
             class="rounded-t-lg border border-b-0 px-4 py-2.5 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             :class="pestana === 'cartorial' ? 'border-[#d9e2dc] bg-[#f7faf8] text-emerald-800' : 'border-transparent text-[#68756d] hover:bg-[#f7faf8]'">
             Cartorial
+        </button>
+        <button type="button"
+            role="tab"
+            id="tab-termos"
+            x-ref="tabTermos"
+            aria-controls="panel-termos"
+            @click="pestana = 'termos'"
+            :aria-selected="pestana === 'termos'"
+            :tabindex="pestana === 'termos' ? '0' : '-1'"
+            class="rounded-t-lg border border-b-0 px-4 py-2.5 text-sm font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            :class="pestana === 'termos' ? 'border-[#d9e2dc] bg-[#f7faf8] text-emerald-800' : 'border-transparent text-[#68756d] hover:bg-[#f7faf8]'">
+            Termos
         </button>
     </div>
 
@@ -605,6 +618,15 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
         x-show="pestana === 'cartorial'"
         x-cloak>
         @include('gestor-users._cartorial', ['cartorial' => $cartorial])
+    </div>
+
+    {{-- Termos: la cuenta de GLPI, sus medios y los termos emitidos --}}
+    <div id="panel-termos"
+        role="tabpanel"
+        aria-labelledby="tab-termos"
+        x-show="pestana === 'termos'"
+        x-cloak>
+        @include('gestor-users._termos', ['cartorial' => $cartorial])
     </div>
 
     {{-- Modales de la ficha: fuera de los paneles porque son overlays --}}

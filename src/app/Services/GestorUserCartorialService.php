@@ -10,6 +10,7 @@ use App\Services\Subsystems\GlpiMediosService;
 use App\Services\Termos\TermoService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -27,8 +28,9 @@ use Illuminate\Support\Str;
  * la haría depender de un sistema de terceros para pintar una tabla.
  *
  * La ficha del cartorial es la excepción: el bloque `cartorial` vive en
- * Adagio, así que se consulta allí por el CPF con un timeout corto (5 s) y,
- * si Adagio no responde, se muestra un aviso en vez de romper la página.
+ * Adagio, así que se consulta allí por el CPF al activar su pestaña (con un
+ * timeout corto de 5 s y caché breve); si Adagio no responde, se muestra
+ * un aviso en vez de romper la página.
  * Los medios son la otra excepción: salen de GLPI, que es donde están, y el
  * servicio de medios se encarga de la llamada y de su caché.
  */
@@ -92,9 +94,10 @@ class GestorUserCartorialService
     /**
      * Las columnas del listado de medios.
      *
-     * Las define el servicio de medios, que es quien construye las filas: si
-     * cada uno por su cuenta, un cambio de nombre en uno rompe el listado sin
-     * que se note (la celda sale vacía, no un error).
+     * El listado se arma desde lo guardado en la cuenta (tipo e id de cada
+     * medio, que dejó la sincronización con GLPI): sin consultar a GLPI solo
+     * se puede decir el tipo; el resto del detalle se ve al abrir el medio,
+     * que es cuando se le pregunta a GLPI.
      *
      * @return list<string>
      */
@@ -103,15 +106,19 @@ class GestorUserCartorialService
         // "Termo" es una columna más del listado porque el documento cuelga
         // del medio: así se ve de un vistazo qué equipos están cubiertos y
         // cuáles todavía no.
-        return [...$this->mediosGlpi->columnas(), 'Termo'];
+        return ['Tipo', 'Descrição', 'Termo'];
     }
 
     /**
      * Los medios atribuidos a una cuenta de GLPI, con el último termo de cada
      * uno.
      *
-     * El estado se toma del historial completo en una sola consulta: la ficha
-     * puede tener pocos medios y no hace falta preguntar por cada fila.
+     * Las filas salen de lo guardado en configuracion_adicional (tipo e id
+     * de cada medio, que dejó glpi:sincronizar-medios): la ficha no consulta
+     * a GLPI al abrirse —aunque GLPI no responda, el listado se muestra—.
+     * La consulta a GLPI ocurre en dos momentos puntuales: al abrir la
+     * ficha de un medio y al generar su termo. El estado del termo se toma
+     * del historial completo en una sola consulta local.
      *
      * @return list<array<string, mixed>>
      */
@@ -119,25 +126,46 @@ class GestorUserCartorialService
     {
         $ultimos = $this->termos->ultimosPorMedio($gestorUser);
 
-        return array_map(function (array $fila) use ($ultimos, $gestorUser): array {
-            $medio = $fila['medio'] ?? null;
-            $termo = is_array($medio)
-                ? ($ultimos[$medio['tipo'].':'.$medio['id']] ?? null)
-                : null;
+        $guardados = $cuenta->configuracion_adicional['medios'] ?? [];
 
-            $fila['Termo'] = $termo?->estado->etiqueta() ?? 'Sem termo';
-            $fila['termo'] = $termo instanceof Termo
-                ? [
-                    'id' => (string) $termo->id,
-                    'estado' => $termo->estado->value,
-                    'etiqueta' => $termo->estado->etiqueta(),
-                    'vigente' => $termo->esVigente(),
-                    'pdf' => route('gestor-users.termos.pdf', [$gestorUser, $termo]),
-                ]
-                : null;
+        if (! is_array($guardados)) {
+            return [];
+        }
 
-            return $fila;
-        }, $this->mediosGlpi->medios($cuenta));
+        $filas = [];
+
+        foreach ($guardados as $guardado) {
+            if (! is_array($guardado)) {
+                continue;
+            }
+
+            $tipo = trim((string) ($guardado['tipo'] ?? ''));
+            $id = trim((string) ($guardado['id'] ?? ''));
+
+            if ($tipo === '' || $id === '') {
+                continue;
+            }
+
+            $termo = $ultimos[$tipo.':'.$id] ?? null;
+
+            $filas[] = [
+                'Tipo' => $this->mediosGlpi->etiquetaTipo($tipo),
+                'Descrição' => 'Abrir',
+                'Termo' => $termo?->estado->etiqueta() ?? 'Sem termo',
+                'termo' => $termo instanceof Termo
+                    ? [
+                        'id' => (string) $termo->id,
+                        'estado' => $termo->estado->value,
+                        'etiqueta' => $termo->estado->etiqueta(),
+                        'vigente' => $termo->esVigente(),
+                        'pdf' => route('gestor-users.termos.pdf', [$gestorUser, $termo]),
+                    ]
+                    : null,
+                'medio' => ['tipo' => $tipo, 'id' => $id],
+            ];
+        }
+
+        return $filas;
     }
 
     /**
@@ -151,12 +179,12 @@ class GestorUserCartorialService
     }
 
     /**
-     * La ficha del cartorial, ocupando la fila entera bajo la identificación.
+     * La ficha del cartorial, ocupando la fila entera de su sección.
      *
      * El bloque `cartorial` del propietario vive en Adagio, así que estos
-     * datos no salen de lo guardado: se consultan allí por el CPF (ver
-     * fichaCartorial()). Sin cartorial —o si Adagio no responde— la ficha
-     * lo dice en vez de dejar huecos.
+     * datos no salen de lo guardado: se consultan allí por el CPF al
+     * activar la pestaña (ver fichaCartorial()), no al cargar la página.
+     * El panel solo marca que la ficha se carga en diferido.
      *
      * @return array{titulo: string, descripcion: string, ancho: string, campos: list<array{etiqueta: string, valor: ?string}>, ficha: array<string, mixed>}
      */
@@ -167,12 +195,17 @@ class GestorUserCartorialService
             'descripcion' => '',
             'ancho' => 'completo',
             'campos' => [],
-            'ficha' => $this->fichaCartorial($gestorUser),
+            'ficha' => ['pendiente' => true],
         ];
     }
 
     /**
      * El bloque `cartorial` del propietario en Adagio, ya mapeado para la vista.
+     *
+     * Se pide bajo demanda (endpoint al activar la pestaña) y la respuesta
+     * de Adagio se cachea unos minutos por documento: la consulta externa
+     * es la parte lenta de la ficha y repetirla en cada visita no aporta.
+     * Un fallo no se cachea, así que la siguiente visita lo reintenta.
      *
      * Los campos sin valor (null, vacío o solo espacios) no se incluyen;
      * el 0 sí es un valor y se conserva. Las fechas van en d/m/Y y la
@@ -180,10 +213,16 @@ class GestorUserCartorialService
      *
      * @return array<string, mixed>
      */
-    private function fichaCartorial(GestorUser $gestorUser): array
+    public function fichaCartorial(GestorUser $gestorUser): array
     {
         try {
-            $usuario = $this->adagio->obtenerPropietarioPorDocumento($gestorUser->cpf);
+            $documento = preg_replace('/\D/', '', $gestorUser->cpf) ?? '';
+
+            $buscar = fn (): ?array => $this->adagio->obtenerPropietarioPorDocumento($documento);
+
+            $usuario = $documento !== ''
+                ? Cache::remember("adagio:cartorial-ficha:{$documento}", now()->addMinutes(5), $buscar)
+                : $buscar();
         } catch (\Throwable) {
             return ['aviso' => 'Não foi possível consultar o cartorial no Adagio.'];
         }
@@ -457,12 +496,13 @@ class GestorUserCartorialService
                 'descripcion' => 'Equipamentos e dispositivos atribuídos a este usuário no GLPI.',
                 'columnas' => $this->columnasMedios(),
                 'filas' => $filas,
-                // Un listado vacío porque GLPI no respondió no es lo mismo que
-                // un usuario sin medios: se dice, para que el operador sepa que
-                // reintentar tiene sentido.
-                'aviso' => $this->mediosGlpi->falloEnUltimaConsulta()
-                    ? 'Não foi possível consultar o inventário em GLPI. Tente novamente em alguns minutos.'
-                    : null,
+                // El listado sale de lo guardado (lo sincronizó
+                // glpi:sincronizar-medios): si nunca se sincronizó, no hay
+                // filas que mostrar y se dice, en vez de un vacío que parece
+                // un usuario sin equipos.
+                'aviso' => array_key_exists('medios', $cuenta->configuracion_adicional ?? [])
+                    ? null
+                    : 'Meios ainda não sincronizados. Execute glpi:sincronizar-medios para carregá-los.',
             ],
         ];
     }

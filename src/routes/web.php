@@ -98,6 +98,14 @@ Route::middleware('auth')->group(function () {
         [GestorUserController::class, 'cartorialDocumentos']
     )->name('gestor-users.cartorial-documentos');
 
+    // La ficha del cartorial en Adagio, bajo demanda al activar la pestaña:
+    // es la consulta externa lenta de la ficha y no debe pagarse en cada
+    // carga de página.
+    Route::get(
+        'gestor-users/{gestorUser}/cartorial-ficha',
+        [GestorUserController::class, 'cartorialFicha']
+    )->name('gestor-users.cartorial-ficha');
+
     // Termos de responsabilidad. Van dentro de {gestorUser} por la misma razón
     // que los medios: el documento pertenece a una persona, y la ruta lo dice.
     Route::prefix('gestor-users/{gestorUser}/termos')

@@ -36,7 +36,7 @@
                          se abre en cada consulta. --}}
                     <button type="button"
                         @click="abrir(@js($medio['tipo']), @js($medio['id']))"
-                        class="font-bold text-emerald-800 underline decoration-emerald-300 underline-offset-2 hover:text-emerald-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                        class="inline-flex cursor-pointer items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
                         {{ $fila[$columna] ?? '—' }}
                     </button>
                     @elseif ($medio && $columna === 'Termo')
@@ -65,6 +65,12 @@
                         @endcan
                     </div>
                     @endif
+                    @elseif ($medio && $columna === 'Tipo')
+                    {{-- El tipo lleva su icono: el equipo se reconoce de un vistazo. --}}
+                    <span class="inline-flex items-center gap-2">
+                        @include('gestor-users._medios-icono', ['tipo' => $medio['tipo']])
+                        {{ $fila[$columna] ?? '—' }}
+                    </span>
                     @else
                     {{ $fila[$columna] ?? '—' }}
                     @endif

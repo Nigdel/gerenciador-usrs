@@ -205,7 +205,7 @@ class GestorUserCartorialTest extends TestCase
     /**
      * Cuenta en GLPI, que es la que declara los medios atribuidos.
      */
-    private function cuentaGlpi(GestorUser $gestor): UserSubsystemAccount
+    private function cuentaGlpi(GestorUser $gestor, ?array $configuracionAdicional = null): UserSubsystemAccount
     {
         return UserSubsystemAccount::create([
             'gestor_user_id' => $gestor->id,
@@ -213,6 +213,7 @@ class GestorUserCartorialTest extends TestCase
             'credencial_usuario' => 'ana.silva',
             'external_account_id' => '621',
             'estado' => 'activo',
+            'configuracion_adicional' => $configuracionAdicional,
             'meta' => [
                 'id' => 621,
                 'name' => 'ana.silva',
@@ -368,6 +369,9 @@ class GestorUserCartorialTest extends TestCase
         // descarga del HTML: el contenido sigue estando en la respuesta.
         $this->assertStringContainsString("x-show=\"pestana === 'cartorial'\"", $html);
         $this->assertStringContainsString("x-show=\"pestana === 'general'\"", $html);
+        $this->assertStringContainsString('id="tab-termos"', $html);
+        $this->assertStringContainsString('aria-controls="panel-termos"', $html);
+        $this->assertStringContainsString("x-show=\"pestana === 'termos'\"", $html);
     }
 
     public function test_el_panel_general_conserva_los_datos_del_gestor(): void
@@ -402,6 +406,9 @@ class GestorUserCartorialTest extends TestCase
         $this->assertStringNotContainsString('Identificação', $panel);
         $this->assertStringNotContainsString('Contas em subsistemas', $panel);
         $this->assertStringNotContainsString('Histórico', $panel);
+        // La cuenta de GLPI y los termos viven en la pestaña Termos.
+        $this->assertStringNotContainsString('Conta em GLPI', $panel);
+        $this->assertStringNotContainsString('Termos de responsabilidade', $panel);
     }
 
     public function test_los_modales_no_quedan_dentro_de_los_paneles(): void
@@ -484,60 +491,72 @@ class GestorUserCartorialTest extends TestCase
             ->assertJsonStructure(['message']);
     }
 
-    public function test_la_pestana_cartorial_incluye_el_listado_de_medios(): void
+    public function test_la_pestana_termos_incluye_el_listado_de_medios(): void
     {
         $gestor = $this->gestor();
-        $this->cuentaGlpi($gestor);
+        $this->cuentaGlpi($gestor, ['medios' => [['tipo' => 'Computer', 'id' => '71']], 'tem_meios' => true]);
 
-        $this->equipos = [[
-            'id' => 71,
-            'name' => 'Notebook Dell Latitude 5440',
-            'serial' => 'DL5440-88421',
-            'states_id' => 'Em produção',
-            'locations_id' => 'Sede — Sala 3',
-            'date_creation' => '2026-04-15 10:00:00',
-        ]];
-
-        $panel = $this->panel($this->ficha($gestor), 'panel-cartorial');
+        $panel = $this->panel($this->ficha($gestor), 'panel-termos');
 
         $this->assertStringContainsString('Meios', $panel);
 
-        foreach ([
-            'Tipo',
-            'Descrição',
-            'Nº de Série',
-            'Status',
-            'Localização',
-            'Atribuído em',
-        ] as $columna) {
+        foreach (['Tipo', 'Descrição', 'Termo'] as $columna) {
             $this->assertStringContainsString($columna, $panel, "Falta la columna {$columna}.");
         }
 
-        // Y con el equipo real que devolvió GLPI.
-        $this->assertStringContainsString('Notebook Dell Latitude 5440', $panel);
-        $this->assertStringContainsString('DL5440-88421', $panel);
+        // La tabla sale de lo guardado (tipo e id): el tipo se traduce y el
+        // detalle (nombre, serial…) recién se consulta al abrir el medio.
+        $this->assertStringContainsString('Computador', $panel);
+        $this->assertStringContainsString('Abrir', $panel);
+        $this->assertStringContainsString('<svg', $panel);
+        // El botón Abrir lleva el mismo estilo de píldora que el estado del termo.
+        $this->assertStringContainsString('border-emerald-200 bg-emerald-50', $panel);
+        $this->assertStringContainsString('cursor-pointer', $panel);
+        $this->assertStringNotContainsString('Notebook Dell Latitude 5440', $panel);
+        $this->assertStringNotContainsString('DL5440-88421', $panel);
+    }
+
+    public function test_cada_tipo_de_medio_tiene_su_icono(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor, [
+            'medios' => [
+                ['tipo' => 'Computer', 'id' => '1'],
+                ['tipo' => 'Phone', 'id' => '2'],
+                ['tipo' => 'Monitor', 'id' => '3'],
+                ['tipo' => 'Printer', 'id' => '4'],
+                ['tipo' => 'Peripheral', 'id' => '5'],
+                ['tipo' => 'NetworkEquipment', 'id' => '6'],
+                ['tipo' => 'OtroTipo', 'id' => '7'],
+            ],
+            'tem_meios' => true,
+        ]);
+
+        $panel = $this->panel($this->ficha($gestor), 'panel-termos');
+        $glpi = $this->panelDeTitulo($panel, 'Conta em GLPI');
+
+        $this->assertNotNull($glpi);
+
+        // Un icono vectorial por fila, incluido el genérico para tipos que
+        // no están en el catálogo.
+        $this->assertSame(7, substr_count($glpi, '<svg'));
+
+        foreach (['Computador', 'Celular', 'Monitor', 'Impressora', 'Periférico', 'Equipamento de rede', 'OtroTipo'] as $etiqueta) {
+            $this->assertStringContainsString($etiqueta, $glpi);
+        }
     }
 
     public function test_el_nombre_del_medio_es_un_boton_que_abre_su_ficha(): void
     {
-        // El nombre del medio abre la ficha con los datos que GLPI tiene de ese
+        // La acción del medio abre su ficha con los datos que GLPI tiene de ese
         // equipo: es un botón, no un texto, porque al pulsarlo se pide el
-        // detalle al servidor.
+        // detalle al servidor (la tabla solo tiene tipo e id guardados).
         //
         // Se busca en el HTML crudo y no en el recortado con DOMDocument: el
         // parser de HTML4 que usa DOMDocument descarta los atributos que
         // empiezan por @, que es como Alpine marca sus acciones.
         $gestor = $this->gestor();
-        $this->cuentaGlpi($gestor);
-
-        $this->equipos = [[
-            'id' => 91,
-            'name' => 'Notebook Dell Latitude 5440',
-            'serial' => 'DL5440-88421',
-            'states_id' => 'Ativo',
-            'locations_id' => 'Sede — Sala 3',
-            'date_creation' => '2026-04-15 10:00:00',
-        ]];
+        $this->cuentaGlpi($gestor, ['medios' => [['tipo' => 'Computer', 'id' => '91']], 'tem_meios' => true]);
 
         $html = $this->ficha($gestor);
 
@@ -548,26 +567,17 @@ class GestorUserCartorialTest extends TestCase
 
     public function test_solo_el_nombre_del_medio_es_pulsable(): void
     {
-        // El resto de columnas (nº de serie, estado…) son datos, no enlaces:
+        // El resto de columnas (tipo, termo…) son datos, no enlaces:
         // que parecieran pulsables haría dudar de qué es clicable.
         $gestor = $this->gestor();
-        $this->cuentaGlpi($gestor);
-
-        $this->equipos = [[
-            'id' => 91,
-            'name' => 'Notebook Dell Latitude 5440',
-            'serial' => 'DL5440-88421',
-            'states_id' => 'Ativo',
-            'locations_id' => 'Sede — Sala 3',
-            'date_creation' => '2026-04-15 10:00:00',
-        ]];
+        $this->cuentaGlpi($gestor, ['medios' => [['tipo' => 'Computer', 'id' => '91']], 'tem_meios' => true]);
 
         $html = $this->ficha($gestor);
 
         $this->assertSame(
             1,
             substr_count($html, '@click="abrir('),
-            'Solo el nombre del medio debe abrir su ficha.',
+            'Solo la acción del medio debe abrir su ficha.',
         );
     }
 
@@ -640,15 +650,26 @@ class GestorUserCartorialTest extends TestCase
 
     public function test_sin_medios_atribuidos_el_listado_lo_dice(): void
     {
-        // Los medios vienen de GLPI. Sin ellos, el panel dice que no hay
-        // medios en vez de mostrar una tabla vacía: una tabla sin filas parece
-        // un fallo de la página.
+        // Sincronizado pero sin medios guardados: el panel dice que no hay
+        // medios, en vez de mostrar una tabla vacía que parece un fallo.
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor, ['medios' => [], 'tem_meios' => false]);
+
+        $panel = $this->panel($this->ficha($gestor), 'panel-termos');
+
+        $this->assertStringContainsString('Nenhum meio atribuído', $panel);
+    }
+
+    public function test_sin_sincronizar_el_panel_avisa_que_faltan_sincronizar(): void
+    {
+        // Nunca se sincronizó la cuenta: no hay tipo/id guardados que
+        // mostrar, y el panel lo dice en vez de fingir un usuario sin medios.
         $gestor = $this->gestor();
         $this->cuentaGlpi($gestor);
 
-        $panel = $this->panel($this->ficha($gestor), 'panel-cartorial');
+        $panel = $this->panel($this->ficha($gestor), 'panel-termos');
 
-        $this->assertStringContainsString('Nenhum meio atribuído', $panel);
+        $this->assertStringContainsString('Meios ainda não sincronizados', $panel);
     }
 
     public function test_los_medios_van_dentro_del_panel_de_glpi(): void
@@ -658,7 +679,7 @@ class GestorUserCartorialTest extends TestCase
         $gestor = $this->gestor();
         $this->cuentaGlpi($gestor);
 
-        $panel = $this->panel($this->ficha($gestor), 'panel-cartorial');
+        $panel = $this->panel($this->ficha($gestor), 'panel-termos');
 
         $this->assertStringContainsString('Conta em GLPI', $panel);
 
@@ -674,26 +695,30 @@ class GestorUserCartorialTest extends TestCase
     {
         // Sin cuenta en GLPI no hay "itens" atribuidos: el listado no puede
         // aparecer, porque un medio sin cuenta que lo declare no significa nada.
-        $panel = $this->panel($this->ficha($this->gestor()), 'panel-cartorial');
+        $panel = $this->panel($this->ficha($this->gestor()), 'panel-termos');
 
         $this->assertStringContainsString('Sem conta em GLPI', $panel);
     }
 
     public function test_la_ficha_cartorial_ocupa_la_fila_entera_sin_identificacion(): void
     {
-        // La sección ya no lleva el panel de Identificação: la ficha ocupa la
-        // fila entera (como el GLPI, que lleva dentro el listado de medios),
-        // y la tarjeta «Conta em Adagio» tampoco existe.
-        $panel = $this->panel($this->ficha($this->gestor()), 'panel-cartorial');
+        // La pestaña Cartorial ya no lleva Identificação ni la cuenta de
+        // GLPI: la ficha ocupa su fila entera, y el GLPI (con sus medios)
+        // ocupa la suya en la pestaña Termos.
+        $html = $this->ficha($this->gestor());
+        $panel = $this->panel($html, 'panel-cartorial');
+        $panelTermos = $this->panel($html, 'panel-termos');
 
-        $glpi = $this->panelDeTitulo($panel, 'Conta em GLPI');
+        $glpi = $this->panelDeTitulo($panelTermos, 'Conta em GLPI');
 
         $this->assertNotNull($glpi);
         $this->assertNull($this->panelDeTitulo($panel, 'Identificação'));
         $this->assertNull($this->panelDeTitulo($panel, 'Conta em Adagio'));
+        $this->assertNull($this->panelDeTitulo($panel, 'Conta em GLPI'));
 
         $this->assertStringContainsString('lg:col-span-12', $glpi);
-        $this->assertGreaterThanOrEqual(2, substr_count($panel, 'lg:col-span-12'));
+        $this->assertGreaterThanOrEqual(1, substr_count($panel, 'lg:col-span-12'));
+        $this->assertGreaterThanOrEqual(1, substr_count($panelTermos, 'lg:col-span-12'));
     }
 
     public function test_la_pestana_cartorial_ya_no_muestra_identificacion(): void
@@ -703,38 +728,54 @@ class GestorUserCartorialTest extends TestCase
         $this->assertStringNotContainsString('Identificação', $panel);
     }
 
-    public function test_la_ficha_del_cartorial_muestra_los_datos_de_adagio(): void
+    public function test_la_ficha_del_cartorial_se_carga_al_activar_la_pestana(): void
+    {
+        $this->adagio();
+        $this->propietarioAdagio = $this->propietarioAdagioCompleto();
+        $gestor = $this->gestor();
+
+        $html = $this->ficha($gestor);
+        $panel = $this->panel($html, 'panel-cartorial');
+
+        // La ficha no viene en el HTML: se pide al activar la pestaña, así
+        // que la página carga sin consultar a Adagio.
+        $this->assertStringContainsString('cargarFichaCartorial', $panel);
+        $this->assertStringContainsString('grid-cols-3', $panel);
+        $urlConsulta = str_replace('/', '\\/', route('gestor-users.cartorial-ficha', $gestor));
+        $this->assertStringContainsString($urlConsulta, $html);
+        $this->assertStringNotContainsString('Ana Silva Souza', $html);
+        $this->assertStringNotContainsString('Conta em Adagio', $html);
+    }
+
+    public function test_el_endpoint_de_ficha_devuelve_los_datos_de_adagio(): void
     {
         $this->adagio();
         $this->propietarioAdagio = $this->propietarioAdagioCompleto();
 
-        $html = $this->ficha($this->gestor());
+        $datos = $this->get(route('gestor-users.cartorial-ficha', $this->gestor()))
+            ->assertOk()
+            ->json();
 
-        // Cabecera: iniciales, nombre, función (sin espacios finales) y desde.
-        $this->assertStringContainsString('>AS<', $html);
-        $this->assertStringContainsString('Ana Silva Souza', $html);
-        $this->assertStringContainsString('Analista · desde 15/01/2026', $html);
-        $this->assertStringContainsString('Cadastro ativo', $html);
+        // Cabecera: iniciales, nombre, función sin espacios finales y desde.
+        $this->assertSame('AS', $datos['iniciais'] ?? null);
+        $this->assertSame('Ana Silva Souza', $datos['nome'] ?? null);
+        $this->assertSame('Analista', $datos['funcao'] ?? null);
+        $this->assertSame('15/01/2026', $datos['desde'] ?? null);
+        $this->assertTrue($datos['cadastro_ativo'] ?? null);
 
         // Columnas: personales, de contacto y de vínculo, con fechas en d/m/Y
         // y los códigos traducidos (3 = CLT, 11 = MT).
-        $this->assertStringContainsString('Ana Souza', $html);
-        $this->assertStringContainsString('123.456.789-09', $html);
-        $this->assertStringContainsString('20/05/1990', $html);
-        $this->assertStringContainsString('CLT', $html);
-        $this->assertStringContainsString('MT', $html);
+        $this->assertSame('Ana Souza', $datos['columnas'][0]['filas'][0]['valor'] ?? null);
+        $this->assertSame('123.456.789-09', $datos['columnas'][0]['filas'][1]['valor'] ?? null);
+        $this->assertSame('20/05/1990', $datos['columnas'][0]['filas'][3]['valor'] ?? null);
+        $this->assertSame('CLT', $datos['columnas'][2]['filas'][2]['valor'] ?? null);
+        $this->assertSame('MT', $datos['columnas'][2]['filas'][4]['valor'] ?? null);
 
         // Pie con id y fechas de alta y actualización.
-        $this->assertStringContainsString('Cartorial nº 58361 · criado em 15/01/2026 10:30 · atualizado em 01/06/2026 09:05', $html);
-
-        // Las tres columnas van siempre una al lado de la otra.
-        $this->assertStringContainsString('class="grid grid-cols-3 gap-px', $html);
-
-        // La tarjeta vieja de la cuenta de Adagio ya no está.
-        $this->assertStringNotContainsString('Conta em Adagio', $html);
+        $this->assertSame('Cartorial nº 58361 · criado em 15/01/2026 10:30 · atualizado em 01/06/2026 09:05', $datos['pie'] ?? null);
     }
 
-    public function test_sin_cartorial_en_adagio_la_ficha_lo_dice(): void
+    public function test_sin_cartorial_el_endpoint_lo_indica(): void
     {
         $this->adagio();
         $this->propietarioAdagio = [
@@ -746,13 +787,12 @@ class GestorUserCartorialTest extends TestCase
             'cartorial' => null,
         ];
 
-        $html = $this->ficha($this->gestor());
-
-        $this->assertStringContainsString('Sem dados cartoriais', $html);
-        $this->assertStringNotContainsString('Conta em Adagio', $html);
+        $this->get(route('gestor-users.cartorial-ficha', $this->gestor()))
+            ->assertOk()
+            ->assertJsonPath('sem_cartorial', true);
     }
 
-    public function test_campos_sin_valor_no_se_muestran_y_el_cero_se_conserva(): void
+    public function test_campos_sin_valor_no_se_devuelven_y_el_cero_se_conserva(): void
     {
         $this->adagio();
         $this->propietarioAdagio = $this->propietarioAdagioCompleto([
@@ -765,36 +805,43 @@ class GestorUserCartorialTest extends TestCase
             'departamento' => 0,
         ]);
 
-        $panel = $this->panel($this->ficha($this->gestor()), 'panel-cartorial');
+        $datos = $this->get(route('gestor-users.cartorial-ficha', $this->gestor()))
+            ->assertOk()
+            ->json();
 
-        // Filas sin valor no aparecen, y la columna Contato queda vacía y se omite.
-        $this->assertStringNotContainsString('Nome social', $panel);
-        $this->assertStringNotContainsString('Contato', $panel);
+        $titulos = array_column($datos['columnas'] ?? [], 'titulo');
+        $etiquetas = array_merge(...array_map(fn (array $c): array => array_column($c['filas'], 'etiqueta'), $datos['columnas'] ?? []));
 
-        // El 0 sí es un valor: el departamento se muestra como 0.
-        $this->assertStringContainsString('>0<', $panel);
+        // Filas sin valor no vienen, y la columna Contato queda vacía y se omite.
+        $this->assertNotContains('Nome social', $etiquetas);
+        $this->assertNotContains('Contato', $titulos);
+
+        // El 0 sí es un valor: el departamento se devuelve como 0.
+        $this->assertContains('0', array_column($datos['columnas'][1]['filas'] ?? [], 'valor'));
     }
 
-    public function test_error_de_adagio_muestra_aviso_sin_romper_la_ficha(): void
+    public function test_error_de_adagio_el_endpoint_devuelve_aviso(): void
     {
         $this->adagio();
         $this->adagioPropietarioFalla = true;
+        $gestor = $this->gestor();
 
-        $html = $this->ficha($this->gestor());
+        // La ficha abre igual (200): el aviso viene en el JSON de la ficha.
+        $this->ficha($gestor);
 
-        $this->assertStringContainsString('Não foi possível consultar o cartorial no Adagio.', $html);
-        $this->assertStringContainsString('General', $html);
+        $this->get(route('gestor-users.cartorial-ficha', $gestor))
+            ->assertOk()
+            ->assertJsonPath('aviso', 'Não foi possível consultar o cartorial no Adagio.');
     }
 
-    public function test_timeout_de_adagio_muestra_aviso_sin_romper_la_ficha(): void
+    public function test_timeout_de_adagio_el_endpoint_devuelve_aviso(): void
     {
         $this->adagio();
         $this->adagioPropietarioTimeout = true;
 
-        $html = $this->ficha($this->gestor());
-
-        $this->assertStringContainsString('Não foi possível consultar o cartorial no Adagio.', $html);
-        $this->assertStringContainsString('General', $html);
+        $this->get(route('gestor-users.cartorial-ficha', $this->gestor()))
+            ->assertOk()
+            ->assertJsonPath('aviso', 'Não foi possível consultar o cartorial no Adagio.');
     }
 
     public function test_afastamento_solo_es_visible_entre_inicio_y_fin_inclusive(): void
@@ -816,30 +863,31 @@ class GestorUserCartorialTest extends TestCase
         ] as [$hoy, $visible]) {
             $this->travelTo($hoy.' 12:00:00');
 
-            $html = $this->ficha($gestor);
+            $datos = $this->get(route('gestor-users.cartorial-ficha', $gestor))->assertOk()->json();
 
             if ($visible) {
-                $this->assertStringContainsString('Afastado 10/06 a 20/06/2026', $html, "El {$hoy} debería mostrar el afastamento.");
+                $this->assertSame('Afastado 10/06 a 20/06/2026', $datos['afastamento'] ?? null, "El {$hoy} debería mostrar el afastamento.");
             } else {
-                $this->assertStringNotContainsString('Afastado 10/06', $html, "El {$hoy} no debería mostrar el afastamento.");
+                $this->assertEmpty($datos['afastamento'] ?? null, "El {$hoy} no debería mostrar el afastamento.");
             }
         }
 
         $this->travelBack();
     }
 
-    public function test_conta_excluida_y_cadastro_inativo_se_muestran_como_etiquetas(): void
+    public function test_conta_excluida_y_cadastro_inativo_vienen_en_la_ficha(): void
     {
         $this->adagio();
         $propietario = $this->propietarioAdagioCompleto(['status' => false]);
         $propietario['deleted_at'] = '2026-01-01 00:00:00';
         $this->propietarioAdagio = $propietario;
 
-        $html = $this->ficha($this->gestor());
+        $datos = $this->get(route('gestor-users.cartorial-ficha', $this->gestor()))
+            ->assertOk()
+            ->json();
 
-        $this->assertStringContainsString('Cadastro inativo', $html);
-        $this->assertStringNotContainsString('Cadastro ativo', $html);
-        $this->assertStringContainsString('Conta excluída', $html);
+        $this->assertFalse($datos['cadastro_ativo'] ?? null);
+        $this->assertTrue($datos['conta_excluida'] ?? null);
     }
 
     public function test_la_cuenta_de_glpi_se_muestra_al_lado_de_la_de_adagio(): void
