@@ -78,7 +78,7 @@ class TermoController extends Controller
 
         return redirect()
             ->route('gestor-users.show', $gestorUser)
-            ->with('success', 'Termo gerado corretamente. Já pode ser baixado no cartorial.');
+            ->with('success', 'Termo gerado corretamente. Já pode ser baixado na aba Termos.');
     }
 
     /**

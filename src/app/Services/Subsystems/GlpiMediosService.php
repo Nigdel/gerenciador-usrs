@@ -324,6 +324,7 @@ class GlpiMediosService extends GlpiService
             // En GLPI 12 un teléfono no tiene un campo IMEI propio: el
             // inventario usa el número de serie para identificarlo.
             'imei' => $tipo === 'Phone' ? $serial : null,
+            'color' => $this->colorDelComentario($item['comment'] ?? null),
             'comentario' => $this->texto($item['comment'] ?? null),
         ];
     }
@@ -355,7 +356,15 @@ class GlpiMediosService extends GlpiService
         $imagenes = [];
         $total = 0;
 
-        foreach ($this->documentosDelMedio($subsistema, $tipo, $id) as $vinculo) {
+        $vinculos = $this->documentosDelMedio($subsistema, $tipo, $id);
+
+        // Solo las más recientes: el id del vínculo (o del documento)
+        // crece con el tiempo, así que el orden descendente deja primero
+        // las últimas fotos subidas. Con el máximo de imágenes bajo, las
+        // viejas quedan fuera sin necesidad de traerlas todas.
+        usort($vinculos, fn (array $a, array $b): int => ((int) ($b['id'] ?? $b['documents_id'] ?? 0)) <=> ((int) ($a['id'] ?? $a['documents_id'] ?? 0)));
+
+        foreach ($vinculos as $vinculo) {
             if (count($imagenes) >= $maximo || $total >= $totalKb * 1024) {
                 break;
             }
@@ -656,7 +665,7 @@ class GlpiMediosService extends GlpiService
      * La página del medio en el inventario de GLPI.
      *
      * La URL web no es la de la API: apirest.php vive en la raíz del GLPI, y
-     * la ficha de un equipo está en front/{tipo}.php?id={id}.
+     * la ficha de un equipo está en front/{tipo}.form.php?id={id}.
      */
     public function urlInventario(Subsystem $subsistema, string $tipo, string $id): ?string
     {
@@ -676,7 +685,7 @@ class GlpiMediosService extends GlpiService
             return null;
         }
 
-        return rtrim($raiz, '/').'/front/'.strtolower($tipo).'.php?id='.urlencode($id);
+        return rtrim($raiz, '/').'/front/'.strtolower($tipo).'.form.php?id='.urlencode($id);
     }
 
     /**
@@ -995,6 +1004,21 @@ class GlpiMediosService extends GlpiService
         }
 
         return self::TIPOS_PADRAO;
+    }
+
+    /**
+     * El color del equipo cuando viene anotado en el comentario de GLPI
+     * con el formato `cor:{valor}` (p. ej. "cor:Prata").
+     */
+    private function colorDelComentario(mixed $valor): ?string
+    {
+        $comentario = $this->texto($valor);
+
+        if ($comentario === null || ! preg_match('/\bcor:([^\s,;.]+)/i', $comentario, $coincidencias)) {
+            return null;
+        }
+
+        return trim($coincidencias[1]);
     }
 
     /**

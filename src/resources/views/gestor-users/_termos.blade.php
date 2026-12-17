@@ -97,8 +97,8 @@
                         this.termoNuevo.form = {
                             tipo: 'entrega',
                             cnpj: datos.empresa?.cnpj ?? '',
+                            color: datos.dispositivo?.color ?? '',
                             procesador: datos.dispositivo?.procesador ?? '',
-                            color: '',
                             ram: datos.dispositivo?.ram ?? '',
                             almacenamiento: datos.dispositivo?.almacenamiento ?? '',
                             mac: datos.dispositivo?.mac ?? '',
@@ -327,8 +327,22 @@
                         </div>
 
                         <div class="sm:col-span-2">
+                            <span class="mb-1 block text-sm font-bold text-[#17211b]">Imagens do equipamento</span>
+                            <p x-show="!termoNuevo.datos.imagenes?.length" x-cloak class="text-sm text-[#68756d]">Nenhuma imagem do equipamento no GLPI.</p>
+                            <template x-if="termoNuevo.datos.imagenes?.length">
+                                <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                                    <template x-for="imagen in termoNuevo.datos.imagenes" :key="imagen.id">
+                                        <img :src="'data:' + imagen.mime + ';base64,' + imagen.base64"
+                                            :alt="imagen.nombre || 'Imagem do equipamento'"
+                                            class="h-24 w-full rounded-lg border border-[#d9e2dc] object-cover">
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="sm:col-span-2">
                             <label class="mb-1 block text-sm font-bold text-[#17211b]" for="termo_observaciones">Observações</label>
-                            <textarea id="termo_observaciones" name="observaciones" rows="3" maxlength="2000" x-model="termoNuevo.form.observaciones" class="w-full rounded-lg border border-[#d9e2dc] bg-white px-3.5 py-2.5 text-sm text-[#17211b] focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"></textarea>
+                            <textarea id="termo_observaciones" name="observaciones" rows="2" maxlength="2000" x-model="termoNuevo.form.observaciones" class="w-full rounded-lg border border-[#d9e2dc] bg-white px-3.5 py-2.5 text-sm text-[#17211b] focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"></textarea>
                         </div>
                     </div>
 

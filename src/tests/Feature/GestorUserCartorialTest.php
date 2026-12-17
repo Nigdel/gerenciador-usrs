@@ -510,7 +510,8 @@ class GestorUserCartorialTest extends TestCase
         $this->assertStringContainsString('Abrir', $panel);
         $this->assertStringContainsString('<svg', $panel);
         // El botón Abrir lleva el mismo estilo de píldora que el estado del termo.
-        $this->assertStringContainsString('border-emerald-200 bg-emerald-50', $panel);
+        // Abrir y Gerar termo comparten el estilo de píldora (con cursor de mano).
+        $this->assertGreaterThanOrEqual(2, substr_count($panel, 'border-emerald-200 bg-emerald-50'));
         $this->assertStringContainsString('cursor-pointer', $panel);
         $this->assertStringNotContainsString('Notebook Dell Latitude 5440', $panel);
         $this->assertStringNotContainsString('DL5440-88421', $panel);
@@ -607,7 +608,7 @@ class GestorUserCartorialTest extends TestCase
         $this->assertSame('Sede — Sala 3', $datos['Localização'] ?? null);
 
         // Y el enlace a la ficha del equipo en el inventario de GLPI.
-        $this->assertStringContainsString('/front/computer.php?id=91', (string) $respuesta->json('url_inventario'));
+        $this->assertStringContainsString('/front/computer.form.php?id=91', (string) $respuesta->json('url_inventario'));
     }
 
     public function test_un_medio_que_no_existe_devuelve_404(): void

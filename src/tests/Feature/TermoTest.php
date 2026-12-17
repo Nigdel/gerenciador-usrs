@@ -508,6 +508,87 @@ class TermoTest extends TestCase
             ->assertJsonPath('empresa.cnpj', '02.608.213/0001-26');
     }
 
+    public function test_el_formulario_incluye_las_imagenes_del_equipo_para_previsualizarlas(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+
+        $this->documentosGlpi = [
+            5 => [
+                'id' => 5,
+                'name' => 'Foto frontal',
+                'filename' => 'foto-frontal.png',
+                'mime' => 'image/png',
+                'is_deleted' => 0,
+            ],
+        ];
+        $this->archivosGlpi = [5 => $this->png()];
+
+        $respuesta = $this->getJson(route('gestor-users.termos.formulario', [$gestor, 'Computer', '91']))
+            ->assertOk();
+
+        $this->assertSame(5, $respuesta->json('imagenes.0.id'));
+        $this->assertSame('foto-frontal.png', $respuesta->json('imagenes.0.nombre'));
+        $this->assertSame('image/png', $respuesta->json('imagenes.0.mime'));
+        $this->assertSame(base64_encode($this->png()), $respuesta->json('imagenes.0.base64'));
+
+        // Y el modal las previsualiza antes de las observaciones.
+        $this->get(route('gestor-users.show', $gestor))
+            ->assertOk()
+            ->assertSee('Imagens do equipamento');
+
+        // El color precargado desde GLPI no debe ser pisado por un duplicado.
+        $html = $this->get(route('gestor-users.show', $gestor))->assertOk()->getContent();
+        $this->assertStringContainsString('datos.dispositivo?.color', $html);
+        $this->assertSame(2, substr_count($html, "color: ''"));
+    }
+
+    public function test_el_formulario_trae_solo_las_tres_imagenes_mas_recientes(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+
+        $this->documentosGlpi = [];
+        $this->archivosGlpi = [];
+
+        foreach ([5, 6, 7, 8, 9] as $id) {
+            $this->documentosGlpi[$id] = [
+                'id' => $id,
+                'name' => "Foto {$id}",
+                'filename' => "foto-{$id}.png",
+                'mime' => 'image/png',
+                'is_deleted' => 0,
+            ];
+            $this->archivosGlpi[$id] = $this->png();
+        }
+
+        $imagenes = $this->getJson(route('gestor-users.termos.formulario', [$gestor, 'Computer', '91']))
+            ->assertOk()
+            ->json('imagenes');
+
+        $this->assertSame([9, 8, 7], array_column($imagenes, 'id'));
+    }
+
+    public function test_el_color_del_termo_sale_del_comentario_del_medio_en_glpi(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->equipo['comment'] = 'Equipo entregado en la sede. cor:Cinza. Revisado por TI.';
+
+        // El formulario trae el color anotado en el comentario de GLPI.
+        $this->getJson(route('gestor-users.termos.formulario', [$gestor, 'Computer', '91']))
+            ->assertOk()
+            ->assertJsonPath('dispositivo.color', 'Cinza');
+
+        // Y el snapshot lo conserva aunque el operador no escriba ninguno
+        // (el del formulario por defecto es Prata: si mandara el formulario
+        // y no el comentario, aquí se vería Prata).
+        $this->post(route('gestor-users.termos.store', $gestor), $this->datosTermo(['color' => '']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Cinza', Termo::firstOrFail()->datos['dispositivo']['color'] ?? null);
+    }
+
     public function test_el_termo_guarda_nombre_y_cnpj_del_cartorial(): void
     {
         $this->adagio();
@@ -518,7 +599,8 @@ class TermoTest extends TestCase
 
         // Sin que el operador complete el CNPJ: manda el del cartorial.
         $this->post(route('gestor-users.termos.store', $gestor), $this->datosTermo(['cnpj' => '']))
-            ->assertSessionHasNoErrors();
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'Termo gerado corretamente. Já pode ser baixado na aba Termos.');
 
         $termo = Termo::firstOrFail();
 

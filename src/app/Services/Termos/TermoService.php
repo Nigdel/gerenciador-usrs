@@ -55,7 +55,7 @@ class TermoService
      * Los datos con los que se rellena el formulario de generación: usuario,
      * empresa y medio, ya resueltos desde GLPI.
      *
-     * @return array{usuario: array<string, ?string>, empresa: array<string, ?string>, dispositivo: array<string, ?string>, tipos: list<array{valor: string, etiqueta: string}>, estado_conservacion: ?string}
+     * @return array{usuario: array<string, ?string>, empresa: array<string, ?string>, dispositivo: array<string, ?string>, tipos: list<array{valor: string, etiqueta: string}>, estado_conservacion: ?string, imagenes: list<array{id: int, nombre: ?string, mime: string, base64: string}>}
      *
      * @throws ValidationException si el gestor não tem conta de GLPI o el medio no le pertenece
      */
@@ -102,6 +102,9 @@ class TermoService
                 TermoTipo::cases(),
             ),
             'estado_conservacion' => $dispositivo['estado'] ?? null,
+            // Las mismas imágenes que crear() congela en el snapshot: el
+            // formulario las trae para previsualizar lo que irá al PDF.
+            'imagenes' => $this->medios->imagenesDocumentos($cuenta->subsystem, $itemType, (string) $itemId),
         ];
     }
 

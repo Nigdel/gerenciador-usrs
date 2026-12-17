@@ -57,7 +57,7 @@
                         @can('generarTermo', $gestorUser)
                         <button type="button"
                             @click="abrirTermo(@js($medio['tipo']), @js($medio['id']))"
-                            class="font-bold text-emerald-800 underline decoration-emerald-300 underline-offset-2 hover:text-emerald-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                            class="inline-flex cursor-pointer items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
                             {{ empty($termo) ? 'Gerar termo' : 'Novo termo' }}
                         </button>
                         @else

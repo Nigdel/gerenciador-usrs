@@ -100,7 +100,7 @@ return [
     |
     */
 
-    'imagenes_max' => (int) env('TERMOS_IMAGENES_MAX', 8),
+    'imagenes_max' => (int) env('TERMOS_IMAGENES_MAX', 3),
     'imagen_max_kb' => (int) env('TERMOS_IMAGEN_MAX_KB', 4096),
     'imagenes_total_kb' => (int) env('TERMOS_IMAGENES_TOTAL_KB', 12288),
 
