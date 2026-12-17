@@ -167,7 +167,8 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
      * que el llamador decida cómo avisar.
      *
      * El timeout es corto a propósito (5 s): esta consulta alimenta una
-     * página y no puede dejarla esperando al timeout general de la API.
+     * página y no puede dejarla esperando al timeout general de la API. La
+     * respuesta se cachea unos minutos por documento (los fallos no).
      *
      * @return ?array<string, mixed>
      */
@@ -180,19 +181,25 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             return null;
         }
 
-        $response = $this->request($subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento], timeout: 5);
+        // La respuesta se cachea unos minutos por documento: es la consulta
+        // externa lenta de la ficha del cartorial y se repite en cada
+        // visita. Un fallo no queda cacheado (la excepción se propaga sin
+        // guardar), así que la siguiente llamada lo reintenta.
+        return Cache::remember("adagio:propietario:{$subsystem->id}:{$documento}", now()->addMinutes(5), function () use ($subsystem, $documento): ?array {
+            $response = $this->request($subsystem, 'GET', 'proprietarios/internos', query: ['documento' => $documento], timeout: 5);
 
-        if ($response->status() === 404) {
-            return null;
-        }
+            if ($response->status() === 404) {
+                return null;
+            }
 
-        if ($response->failed()) {
-            throw new RuntimeException("[Adagio] Falha ao consultar proprietário por documento (HTTP {$response->status()})");
-        }
+            if ($response->failed()) {
+                throw new RuntimeException("[Adagio] Falha ao consultar proprietário por documento (HTTP {$response->status()})");
+            }
 
-        $usuario = $this->extraerUsuario($response);
+            $usuario = $this->extraerUsuario($response);
 
-        return empty($usuario['id']) && empty($usuario['email']) ? null : $usuario;
+            return empty($usuario['id']) && empty($usuario['email']) ? null : $usuario;
+        });
     }
 
     /**

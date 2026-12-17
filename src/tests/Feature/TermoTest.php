@@ -58,6 +58,13 @@ class TermoTest extends TestCase
     private array $documentosGlpi = [];
 
     /**
+     * El propietario que Adagio devuelve por documento, con su `cartorial`.
+     *
+     * @var ?array<string, mixed>
+     */
+    private ?array $propietarioAdagio = null;
+
+    /**
      * Contenido binario de cada documento, indexado por id.
      *
      * @var array<int, string>
@@ -163,6 +170,14 @@ class TermoTest extends TestCase
                 return Http::response($this->equipo);
             }
 
+            if (str_contains($url, 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token']);
+            }
+
+            if ($this->propietarioAdagio !== null && $peticion->method() === 'GET' && str_contains($url, 'proprietarios/internos')) {
+                return Http::response(['usuario' => $this->propietarioAdagio]);
+            }
+
             return Http::response([], 404);
         });
     }
@@ -185,7 +200,7 @@ class TermoTest extends TestCase
             'nombre' => 'Adagio',
             'slug' => 'adagio',
             'api_url' => 'https://adagio.test/api',
-            'api_config' => [],
+            'api_config' => ['email' => 'a@b.com', 'password' => 'secret'],
             'activo' => true,
             'es_proveedor_identidad' => true,
         ]);
@@ -452,6 +467,64 @@ class TermoTest extends TestCase
             ->assertJsonPath('dispositivo.mac', 'aa:bb:cc:dd:ee:ff')
             ->assertJsonPath('estado_conservacion', 'Bom')
             ->assertJsonCount(3, 'tipos');
+    }
+
+    /**
+     * El propietario de Adagio con el cartorial que debe mandar en el termo.
+     *
+     * @return array<string, mixed>
+     */
+    private function propietarioAdagioConCartorial(): array
+    {
+        return [
+            'id' => 15040,
+            'nome' => 'ANA SILVA',
+            'documento' => '12345678909',
+            'email' => 'ana.silva@klios.com.br',
+            'deleted_at' => null,
+            'cartorial' => [
+                'id_cartorial_dado' => 58361,
+                'nome_condutor' => 'Ana Silva Souza',
+                'cnpj' => '02.608.213/0001-26',
+            ],
+        ];
+    }
+
+    public function test_el_formulario_usa_nombre_y_cnpj_del_cartorial(): void
+    {
+        $this->adagio();
+        $this->propietarioAdagio = $this->propietarioAdagioConCartorial();
+
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+
+        // El nombre del colaborador y la empresa (nombre completo desde el
+        // CNPJ del cartorial, y el CNPJ mismo) vienen del cartorial, no de
+        // GLPI ni de la configuración de termos.
+        $this->getJson(route('gestor-users.termos.formulario', [$gestor, 'Computer', '91']))
+            ->assertOk()
+            ->assertJsonPath('usuario.nombre', 'Ana Silva Souza')
+            ->assertJsonPath('empresa.nombre', 'KLIOS TRATAMENTO DE DADOS E GESTAO EM TRANSPORTES LTDA')
+            ->assertJsonPath('empresa.cnpj', '02.608.213/0001-26');
+    }
+
+    public function test_el_termo_guarda_nombre_y_cnpj_del_cartorial(): void
+    {
+        $this->adagio();
+        $this->propietarioAdagio = $this->propietarioAdagioConCartorial();
+
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+
+        // Sin que el operador complete el CNPJ: manda el del cartorial.
+        $this->post(route('gestor-users.termos.store', $gestor), $this->datosTermo(['cnpj' => '']))
+            ->assertSessionHasNoErrors();
+
+        $termo = Termo::firstOrFail();
+
+        $this->assertSame('Ana Silva Souza', $termo->datos['usuario']['nombre'] ?? null);
+        $this->assertSame('KLIOS TRATAMENTO DE DADOS E GESTAO EM TRANSPORTES LTDA', $termo->datos['empresa']['nombre'] ?? null);
+        $this->assertSame('02.608.213/0001-26', $termo->datos['empresa']['cnpj'] ?? null);
     }
 
     public function test_el_formulario_de_un_medio_ajeno_devuelve_error(): void

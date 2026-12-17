@@ -26,7 +26,7 @@
             <div>
                 <h3 class="font-bold text-[#17211b]" x-text="fichaCartorial.datos.nome"></h3>
                 <p class="text-xs text-[#68756d]"
-                    x-text="[fichaCartorial.datos.funcao, fichaCartorial.datos.desde ? 'desde ' + fichaCartorial.datos.desde : null].filter(Boolean).join(' · ')"></p>
+                    x-text="[fichaCartorial.datos.funcao, fichaCartorial.datos.empresa, fichaCartorial.datos.desde ? 'desde ' + fichaCartorial.datos.desde : null].filter(Boolean).join(' · ')"></p>
             </div>
         </div>
 

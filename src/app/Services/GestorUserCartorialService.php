@@ -8,9 +8,9 @@ use App\Models\UserSubsystemAccount;
 use App\Services\Subsystems\AdagioService;
 use App\Services\Subsystems\GlpiMediosService;
 use App\Services\Termos\TermoService;
+use App\Support\EmpresasGrupo;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -216,13 +216,7 @@ class GestorUserCartorialService
     public function fichaCartorial(GestorUser $gestorUser): array
     {
         try {
-            $documento = preg_replace('/\D/', '', $gestorUser->cpf) ?? '';
-
-            $buscar = fn (): ?array => $this->adagio->obtenerPropietarioPorDocumento($documento);
-
-            $usuario = $documento !== ''
-                ? Cache::remember("adagio:cartorial-ficha:{$documento}", now()->addMinutes(5), $buscar)
-                : $buscar();
+            $usuario = $this->adagio->obtenerPropietarioPorDocumento($gestorUser->cpf);
         } catch (\Throwable) {
             return ['aviso' => 'Não foi possível consultar o cartorial no Adagio.'];
         }
@@ -239,6 +233,10 @@ class GestorUserCartorialService
             'iniciais' => $this->iniciaisCartorial((string) ($cartorial['nome_condutor'] ?? '')),
             'nome' => $this->textoCartorial($cartorial['nome_condutor'] ?? null),
             'funcao' => $this->textoCartorial($cartorial['funcao'] ?? null),
+            // El nombre completo de la empresa se deriva del CNPJ del propio
+            // cartorial (el que se muestra en la columna Vínculo): si el
+            // CNPJ no es de una empresa del grupo, no hay nombre que mostrar.
+            'empresa' => EmpresasGrupo::nombrePorCnpj((string) ($cartorial['cnpj'] ?? '')),
             'desde' => $this->dataCartorial($cartorial['contratacao'] ?? null),
             'afastamento' => $this->afastamentoCartorial($cartorial),
             'cadastro_ativo' => $status === true || $status === 1 || $status === '1',

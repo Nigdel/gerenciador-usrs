@@ -8,7 +8,9 @@ use App\Models\GestorUser;
 use App\Models\Termo;
 use App\Models\User;
 use App\Models\UserSubsystemAccount;
+use App\Services\Subsystems\AdagioService;
 use App\Services\Subsystems\GlpiMediosService;
+use App\Support\EmpresasGrupo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
@@ -32,6 +34,7 @@ class TermoService
     public function __construct(
         private readonly GlpiMediosService $medios,
         private readonly TermoPdfService $pdf,
+        private readonly AdagioService $adagio,
     ) {}
 
     /**
@@ -80,14 +83,16 @@ class TermoService
             ]);
         }
 
+        $cartorial = $this->datosCartorial($gestorUser);
+
         return [
             'usuario' => [
-                'nombre' => $gestorUser->nombre_completo,
+                'nombre' => $cartorial['nombre'] ?? $gestorUser->nombre_completo,
                 'cpf' => $gestorUser->cpf,
                 'email' => $gestorUser->email_personal,
                 'empresa' => $gestorUser->empresa,
             ],
-            'empresa' => $this->empresa($gestorUser),
+            'empresa' => $this->empresa($gestorUser, $cartorial),
             'dispositivo' => $dispositivo,
             'tipos' => array_map(
                 static fn (TermoTipo $tipo): array => [
@@ -350,22 +355,71 @@ class TermoService
      * Los datos legales de la empresa del gestor, con la empresa por defecto
      * como respaldo.
      *
+     * Si el cartorial del gestor trae CNPJ, ese manda: el nombre completo
+     * sale del catálogo del grupo a partir de ese CNPJ (el mismo mapeo de
+     * la ficha del cartorial) y el CNPJ es el del cartorial tal cual. La
+     * clave y el logo siguen siendo los de la entidad configurada.
+     *
+     * @param  array{nombre?: string, cnpj?: string}  $cartorial
      * @return array{clave: string, nombre: string, cnpj: string, ciudad: string, logo: string}
      */
-    private function empresa(GestorUser $gestorUser): array
+    private function empresa(GestorUser $gestorUser, array $cartorial = []): array
     {
         $clave = strtolower(trim((string) $gestorUser->empresa));
         $empresas = (array) config('termos.empresas', []);
         $defecto = (string) config('termos.empresa_por_defecto', 'klios');
 
-        $empresa = $empresas[$clave] ?? $empresas[$defecto] ?? [];
+        $configurada = $empresas[$clave] ?? $empresas[$defecto] ?? [];
 
-        return [
+        $empresa = [
             'clave' => $clave !== '' ? $clave : $defecto,
-            'nombre' => (string) ($empresa['nombre'] ?? $defecto),
-            'cnpj' => (string) ($empresa['cnpj'] ?? ''),
-            'ciudad' => (string) ($empresa['ciudad'] ?? 'Goiânia/GO'),
-            'logo' => (string) ($empresa['logo'] ?? ''),
+            'nombre' => (string) ($configurada['nombre'] ?? $defecto),
+            'cnpj' => (string) ($configurada['cnpj'] ?? ''),
+            'ciudad' => (string) ($configurada['ciudad'] ?? 'Goiânia/GO'),
+            'logo' => (string) ($configurada['logo'] ?? ''),
         ];
+
+        $cnpjCartorial = $cartorial['cnpj'] ?? null;
+
+        if (filled($cnpjCartorial)) {
+            $empresa['cnpj'] = $cnpjCartorial;
+            $empresa['nombre'] = EmpresasGrupo::nombrePorCnpj($cnpjCartorial) ?? $empresa['nombre'];
+        }
+
+        return $empresa;
+    }
+
+    /**
+     * Nombre y CNPJ desde el cartorial del gestor en Adagio, si los tiene.
+     *
+     * El cartorial es la constancia documental de la persona: su nombre de
+     * conductor y el CNPJ de la empresa donde está contratado prevalecen
+     * sobre los datos de GLPI/configuración porque son los que van al
+     * termo firmado. Si Adagio no responde o no hay cartorial, no hay nada
+     * que preferir y el llamador usa sus respaldos.
+     *
+     * @return array{nombre?: string, cnpj?: string}
+     */
+    private function datosCartorial(GestorUser $gestorUser): array
+    {
+        try {
+            $usuario = $this->adagio->obtenerPropietarioPorDocumento($gestorUser->cpf);
+        } catch (Throwable) {
+            return [];
+        }
+
+        $cartorial = $usuario['cartorial'] ?? null;
+
+        if (! is_array($cartorial)) {
+            return [];
+        }
+
+        $nombre = trim((string) ($cartorial['nome_condutor'] ?? ''));
+        $cnpj = trim((string) ($cartorial['cnpj'] ?? ''));
+
+        return array_filter([
+            'nombre' => $nombre !== '' ? $nombre : null,
+            'cnpj' => $cnpj !== '' ? $cnpj : null,
+        ]);
     }
 }

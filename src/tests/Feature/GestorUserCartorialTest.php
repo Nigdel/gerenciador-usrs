@@ -267,7 +267,7 @@ class GestorUserCartorialTest extends TestCase
                 'vinculo' => 3,
                 'departamento' => 'Operações',
                 'uf' => 11,
-                'cnpj' => '12.345.678/0001-90',
+                'cnpj' => '02.608.213/0001-26',
                 'funcao' => 'Analista  ',
                 'status' => true,
                 'colaborador_afastamento_data_inicial' => null,
@@ -740,6 +740,7 @@ class GestorUserCartorialTest extends TestCase
         // La ficha no viene en el HTML: se pide al activar la pestaña, así
         // que la página carga sin consultar a Adagio.
         $this->assertStringContainsString('cargarFichaCartorial', $panel);
+        $this->assertStringContainsString('datos.empresa', $panel);
         $this->assertStringContainsString('grid-cols-3', $panel);
         $urlConsulta = str_replace('/', '\\/', route('gestor-users.cartorial-ficha', $gestor));
         $this->assertStringContainsString($urlConsulta, $html);
@@ -760,6 +761,8 @@ class GestorUserCartorialTest extends TestCase
         $this->assertSame('AS', $datos['iniciais'] ?? null);
         $this->assertSame('Ana Silva Souza', $datos['nome'] ?? null);
         $this->assertSame('Analista', $datos['funcao'] ?? null);
+        // El nombre de la empresa se deriva del CNPJ del cartorial.
+        $this->assertSame('KLIOS TRATAMENTO DE DADOS E GESTAO EM TRANSPORTES LTDA', $datos['empresa'] ?? null);
         $this->assertSame('15/01/2026', $datos['desde'] ?? null);
         $this->assertTrue($datos['cadastro_ativo'] ?? null);
 
