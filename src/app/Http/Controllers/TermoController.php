@@ -144,6 +144,47 @@ class TermoController extends Controller
         return back()->with('success', 'PDF assinado salvo corretamente.');
     }
 
+    /**
+     * Lo que se va a enviar al cartorial: tipo de documento en Adagio y si
+     * ya hay otro de ese tipo (será reemplazado). Para confirmar antes de
+     * enviar, porque el envío modifica el cartorial del gestor.
+     */
+    public function envioCartorialPreview(GestorUser $gestorUser, Termo $termo): JsonResponse
+    {
+        $this->authorize('actualizarTermo', $gestorUser);
+        $this->termoDelGestor($gestorUser, $termo);
+
+        return response()->json($this->termos->previewEnvioCartorial($gestorUser, $termo));
+    }
+
+    /**
+     * Sube el PDF firmado del termo al cartorial del gestor en Adagio.
+     */
+    public function enviarCartorial(GestorUser $gestorUser, Termo $termo): JsonResponse
+    {
+        $this->authorize('actualizarTermo', $gestorUser);
+        $this->termoDelGestor($gestorUser, $termo);
+
+        try {
+            $resultado = $this->termos->enviarCartorial($gestorUser, $termo);
+        } catch (ValidationException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json(['message' => 'Não foi possível enviar o termo ao cartorial.'], 502);
+        }
+
+        $this->audit->log(AuditService::TERMO_ENVIADO_CARTORIAL, [
+            'gestor_user_id' => $gestorUser->id,
+            'termo_id' => $termo->id,
+            'tipo_adagio' => $resultado['tipo_adagio'] ?? null,
+            'reemplazado' => $resultado['reemplazado'] ?? false,
+        ]);
+
+        return response()->json($resultado);
+    }
+
     public function anular(
         AnularTermoRequest $request,
         GestorUser $gestorUser,

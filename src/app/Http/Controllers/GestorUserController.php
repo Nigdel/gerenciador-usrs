@@ -33,6 +33,7 @@ use BackedEnum;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Throwable;
 use ValueError;
@@ -321,6 +322,19 @@ class GestorUserController extends Controller
             'data_vencimento' => $archivo['pivot']['data_vencimento'] ?? null,
             'aprovado' => $archivo['pivot']['aprovado'] ?? null,
         ], $resultado->raw['arquivos'] ?? []);
+
+        // Alfabético por tipo de documento (sin acentos ni mayúsculas); los
+        // de tipo desconocido (sin nombre en el catálogo) van al final.
+        usort($documentos, function (array $a, array $b): int {
+            $nombreA = filled($a['tipo_nombre'] ?? null) ? Str::lower(Str::ascii($a['tipo_nombre'])) : null;
+            $nombreB = filled($b['tipo_nombre'] ?? null) ? Str::lower(Str::ascii($b['tipo_nombre'])) : null;
+
+            if ($nombreA === null || $nombreB === null) {
+                return $nombreA === $nombreB ? 0 : ($nombreA === null ? 1 : -1);
+            }
+
+            return ($nombreA <=> $nombreB) ?: (($a['id'] ?? 0) <=> ($b['id'] ?? 0));
+        });
 
         return response()->json([
             'documentos' => $documentos,

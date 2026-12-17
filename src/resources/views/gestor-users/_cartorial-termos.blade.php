@@ -81,6 +81,14 @@ $estadoClase = [
                         @endcan
                         @endif
 
+                        @if ($termo->estado->value === 'firmado' && $termo->pdf_firmado)
+                        @can('actualizarTermo', $gestorUser)
+                        <button type="button"
+                            @click="abrirEnvioCartorial({{ $termo->id }}, @js(route('gestor-users.termos.cartorial.preview', [$gestorUser, $termo])), @js(route('gestor-users.termos.cartorial.store', [$gestorUser, $termo])))"
+                            class="inline-flex cursor-pointer items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">Enviar ao cartorial</button>
+                        @endcan
+                        @endif
+
                         @if ($termo->permiteAnular())
                         @can('anularTermo', $gestorUser)
                         <button type="button"

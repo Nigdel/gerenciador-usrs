@@ -65,6 +65,22 @@ class TermoTest extends TestCase
     private ?array $propietarioAdagio = null;
 
     /**
+     * Los archivos que Adagio devuelve en el cartorial, para el preview de envío.
+     *
+     * @var list<array<string, mixed>>
+     */
+    private array $documentosCartorialAdagio = [];
+
+    /**
+     * El último envío al cartorial capturado por el fake.
+     *
+     * @var ?array<string, mixed>
+     */
+    private ?array $envioCartorialRecibido = null;
+
+    private ?string $envioCartorialUrl = null;
+
+    /**
      * Contenido binario de cada documento, indexado por id.
      *
      * @var array<int, string>
@@ -174,7 +190,18 @@ class TermoTest extends TestCase
                 return Http::response(['token' => 'fake-token']);
             }
 
-            if ($this->propietarioAdagio !== null && $peticion->method() === 'GET' && str_contains($url, 'proprietarios/internos')) {
+            if ($peticion->method() === 'GET' && str_contains($url, '/documentos')) {
+                return Http::response(['arquivos' => $this->documentosCartorialAdagio]);
+            }
+
+            if ($peticion->method() === 'POST' && str_contains($url, '/enviarDocumento')) {
+                $this->envioCartorialRecibido = $peticion->data();
+                $this->envioCartorialUrl = $url;
+
+                return Http::response(['msg' => 'Documento enviado com sucesso']);
+            }
+
+            if ($this->propietarioAdagio !== null && $peticion->method() === 'GET' && str_contains($url, 'proprietarios/internos') && ! str_contains($url, '/documentos')) {
                 return Http::response(['usuario' => $this->propietarioAdagio]);
             }
 
@@ -230,6 +257,37 @@ class TermoTest extends TestCase
             'estado' => 'activo',
             'meta' => ['id' => (int) $usuario, 'name' => 'ana.silva'],
         ]);
+    }
+
+    private function cuentaAdagio(GestorUser $gestor, ?array $configuracionAdicional = null): UserSubsystemAccount
+    {
+        return UserSubsystemAccount::create([
+            'gestor_user_id' => $gestor->id,
+            'subsystem_id' => $this->adagio()->id,
+            'credencial_usuario' => 'ana.silva@klios.com.br',
+            'external_account_id' => '14418',
+            'estado' => 'activo',
+            'configuracion_adicional' => $configuracionAdicional,
+        ]);
+    }
+
+    /**
+     * Emite un termo y le adjunta el PDF firmado, listo para enviar al cartorial.
+     *
+     * @param  array<string, mixed>  $datosExtra
+     */
+    private function termoFirmado(GestorUser $gestor, array $datosExtra = []): Termo
+    {
+        $this->post(route('gestor-users.termos.store', $gestor), $this->datosTermo($datosExtra))
+            ->assertSessionHasNoErrors();
+
+        $termo = Termo::query()->latest('id')->firstOrFail();
+
+        $this->post(route('gestor-users.termos.firmado', [$gestor, $termo]), [
+            'pdf_firmado' => UploadedFile::fake()->createWithContent('firmado.pdf', "%PDF-1.4\ncontenido firmado de prueba"),
+        ])->assertSessionHasNoErrors();
+
+        return $termo->refresh();
     }
 
     /**
@@ -588,6 +646,82 @@ class TermoTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame('Cinza', Termo::firstOrFail()->datos['dispositivo']['color'] ?? null);
+    }
+
+    public function test_preview_de_envio_detecta_documento_existente_del_mismo_tipo(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor, ['id_cartorial_dado' => '501', 'tem_cartorial' => true]);
+        $termo = $this->termoFirmado($gestor);
+
+        $this->documentosCartorialAdagio = [
+            ['id' => 55, 'pivot' => ['arquivo_type' => 98, 'data_vencimento' => null]],
+        ];
+
+        $this->getJson(route('gestor-users.termos.cartorial.preview', [$gestor, $termo]))
+            ->assertOk()
+            ->assertJsonPath('puede_enviar', true)
+            ->assertJsonPath('tipo_adagio', 98)
+            ->assertJsonPath('documento_existente.id', 55);
+    }
+
+    public function test_enviar_cartorial_sube_el_pdf_firmado_con_el_tipo_del_medio(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor, ['id_cartorial_dado' => '501', 'tem_cartorial' => true]);
+        $termo = $this->termoFirmado($gestor);
+
+        $this->postJson(route('gestor-users.termos.cartorial.store', [$gestor, $termo]))
+            ->assertOk()
+            ->assertJsonPath('mensaje', 'Termo enviado ao cartorial.')
+            ->assertJsonPath('tipo_adagio', 98)
+            ->assertJsonPath('reemplazado', false);
+
+        $this->assertStringContainsString('/proprietarios/internos/501/enviarDocumento', (string) $this->envioCartorialUrl);
+        $this->assertSame(98, $this->envioCartorialRecibido['documentos'][0]['tipo'] ?? null);
+        $this->assertSame('14418', (string) ($this->envioCartorialRecibido['usuario_id'] ?? ''));
+        $this->assertSame(
+            Storage::disk('local')->get($termo->pdf_firmado),
+            base64_decode((string) ($this->envioCartorialRecibido['documentos'][0]['base64'] ?? ''))
+        );
+    }
+
+    public function test_el_tipo_en_adagio_difiere_segun_el_medio(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor, ['id_cartorial_dado' => '501', 'tem_cartorial' => true]);
+
+        $deCelular = $this->termoFirmado($gestor, ['item_type' => 'Phone']);
+        $this->getJson(route('gestor-users.termos.cartorial.preview', [$gestor, $deCelular]))
+            ->assertOk()
+            ->assertJsonPath('tipo_adagio', 96);
+
+        $deMonitor = $this->termoFirmado($gestor, ['item_type' => 'Monitor']);
+        $this->getJson(route('gestor-users.termos.cartorial.preview', [$gestor, $deMonitor]))
+            ->assertOk()
+            ->assertJsonPath('tipo_adagio', 666);
+    }
+
+    public function test_sin_pdf_firmado_no_se_puede_enviar_al_cartorial(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor, ['id_cartorial_dado' => '501', 'tem_cartorial' => true]);
+
+        $this->post(route('gestor-users.termos.store', $gestor), $this->datosTermo())
+            ->assertSessionHasNoErrors();
+
+        $termo = Termo::firstOrFail();
+
+        $this->getJson(route('gestor-users.termos.cartorial.preview', [$gestor, $termo]))
+            ->assertOk()
+            ->assertJsonPath('puede_enviar', false);
+
+        $this->postJson(route('gestor-users.termos.cartorial.store', [$gestor, $termo]))
+            ->assertStatus(422);
     }
 
     public function test_el_termo_guarda_nombre_y_cnpj_del_cartorial(): void

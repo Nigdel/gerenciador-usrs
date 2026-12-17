@@ -443,6 +443,11 @@ class GestorUserCartorialTest extends TestCase
         // Y los ficticios ya no están: el listado se llena desde Adagio.
         $this->assertStringNotContainsString('Marina Duarte', $html);
         $this->assertStringNotContainsString('Rafael Nogueira', $html);
+
+        // La clave del listado incluye el tipo (un mismo archivo puede venir
+        // enlazado con dos) y el envío desde Termos invalida la carga.
+        $this->assertStringContainsString("doc.id + '-' + doc.arquivo_type", $html);
+        $this->assertStringContainsString('cartorial-documento-enviado', $html);
     }
 
     public function test_los_documentos_del_cartorial_devuelven_los_archivos_de_adagio(): void
@@ -453,18 +458,21 @@ class GestorUserCartorialTest extends TestCase
         $this->documentosAdagio = [
             ['id' => 9843014, 'tamanho' => '63.8', 'sha256' => 'abc', 'url' => 'https://adagio.test/storage/abc', 'pivot' => ['arquivo_type' => 114, 'data_vencimento' => null, 'aprovado' => 1]],
             ['id' => 9843009, 'tamanho' => '483.1', 'sha256' => 'def', 'url' => 'https://adagio.test/storage/def', 'pivot' => ['arquivo_type' => 5, 'data_vencimento' => '2027-01-01', 'aprovado' => 1]],
+            ['id' => 9843100, 'tamanho' => '1.0', 'sha256' => 'ghi', 'url' => 'https://adagio.test/storage/ghi', 'pivot' => ['arquivo_type' => 9999, 'data_vencimento' => null, 'aprovado' => 1]],
         ];
 
         $documentos = $this->get(route('gestor-users.cartorial-documentos', $gestor))
             ->assertOk()
             ->json('documentos');
 
-        $this->assertCount(2, $documentos);
-        $this->assertSame(114, $documentos[0]['arquivo_type']);
-        $this->assertSame('FOTO 3X4', $documentos[0]['tipo_nombre']);
-        $this->assertSame('https://adagio.test/storage/abc', $documentos[0]['url']);
-        $this->assertSame('ASO', $documentos[1]['tipo_nombre']);
-        $this->assertSame('2027-01-01', $documentos[1]['data_vencimento']);
+        // Orden alfabético por tipo; el de tipo desconocido va al final.
+        $this->assertCount(3, $documentos);
+        $this->assertSame('ASO', $documentos[0]['tipo_nombre']);
+        $this->assertSame('2027-01-01', $documentos[0]['data_vencimento']);
+        $this->assertSame(114, $documentos[1]['arquivo_type']);
+        $this->assertSame('FOTO 3X4', $documentos[1]['tipo_nombre']);
+        $this->assertSame('https://adagio.test/storage/abc', $documentos[1]['url']);
+        $this->assertNull($documentos[2]['tipo_nombre']);
         $this->assertSame(1, $this->consultasDocumentosAdagio);
     }
 

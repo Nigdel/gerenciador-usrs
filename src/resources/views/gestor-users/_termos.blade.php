@@ -36,6 +36,7 @@
                 },
                 firmado: { abierto: false, termo: null, url: null, archivo: '' },
                 anulacion: { abierto: false, termo: null, url: null, motivo: '' },
+                envioCartorial: { abierto: false, termo: null, url: null, cargando: false, error: null, preview: null, enviando: false, mensaje: null },
                 async abrir(tipo, id) {
                     this.cargando = true;
                     this.error = null;
@@ -120,11 +121,78 @@
                 abrirAnulacion(id, url) {
                     this.anulacion = { abierto: true, termo: id, url: url, motivo: '' };
                 },
+                async abrirEnvioCartorial(termoId, urlPreview, urlEnviar) {
+                    this.envioCartorial = {
+                        abierto: true,
+                        termo: termoId,
+                        url: urlEnviar,
+                        cargando: true,
+                        error: null,
+                        preview: null,
+                        enviando: false,
+                        mensaje: null,
+                    };
+
+                    try {
+                        const respuesta = await fetch(urlPreview, {
+                            headers: { 'Accept': 'application/json' },
+                        });
+
+                        const datos = await respuesta.json();
+
+                        if (! respuesta.ok) {
+                            throw new Error(datos.message || 'HTTP ' + respuesta.status);
+                        }
+
+                        this.envioCartorial.preview = datos;
+                    } catch (e) {
+                        this.envioCartorial.error = e.message || 'Não foi possível consultar o cartorial no Adagio.';
+                    } finally {
+                        this.envioCartorial.cargando = false;
+                    }
+                },
+                async enviarCartorial() {
+                    if (this.envioCartorial.enviando || this.envioCartorial.cargando || this.envioCartorial.preview?.puede_enviar === false) {
+                        return;
+                    }
+
+                    this.envioCartorial.enviando = true;
+                    this.envioCartorial.error = null;
+
+                    try {
+                        const respuesta = await fetch(this.envioCartorial.url, {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': @js(csrf_token()),
+                            },
+                        });
+
+                        const datos = await respuesta.json();
+
+                        if (! respuesta.ok) {
+                            throw new Error(datos.message || 'HTTP ' + respuesta.status);
+                        }
+
+                        this.envioCartorial.abierto = false;
+                        this.envioCartorial.mensaje = datos.mensaje || 'Termo enviado ao cartorial.';
+                        window.dispatchEvent(new CustomEvent('cartorial-documento-enviado'));
+                    } catch (e) {
+                        this.envioCartorial.error = e.message || 'Não foi possível enviar o termo ao cartorial.';
+                    } finally {
+                        this.envioCartorial.enviando = false;
+                    }
+                },
             }"
-    @keydown.escape.window="medio = null; termoNuevo.abierto = false; firmado.abierto = false; anulacion.abierto = false">
+    @keydown.escape.window="medio = null; termoNuevo.abierto = false; firmado.abierto = false; anulacion.abierto = false; envioCartorial.abierto = false">
     <p class="mb-4 text-sm text-[#68756d]">
         Conta no GLPI, meios atribuídos e termos de responsabilidade deste gestor.
     </p>
+
+    <p x-show="envioCartorial.mensaje"
+        x-cloak
+        class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-800"
+        x-text="envioCartorial.mensaje"></p>
 
     @if (empty($cartorial))
     <div class="rounded-lg border border-dashed border-[#d9e2dc] bg-[#f7faf8] px-5 py-8 text-center text-sm text-[#68756d]">
@@ -394,6 +462,66 @@
                     <button type="submit" class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800">Salvar PDF</button>
                 </div>
             </form>
+        </div>
+    </div>
+    @endcan
+
+    @can('actualizarTermo', $gestorUser)
+    {{-- Envío del PDF firmado al cartorial --}}
+    <div x-show="envioCartorial.abierto"
+        x-cloak
+        x-transition
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+        <div class="absolute inset-0 bg-[#17211b]/60 backdrop-blur-sm" @click="envioCartorial.abierto = false"></div>
+
+        <div class="relative w-full max-w-lg overflow-hidden rounded-2xl border border-[#d9e2dc] bg-white shadow-2xl">
+            <div class="flex items-center justify-between border-b border-[#d9e2dc] bg-[#f7faf8] px-6 py-4">
+                <h2 class="text-xl font-bold text-[#17211b]">Enviar termo ao cartorial</h2>
+                <button type="button" @click="envioCartorial.abierto = false" class="text-[#68756d] hover:text-[#17211b]" aria-label="Fechar">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="p-6">
+                <p x-show="envioCartorial.cargando" x-cloak class="text-sm text-[#68756d]">Consultando o cartorial…</p>
+
+                <p x-show="envioCartorial.error !== null" x-cloak class="text-sm font-bold text-red-700" x-text="envioCartorial.error"></p>
+
+                <template x-if="envioCartorial.preview">
+                    <div class="space-y-3 text-sm text-[#17211b]">
+                        <p>
+                            Documento: <strong x-text="`${envioCartorial.preview.tipo_nombre} (nº ${envioCartorial.preview.tipo_adagio})`"></strong>
+                        </p>
+                        <p x-show="envioCartorial.preview.documento_existente"
+                            x-cloak
+                            class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 font-bold text-amber-800">
+                            Já existe um documento deste tipo no cartorial. Ele será substituído por este termo assinado.
+                        </p>
+                        <p x-show="envioCartorial.preview.puede_enviar && !envioCartorial.preview.documento_existente"
+                            x-cloak
+                            class="text-[#68756d]">
+                            Nenhum documento deste tipo no cartorial ainda.
+                        </p>
+                        <p x-show="!envioCartorial.preview.puede_enviar && envioCartorial.preview.mensaje"
+                            x-cloak
+                            class="font-bold text-amber-700"
+                            x-text="envioCartorial.preview.mensaje"></p>
+                    </div>
+                </template>
+
+                <div class="mt-6 flex justify-end gap-3">
+                    <button type="button" @click="envioCartorial.abierto = false" class="inline-flex items-center justify-center rounded-lg border border-[#d9e2dc] bg-white px-4 py-2 text-sm font-bold text-[#17211b] hover:bg-[#f7faf8]">Cancelar</button>
+                    <button type="button"
+                        @click="enviarCartorial()"
+                        :disabled="envioCartorial.enviando || envioCartorial.cargando || envioCartorial.preview?.puede_enviar === false"
+                        class="inline-flex cursor-pointer items-center justify-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">
+                        <span x-show="!envioCartorial.enviando">Enviar ao cartorial</span>
+                        <span x-show="envioCartorial.enviando" x-cloak>Enviando…</span>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
     @endcan

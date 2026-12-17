@@ -132,6 +132,14 @@ Route::middleware('auth')->group(function () {
                 ->whereNumber('termo')
                 ->name('firmado.pdf');
 
+            Route::get('{termo}/cartorial/preview', [TermoController::class, 'envioCartorialPreview'])
+                ->whereNumber('termo')
+                ->name('cartorial.preview');
+
+            Route::post('{termo}/cartorial', [TermoController::class, 'enviarCartorial'])
+                ->whereNumber('termo')
+                ->name('cartorial.store');
+
             Route::post('{termo}/anular', [TermoController::class, 'anular'])
                 ->whereNumber('termo')
                 ->name('anular');

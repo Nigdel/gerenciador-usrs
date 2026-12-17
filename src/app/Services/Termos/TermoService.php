@@ -9,12 +9,14 @@ use App\Models\Termo;
 use App\Models\User;
 use App\Models\UserSubsystemAccount;
 use App\Services\Subsystems\AdagioService;
+use App\Services\Subsystems\CartorialService;
 use App\Services\Subsystems\GlpiMediosService;
 use App\Support\EmpresasGrupo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -31,10 +33,26 @@ use Throwable;
  */
 class TermoService
 {
+    /**
+     * Tipo de documento en Adagio para el termo firmado, según el tipo de
+     * medio en GLPI. El catálogo de Adagio (config/cartorial_tipos_documento)
+     * discrimina celular y notebook; el resto usa el genérico de entrega
+     * de equipamiento.
+     *
+     * @var array<string, int>
+     */
+    private const TIPO_ADAGIO_POR_MEDIO = [
+        'Phone' => 96,
+        'Computer' => 98,
+    ];
+
+    private const TIPO_ADAGIO_TERMO = 666;
+
     public function __construct(
         private readonly GlpiMediosService $medios,
         private readonly TermoPdfService $pdf,
         private readonly AdagioService $adagio,
+        private readonly CartorialService $cartorial,
     ) {}
 
     /**
@@ -48,6 +66,20 @@ class TermoService
 
         return $cuentas->first(
             fn (UserSubsystemAccount $cuenta): bool => $cuenta->subsystem?->slug === 'glpi',
+        );
+    }
+
+    /**
+     * La cuenta de Adagio del gestor, que es la que declara su cartorial.
+     */
+    public function cuentaAdagio(GestorUser $gestorUser): ?UserSubsystemAccount
+    {
+        $cuentas = $gestorUser->relationLoaded('subsystemAccounts')
+            ? $gestorUser->subsystemAccounts
+            : $gestorUser->subsystemAccounts()->with('subsystem')->get();
+
+        return $cuentas->first(
+            fn (UserSubsystemAccount $cuenta): bool => $cuenta->subsystem?->slug === 'adagio',
         );
     }
 
@@ -256,6 +288,117 @@ class TermoService
         }
 
         return $termo->refresh();
+    }
+
+    /**
+     * Lo que se va a enviar al cartorial, para confirmar antes de enviar.
+     *
+     * Indica si el envío es posible, con qué tipo de documento de Adagio
+     * subiría el PDF firmado (según el tipo de medio) y si ya hay otro
+     * documento de ese mismo tipo en el cartorial —en ese caso Adagio lo
+     * reemplaza por el nuevo y hay que avisar al operador antes de enviar—.
+     *
+     * @return array{tipo_adagio: int, tipo_nombre: ?string, puede_enviar: bool, mensaje: ?string, documento_existente: ?array{id: mixed, data_vencimento: mixed}, id_cartorial_dado: ?string}
+     */
+    public function previewEnvioCartorial(GestorUser $gestorUser, Termo $termo): array
+    {
+        $tipoAdagio = self::TIPO_ADAGIO_POR_MEDIO[$termo->item_type] ?? self::TIPO_ADAGIO_TERMO;
+
+        $preview = [
+            'tipo_adagio' => $tipoAdagio,
+            'tipo_nombre' => config('cartorial_tipos_documento')[$tipoAdagio] ?? null,
+            'puede_enviar' => false,
+            'mensaje' => null,
+            'documento_existente' => null,
+            'id_cartorial_dado' => null,
+        ];
+
+        if ($termo->estado !== TermoEstado::Firmado || ! filled($termo->pdf_firmado)) {
+            $preview['mensaje'] = 'Este termo ainda não tem PDF assinado.';
+
+            return $preview;
+        }
+
+        $cuenta = $this->cuentaAdagio($gestorUser);
+        $idCartorialDado = $cuenta?->configuracion_adicional['id_cartorial_dado'] ?? null;
+
+        if ($cuenta === null || $cuenta->subsystem === null || blank($idCartorialDado)) {
+            $preview['mensaje'] = 'O gestor não tem cartorial no Adagio.';
+
+            return $preview;
+        }
+
+        $preview['id_cartorial_dado'] = (string) $idCartorialDado;
+
+        $resultado = $this->cartorial->obtenerDocumentos($idCartorialDado, $cuenta->subsystem);
+
+        if (! $resultado->success) {
+            $preview['mensaje'] = 'Não foi possível consultar o cartorial no Adagio.';
+
+            return $preview;
+        }
+
+        $preview['puede_enviar'] = true;
+
+        foreach ($resultado->raw['arquivos'] ?? [] as $archivo) {
+            if (($archivo['arquivo_type'] ?? null) === $tipoAdagio) {
+                $preview['documento_existente'] = [
+                    'id' => $archivo['id'] ?? null,
+                    'data_vencimento' => $archivo['pivot']['data_vencimento'] ?? null,
+                ];
+
+                break;
+            }
+        }
+
+        return $preview;
+    }
+
+    /**
+     * Sube el PDF firmado del termo al cartorial del gestor en Adagio,
+     * con el tipo que le corresponde al medio.
+     *
+     * @return array{mensaje: string, tipo_adagio: int, reemplazado: bool}
+     *
+     * @throws ValidationException si el termo no se puede enviar (sin firmar, sin cartorial)
+     * @throws RuntimeException si Adagio rechaza el envío
+     */
+    public function enviarCartorial(GestorUser $gestorUser, Termo $termo): array
+    {
+        $preview = $this->previewEnvioCartorial($gestorUser, $termo);
+
+        if (! $preview['puede_enviar']) {
+            throw ValidationException::withMessages([
+                'termo' => $preview['mensaje'] ?? 'Não é possível enviar este termo ao cartorial.',
+            ]);
+        }
+
+        $contenido = Storage::disk('local')->get($termo->pdf_firmado);
+
+        if (! is_string($contenido) || $contenido === '') {
+            throw ValidationException::withMessages([
+                'pdf_firmado' => 'Não foi possível ler o PDF assinado.',
+            ]);
+        }
+
+        $cuenta = $this->cuentaAdagio($gestorUser);
+        $usuarioId = $cuenta->external_account_id ?: $gestorUser->id;
+
+        $resultado = $this->cartorial->enviarDocumento($preview['id_cartorial_dado'], $usuarioId, [[
+            'tipo' => $preview['tipo_adagio'],
+            'base64' => base64_encode($contenido),
+            'data_vencimento' => null,
+        ]], $cuenta->subsystem);
+
+        if (! $resultado->success) {
+            throw new RuntimeException($resultado->mensaje ?? 'O cartorial recusou o envio do termo.');
+        }
+
+        return [
+            'mensaje' => 'Termo enviado ao cartorial.',
+            'tipo_adagio' => $preview['tipo_adagio'],
+            'reemplazado' => $preview['documento_existente'] !== null,
+        ];
     }
 
     /**

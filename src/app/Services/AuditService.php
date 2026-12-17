@@ -75,6 +75,8 @@ class AuditService
 
     public const TERMO_FIRMADO = 'termo.firmado';
 
+    public const TERMO_ENVIADO_CARTORIAL = 'termo.enviado_cartorial';
+
     public const TERMO_ANULADO = 'termo.anulado';
 
     public const INGRESO_REGISTRADO = 'ingreso.registrado';

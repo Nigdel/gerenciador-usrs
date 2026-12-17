@@ -79,7 +79,8 @@
                     }
                 },
             }"
-    x-effect="if (pestana === 'cartorial') { cargarDocumentosCartorial(); cargarFichaCartorial(); }">
+    x-effect="if (pestana === 'cartorial') { cargarDocumentosCartorial(); cargarFichaCartorial(); }"
+    @cartorial-documento-enviado.window="documentosCartorial.cargado = false">
 
     <p class="mb-4 text-sm text-[#68756d]">
         Segunda comprovação documental do gestor: quem é, com qual conta foi cadastrado
@@ -135,7 +136,10 @@
         </p>
 
         <ul x-show="documentosCartorial.items.length > 0" x-cloak class="divide-y divide-[#e8eee9]">
-            <template x-for="doc in documentosCartorial.items" :key="doc.id">
+            {{-- La clave lleva el tipo: Adagio puede devolver el mismo archivo
+                 enlazado con dos tipos (el mismo PDF como celular y como
+                 notebook), y con el id solo Alpine pintaría una sola fila. --}}
+            <template x-for="doc in documentosCartorial.items" :key="doc.id + '-' + doc.arquivo_type">
                 <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
                     <span class="text-sm font-bold text-[#17211b]" x-text="doc.tipo_nombre ?? ('Documento ' + doc.arquivo_type)"></span>
                     <span x-show="doc.data_vencimento" x-cloak class="text-xs text-[#68756d]" x-text="'Vence ' + doc.data_vencimento"></span>
