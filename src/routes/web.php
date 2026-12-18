@@ -89,6 +89,14 @@ Route::middleware('auth')->group(function () {
         [GestorUserController::class, 'medio']
     )->name('gestor-users.medios.show');
 
+    // Sincronización en segundo plano de los medios de este gestor con
+    // GLPI al cargar la ficha: guarda tipo+id en configuracion_adicional
+    // y devuelve la tabla ya actualizada para repintarla sin recargar.
+    Route::post(
+        'gestor-users/{gestorUser}/medios/sincronizar',
+        [GestorUserController::class, 'sincronizarMedios']
+    )->name('gestor-users.medios.sincronizar');
+
     // Los documentos del cartorial del gestor en Adagio. Van dentro de
     // {gestorUser} por la misma razón que los medios: el cartorial es de esta
     // persona. Se piden bajo demanda al activar la pestaña Cartorial, porque

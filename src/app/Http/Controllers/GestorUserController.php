@@ -358,6 +358,36 @@ class GestorUserController extends Controller
     }
 
     /**
+     * Sincroniza los medios de este gestor con GLPI y devuelve la tabla repintada.
+     *
+     * Se llama en segundo plano al cargar la ficha: refresca solo a este
+     * gestor (tipo+id en configuracion_adicional) y devuelve el HTML del
+     * listado ya actualizado para reemplazarlo sin recargar la página. La
+     * tabla inicial sale de lo guardado, así que si esto falla la ficha
+     * queda como estaba.
+     */
+    public function sincronizarMedios(GestorUser $gestorUser): JsonResponse
+    {
+        $this->authorize('view', $gestorUser);
+
+        $cuenta = $gestorUser->subsystemAccounts
+            ->first(fn (UserSubsystemAccount $cuenta): bool => $cuenta->subsystem?->slug === 'glpi');
+
+        if ($cuenta === null) {
+            return response()->json(['html' => '']);
+        }
+
+        $this->mediosGlpi->sincronizarMedios($cuenta);
+
+        $html = view('gestor-users._cartorial-medios', [
+            'tabla' => $this->cartorialService->tablaMedios($gestorUser, $cuenta),
+            'gestorUser' => $gestorUser,
+        ])->render();
+
+        return response()->json(['html' => $html]);
+    }
+
+    /**
      * Estado de una operación, para el polling del panel (Fase 3.2).
      *
      * Es un GET de solo lectura con la misma autorización que la ficha: quien

@@ -8,13 +8,16 @@ use App\Models\GestorUser;
 use App\Models\Termo;
 use App\Models\User;
 use App\Models\UserSubsystemAccount;
+use App\Models\ZapSignDocument;
 use App\Services\Subsystems\AdagioService;
 use App\Services\Subsystems\CartorialService;
 use App\Services\Subsystems\GlpiMediosService;
+use App\Services\ZapSign\ZapSignService;
 use App\Support\EmpresasGrupo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
@@ -53,6 +56,7 @@ class TermoService
         private readonly TermoPdfService $pdf,
         private readonly AdagioService $adagio,
         private readonly CartorialService $cartorial,
+        private readonly ZapSignService $zapSign,
     ) {}
 
     /**
@@ -231,21 +235,84 @@ class TermoService
     }
 
     /**
-     * Marca el termo como enviado al colaborador para su firma.
+     * Manda el PDF generado a ZapSign para que el colaborador lo firme.
+     *
+     * El firmante es el colaborador del snapshot del termo (nombre y correo
+     * congelados al generar): ZapSign le avisa por correo y, cuando firma
+     * del todo, el job de sincronización guarda ese PDF como el firmado
+     * del termo. El termo queda `Enviado` con el token de ZapSign anotado
+     * en su snapshot.
+     *
+     * @throws ValidationException si el termo no está generado, no tiene PDF o el colaborador no tiene correo
+     * @throws RuntimeException si ZapSign rechaza el envío
      */
-    public function marcarEnviado(Termo $termo, User $actor): Termo
+    public function enviarAZapSign(GestorUser $gestorUser, Termo $termo, User $actor): Termo
     {
         if ($termo->estado !== TermoEstado::Generado) {
             throw ValidationException::withMessages([
-                'estado' => 'Apenas um termo gerado pode ser marcado como enviado.',
+                'estado' => 'Apenas um termo gerado pode ser enviado para assinatura.',
             ]);
         }
 
-        $termo->update([
+        if (blank($termo->pdf_generado) || ! Storage::disk('local')->exists($termo->pdf_generado)) {
+            throw ValidationException::withMessages([
+                'pdf_generado' => 'O PDF do termo não está disponível para envio.',
+            ]);
+        }
+
+        $usuario = $termo->datos['usuario'] ?? [];
+        $email = trim((string) ($usuario['email'] ?? $gestorUser->email_personal ?? ''));
+
+        if ($email === '') {
+            throw ValidationException::withMessages([
+                'email' => 'O gestor não tem e-mail para assinar o termo.',
+            ]);
+        }
+
+        $nombreFirmante = trim((string) ($usuario['nombre'] ?? $gestorUser->nombre_completo));
+        $nombreDocumento = Str::limit('Termo de entrega - '.($termo->item_name ?: $termo->item_type.' #'.$termo->item_id), 255, '');
+
+        $creado = $this->zapSign->createDocument(
+            Storage::disk('local')->path($termo->pdf_generado),
+            $nombreDocumento,
+            [[
+                'name' => $nombreFirmante !== '' ? $nombreFirmante : $gestorUser->nombre_completo,
+                'email' => $email,
+            ]],
+        );
+
+        $token = $creado['token'] ?? null;
+
+        if (! is_string($token) || $token === '') {
+            throw new RuntimeException('O ZapSign não devolveu o token do documento.');
+        }
+
+        ZapSignDocument::updateOrCreate(
+            ['token' => $token],
+            [
+                'nombre' => $nombreDocumento,
+                'entorno' => (string) config('services.zapsign.env', 'sandbox'),
+                'status' => $creado['status'] ?? null,
+                'signers' => $creado['signers'] ?? [[
+                    'name' => $nombreFirmante,
+                    'email' => $email,
+                ]],
+                'termo_id' => $termo->id,
+            ],
+        );
+
+        $datos = $termo->datos ?? [];
+        $datos['zapsign'] = [
+            'token' => $token,
+            'enviado_at' => now()->toDateTimeString(),
+        ];
+
+        $termo->forceFill([
             'estado' => TermoEstado::Enviado,
             'enviado_at' => now(),
             'updated_by' => $actor->id,
-        ]);
+            'datos' => $datos,
+        ])->save();
 
         return $termo->refresh();
     }

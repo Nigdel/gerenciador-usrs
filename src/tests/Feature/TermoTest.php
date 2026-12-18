@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Enums\TermoEstado;
+use App\Jobs\SyncZapSignDocument;
 use App\Models\GestorUser;
 use App\Models\Subsystem;
 use App\Models\Termo;
 use App\Models\User;
 use App\Models\UserSubsystemAccount;
+use App\Services\ZapSign\ZapSignService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
@@ -65,6 +67,27 @@ class TermoTest extends TestCase
     private ?array $propietarioAdagio = null;
 
     /**
+     * El detalle que ZapSign devuelve para el documento de prueba.
+     *
+     * @var array<string, mixed>
+     */
+    private array $detalleZapSign = [
+        'token' => 'doc-token-123',
+        'status' => 'pending',
+        'signers' => [['name' => 'Ana Silva', 'email' => 'ana.silva@gmail.com']],
+        'signed_file' => null,
+    ];
+
+    /**
+     * El payload que recibió el fake al crear el documento en ZapSign.
+     *
+     * @var ?array<string, mixed>
+     */
+    private ?array $creacionZapSign = null;
+
+    private int $descargasZapSign = 0;
+
+    /**
      * Los archivos que Adagio devuelve en el cartorial, para el preview de envío.
      *
      * @var list<array<string, mixed>>
@@ -93,6 +116,7 @@ class TermoTest extends TestCase
         $this->actingAs(User::factory()->operador()->create());
 
         Cache::flush();
+        config(['services.zapsign.token' => 'test-token']);
         Storage::fake('local');
 
         $this->fakeGlpi();
@@ -203,6 +227,22 @@ class TermoTest extends TestCase
 
             if ($this->propietarioAdagio !== null && $peticion->method() === 'GET' && str_contains($url, 'proprietarios/internos') && ! str_contains($url, '/documentos')) {
                 return Http::response(['usuario' => $this->propietarioAdagio]);
+            }
+
+            if ($peticion->method() === 'POST' && str_ends_with(rtrim((string) parse_url($url, PHP_URL_PATH), '/'), '/docs')) {
+                $this->creacionZapSign = $peticion->data();
+
+                return Http::response(['token' => 'doc-token-123', 'status' => 'pending', 'signers' => $this->detalleZapSign['signers'] ?? []], 201);
+            }
+
+            if ($peticion->method() === 'GET' && str_contains($url, '/signed.pdf')) {
+                $this->descargasZapSign++;
+
+                return Http::response("%PDF-1.4\nfirmado por ZapSign");
+            }
+
+            if ($peticion->method() === 'GET' && str_contains($url, '/docs/')) {
+                return Http::response($this->detalleZapSign);
             }
 
             return Http::response([], 404);
@@ -463,6 +503,13 @@ class TermoTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertSame(TermoEstado::Enviado, $termo->refresh()->estado);
 
+        // El envío creó el documento en ZapSign (pt-br, firmante el
+        // colaborador con su correo del snapshot) y quedó vinculado.
+        $this->assertDatabaseHas('zap_sign_documents', ['token' => 'doc-token-123', 'termo_id' => $termo->id]);
+        $this->assertSame('pt-br', $this->creacionZapSign['lang'] ?? null);
+        $this->assertSame('ana.silva@gmail.com', $this->creacionZapSign['signers'][0]['email'] ?? null);
+        $this->assertStringStartsWith('%PDF', base64_decode((string) ($this->creacionZapSign['base64_pdf'] ?? '')));
+
         $this->post(route('gestor-users.termos.firmado', [$gestor, $termo]), [
             'pdf_firmado' => UploadedFile::fake()->create('termo-firmado.pdf', 120, 'application/pdf'),
         ])->assertSessionHasNoErrors();
@@ -479,6 +526,56 @@ class TermoTest extends TestCase
         $this->get(route('gestor-users.termos.firmado.pdf', [$gestor, $termo]))
             ->assertOk()
             ->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_la_firma_en_zapsign_marca_el_termo_como_firmado(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+
+        $this->post(route('gestor-users.termos.store', $gestor), $this->datosTermo())
+            ->assertSessionHasNoErrors();
+        $termo = Termo::firstOrFail();
+
+        $this->post(route('gestor-users.termos.enviado', [$gestor, $termo]))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(TermoEstado::Enviado, $termo->refresh()->estado);
+
+        // ZapSign declara el documento firmado del todo y el job lo sincroniza.
+        $this->detalleZapSign = [
+            'token' => 'doc-token-123',
+            'status' => 'signed',
+            'signers' => [['name' => 'Ana Silva', 'email' => 'ana.silva@gmail.com', 'status' => 'signed']],
+            'signed_file' => 'https://zapsign.test/signed.pdf',
+        ];
+
+        (new SyncZapSignDocument('doc-token-123'))->handle(app(ZapSignService::class));
+        (new SyncZapSignDocument('doc-token-123'))->handle(app(ZapSignService::class));
+
+        $termo->refresh();
+
+        $this->assertSame(TermoEstado::Firmado, $termo->estado);
+        $this->assertNotNull($termo->firmado_at);
+        $this->assertNotNull($termo->pdf_firmado);
+        $this->assertSame("%PDF-1.4\nfirmado por ZapSign", Storage::disk('local')->get($termo->pdf_firmado));
+        $this->assertSame(1, $this->descargasZapSign);
+    }
+
+    public function test_enviar_a_zapsign_sin_email_del_colaborador_no_marca_enviado(): void
+    {
+        $gestor = $this->gestor(['email_personal' => null]);
+        $this->cuentaGlpi($gestor);
+
+        $this->post(route('gestor-users.termos.store', $gestor), $this->datosTermo())
+            ->assertSessionHasNoErrors();
+        $termo = Termo::firstOrFail();
+
+        $this->post(route('gestor-users.termos.enviado', [$gestor, $termo]))
+            ->assertSessionHas('error');
+
+        $this->assertSame(TermoEstado::Generado, $termo->refresh()->estado);
+        $this->assertDatabaseCount('zap_sign_documents', 0);
+        $this->assertNull($this->creacionZapSign);
     }
 
     public function test_un_termo_firmado_no_admite_otro_pdf_pero_si_anulacion(): void

@@ -107,3 +107,15 @@ Schedule::command('zapsign:sync')
     ->everyTenMinutes()
     ->withoutOverlapping()
     ->onOneServer();
+
+/*
+ * Respaldo de los medios de GLPI guardados en configuracion_adicional:
+ * la tabla Meios de la ficha lee tipo+id desde ahí, así que equipos recién
+ * asignados en GLPI no aparecerían hasta sincronizar. Cada diez minutos
+ * se refrescan todas las cuentas (la ficha, además, sincroniza al gestor
+ * que se está mirando en segundo plano al cargar).
+ */
+Schedule::command('glpi:sincronizar-medios')
+    ->everyTenMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Un documento enviado a firmar a ZapSign.
@@ -19,6 +20,7 @@ class ZapSignDocument extends Model
     use HasFactory;
 
     protected $fillable = [
+        'termo_id',
         'token',
         'nombre',
         'entorno',
@@ -34,6 +36,14 @@ class ZapSignDocument extends Model
         'signed_at' => 'datetime',
         'downloaded_at' => 'datetime',
     ];
+
+    /**
+     * El termo de responsabilidad que originó este envío, si lo hay.
+     */
+    public function termo(): BelongsTo
+    {
+        return $this->belongsTo(Termo::class, 'termo_id');
+    }
 
     /**
      * Los documentos cuyo PDF firmado todavía no se descargó: son los que

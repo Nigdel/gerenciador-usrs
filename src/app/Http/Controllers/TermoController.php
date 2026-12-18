@@ -109,17 +109,22 @@ class TermoController extends Controller
         $this->termoDelGestor($gestorUser, $termo);
 
         try {
-            $this->termos->marcarEnviado($termo, request()->user());
+            $this->termos->enviarAZapSign($gestorUser, $termo, request()->user());
         } catch (ValidationException $exception) {
             return back()->with('error', $exception->getMessage());
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return back()->with('error', 'Não foi possível enviar o termo para assinatura. Tente novamente ou avise o time de TI.');
         }
 
         $this->audit->log(AuditService::TERMO_ENVIADO, [
             'gestor_user_id' => $gestorUser->id,
             'termo_id' => $termo->id,
+            'zapsign_token' => $termo->refresh()->datos['zapsign']['token'] ?? null,
         ]);
 
-        return back()->with('success', 'Termo marcado como enviado ao colaborador.');
+        return back()->with('success', 'Termo enviado ao colaborador para assinatura.');
     }
 
     public function subirFirmado(

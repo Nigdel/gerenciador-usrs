@@ -7,6 +7,7 @@ use App\Enums\TermoTipo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Termo de responsabilidad de un medio.
@@ -58,6 +59,14 @@ class Termo extends Model
     public function cuenta(): BelongsTo
     {
         return $this->belongsTo(UserSubsystemAccount::class, 'user_subsystem_account_id');
+    }
+
+    /**
+     * El envío a ZapSign que lleva este termo a la firma del colaborador.
+     */
+    public function zapSignDocument(): HasOne
+    {
+        return $this->hasOne(ZapSignDocument::class, 'termo_id');
     }
 
     public function creadoPor(): BelongsTo

@@ -27,35 +27,12 @@
                 </dl>
 
                 {{-- Listado dentro del panel: es el que le pertenece (los
-                     medios son de la cuenta de GLPI). --}}
+                     medios son de la cuenta de GLPI). Se repinta en segundo
+                     plano al cargar la ficha (medios.sincronizar). --}}
                 @if (! empty($panel['tabla']))
-                <div class="border-t border-[#d9e2dc]">
-                    <div class="px-4 py-3">
-                        <h4 class="text-sm font-bold text-[#17211b]">{{ $panel['tabla']['titulo'] }}</h4>
-                        @if (filled($panel['tabla']['descripcion']))
-                        <p class="mt-0.5 text-xs text-[#68756d]">{{ $panel['tabla']['descripcion'] }}</p>
-                        @endif
-                    </div>
-
-                    @if (! empty($panel['tabla']['aviso']))
-                    {{-- GLPI no respondió: el listado vacío es una falta de
-                         información, no una información. --}}
-                    <p class="px-4 pt-3 text-sm font-bold text-amber-700">
-                        {{ $panel['tabla']['aviso'] }}
-                    </p>
-                    @endif
-
-                    @if (! empty($panel['tabla']['filas']))
-                    @include('gestor-users._cartorial-tabla', [
-                        'columnas' => $panel['tabla']['columnas'],
-                        'filas' => $panel['tabla']['filas'],
-                        'gestorUser' => $gestorUser,
-                    ])
-                    @elseif (empty($panel['tabla']['aviso']))
-                    <p class="px-4 pb-4 text-sm text-[#68756d]">
-                        Nenhum meio atribuído a este usuário no GLPI.
-                    </p>
-                    @endif
-                </div>
+                @include('gestor-users._cartorial-medios', [
+                    'tabla' => $panel['tabla'],
+                    'gestorUser' => $gestorUser,
+                ])
                 @endif
                 @endisset

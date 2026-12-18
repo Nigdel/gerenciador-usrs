@@ -169,6 +169,32 @@ class GestorUserCartorialService
     }
 
     /**
+     * El listado de medios tal como se pinta en el panel de GLPI.
+     *
+     * Lo comparten la carga inicial de la ficha (desde lo guardado) y la
+     * sincronización en segundo plano al cargar (que devuelve este mismo
+     * listado ya actualizado para repintar la tabla sin recargar).
+     *
+     * @return array{titulo: string, descripcion: string, columnas: list<string>, filas: list<array<string, mixed>>, aviso: ?string}
+     */
+    public function tablaMedios(GestorUser $gestorUser, UserSubsystemAccount $cuenta): array
+    {
+        // El listado sale de lo guardado (lo sincronizó
+        // glpi:sincronizar-medios o la sincronización al cargar la ficha):
+        // si nunca se sincronizó, no hay filas que mostrar y se dice, en
+        // vez de un vacío que parece un usuario sin equipos.
+        return [
+            'titulo' => 'Meios',
+            'descripcion' => 'Equipamentos e dispositivos atribuídos a este usuário no GLPI.',
+            'columnas' => $this->columnasMedios(),
+            'filas' => $this->mediosDe($gestorUser, $cuenta),
+            'aviso' => array_key_exists('medios', $cuenta->configuracion_adicional ?? [])
+                ? null
+                : 'Meios ainda não sincronizados. Execute glpi:sincronizar-medios para carregá-los.',
+        ];
+    }
+
+    /**
      * Todos los termos del gestor, del más reciente al más antiguo.
      *
      * @return Collection<int, Termo>
@@ -479,8 +505,6 @@ class GestorUserCartorialService
             ];
         }
 
-        $filas = $this->mediosDe($gestorUser, $cuenta);
-
         return [
             'titulo' => 'Conta em GLPI',
             'descripcion' => 'A conta do usuário no service desk (GLPI) e os meios atribuídos a ela.',
@@ -489,19 +513,7 @@ class GestorUserCartorialService
                 ['etiqueta' => 'Login', 'valor' => $cuenta->credencial_usuario],
                 ['etiqueta' => 'ID externo', 'valor' => $cuenta->external_account_id],
             ],
-            'tabla' => [
-                'titulo' => 'Meios',
-                'descripcion' => 'Equipamentos e dispositivos atribuídos a este usuário no GLPI.',
-                'columnas' => $this->columnasMedios(),
-                'filas' => $filas,
-                // El listado sale de lo guardado (lo sincronizó
-                // glpi:sincronizar-medios): si nunca se sincronizó, no hay
-                // filas que mostrar y se dice, en vez de un vacío que parece
-                // un usuario sin equipos.
-                'aviso' => array_key_exists('medios', $cuenta->configuracion_adicional ?? [])
-                    ? null
-                    : 'Meios ainda não sincronizados. Execute glpi:sincronizar-medios para carregá-los.',
-            ],
+            'tabla' => $this->tablaMedios($gestorUser, $cuenta),
         ];
     }
 

@@ -681,6 +681,33 @@ class GestorUserCartorialTest extends TestCase
         $this->assertStringContainsString('Meios ainda não sincronizados', $panel);
     }
 
+    public function test_al_cargar_la_ficha_se_sincronizan_los_medios_del_gestor(): void
+    {
+        $gestor = $this->gestor();
+        $cuenta = $this->cuentaGlpi($gestor, ['medios' => [], 'tem_meios' => false]);
+
+        $this->equipos = [[
+            'id' => 91,
+            'name' => 'Notebook Dell Latitude 5440',
+            'serial' => 'DL5440-88421',
+            'states_id' => 'Ativo',
+            'locations_id' => 'Sede — Sala 3',
+            'date_creation' => '2026-04-15 10:00:00',
+        ]];
+
+        // La página trae el disparo en segundo plano y el contenedor a repintar.
+        $html = $this->ficha($gestor);
+        $this->assertStringContainsString('medios-tabla-contenido', $html);
+        $this->assertStringContainsString('sincronizarMedios()', $html);
+
+        $respuesta = $this->postJson(route('gestor-users.medios.sincronizar', $gestor))
+            ->assertOk();
+
+        $this->assertStringContainsString('Computador', (string) $respuesta->json('html'));
+        $this->assertStringContainsString('Abrir', (string) $respuesta->json('html'));
+        $this->assertSame([['tipo' => 'Computer', 'id' => '91']], $cuenta->refresh()->configuracion_adicional['medios'] ?? null);
+    }
+
     public function test_los_medios_van_dentro_del_panel_de_glpi(): void
     {
         // Los medios son los "itens" vinculados al usuario en GLPI: se leen

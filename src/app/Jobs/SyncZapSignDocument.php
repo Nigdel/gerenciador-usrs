@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Enums\TermoEstado;
+use App\Models\Termo;
 use App\Models\ZapSignDocument;
 use App\Services\ZapSign\ZapSignService;
 use Carbon\Carbon;
@@ -76,6 +78,35 @@ class SyncZapSignDocument implements ShouldQueue
         $documento->forceFill([
             'signed_path' => $ruta,
             'downloaded_at' => now(),
+        ])->save();
+
+        if ($documento->termo_id) {
+            $this->marcarTermoFirmado($documento);
+        }
+    }
+
+    /**
+     * Guarda el PDF firmado de ZapSign como el `pdf_firmado` del termo.
+     *
+     * Solo si el termo todavía admite el firmado (Generado/Enviado): si ya
+     * se subió uno a mano o el termo se anuló, no se pisa nada.
+     */
+    private function marcarTermoFirmado(ZapSignDocument $documento): void
+    {
+        $termo = Termo::find($documento->termo_id);
+
+        if ($termo === null || ! $termo->permiteSubirFirmado() || blank($documento->signed_path)) {
+            return;
+        }
+
+        $destino = 'termos/'.$termo->gestor_user_id.'/firmado-'.$termo->id.'-'.now()->format('YmdHis').'.pdf';
+
+        Storage::disk('local')->put($destino, (string) Storage::disk('local')->get($documento->signed_path));
+
+        $termo->forceFill([
+            'estado' => TermoEstado::Firmado,
+            'pdf_firmado' => $destino,
+            'firmado_at' => $documento->signed_at ?? now(),
         ])->save();
     }
 

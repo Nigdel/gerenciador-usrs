@@ -112,6 +112,36 @@
                         this.termoNuevo.cargando = false;
                     }
                 },
+                async sincronizarMedios() {
+                    // Al terminar de cargar la ficha: refrescar solo los
+                    // medios de este gestor en segundo plano y repintar la
+                    // tabla con lo que el servidor devuelve ya actualizado.
+                    // Si falla, la tabla queda como estaba (lo guardado).
+                    const contenedor = document.getElementById('medios-tabla-contenido');
+
+                    if (! contenedor) {
+                        return;
+                    }
+
+                    try {
+                        const respuesta = await fetch(@js(route('gestor-users.medios.sincronizar', $gestorUser)), {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': @js(csrf_token()),
+                            },
+                        });
+
+                        const datos = await respuesta.json();
+
+                        if (respuesta.ok && datos.html) {
+                            contenedor.outerHTML = datos.html;
+                        }
+                    } catch (e) {
+                        // Silencioso a propósito: la sincronización en
+                        // segundo plano nunca debe romper la ficha.
+                    }
+                },
                 fecharTermo() {
                     this.termoNuevo.abierto = false;
                 },
@@ -184,7 +214,8 @@
                     }
                 },
             }"
-    @keydown.escape.window="medio = null; termoNuevo.abierto = false; firmado.abierto = false; anulacion.abierto = false; envioCartorial.abierto = false">
+    @keydown.escape.window="medio = null; termoNuevo.abierto = false; firmado.abierto = false; anulacion.abierto = false; envioCartorial.abierto = false"
+    x-init="sincronizarMedios()">
     <p class="mb-4 text-sm text-[#68756d]">
         Conta no GLPI, meios atribuídos e termos de responsabilidade deste gestor.
     </p>

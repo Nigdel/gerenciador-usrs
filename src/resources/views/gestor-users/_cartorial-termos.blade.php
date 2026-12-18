@@ -68,7 +68,7 @@ $estadoClase = [
                         @can('actualizarTermo', $gestorUser)
                         <form action="{{ route('gestor-users.termos.enviado', [$gestorUser, $termo]) }}" method="POST">
                             @csrf
-                            <button type="submit" class="rounded-md border border-[#d9e2dc] bg-white px-2.5 py-1 text-xs font-bold text-[#17211b] transition hover:bg-[#f7faf8]">Marcar enviado</button>
+                            <button type="submit" class="rounded-md border border-[#d9e2dc] bg-white px-2.5 py-1 text-xs font-bold text-[#17211b] transition hover:bg-[#f7faf8]">Enviar para assinatura</button>
                         </form>
                         @endcan
                         @endif
