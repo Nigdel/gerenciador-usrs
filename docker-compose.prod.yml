@@ -125,7 +125,7 @@ services:
   # salientes, y 'default' detrás para que nada nuevo quede sin procesar.
   queue:
     <<: *app
-    command: php artisan queue:work --queue=subsistemas,default --tries=3
+    command: php artisan queue:work --queue=subsistemas,cartorial-documentos,default --tries=3
     # Sin `pgrep` porque la imagen php:-fpm no lo trae (viene de procps, que no
     # está en la imagen oficial): un healthcheck con una utilidad ausente
     # devuelve «command not found», que para Docker cuenta como fallo y
