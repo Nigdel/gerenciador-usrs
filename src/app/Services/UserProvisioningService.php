@@ -56,6 +56,15 @@ class UserProvisioningService
     {
         $datosResueltos = $this->resolverDatosDesdeAdagio($payload);
 
+        // El alta por ATS (ingreso del .zip) no trae password_general y
+        // subsistemas como EntraId necesitan la contraseña en claro en el
+        // payload del job. Se genera una sola vez aquí: queda persistida
+        // (hasheada) en el gestor y viaja a todos los subsistemas. Si el
+        // payload ya la trae, se respeta.
+        if (blank($datosResueltos['password_general'] ?? null)) {
+            $datosResueltos['password_general'] = app(TemporaryPasswordGenerator::class)->generar();
+        }
+
         $gestorUser = DB::transaction(fn () => $this->guardarUsuarioLocal($datosResueltos));
 
         return [

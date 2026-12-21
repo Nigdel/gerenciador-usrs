@@ -21,6 +21,7 @@ use App\Models\UserSubsystemAccount;
 use App\Services\Ingresos\NullDestinoDocumentos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -76,6 +77,23 @@ class IngresoApiTest extends TestCase
         $files = Storage::disk('local')->allFiles();
         $this->assertCount(1, $files);
         $this->assertStringStartsWith('ingresos/ATS-1234/', $files[0]);
+    }
+
+    public function test_el_alta_por_ingreso_genera_y_propaga_password_general_al_payload(): void
+    {
+        $this->ingresarConBloque([['slug' => 'email', 'nome' => 'Email']])->assertStatus(202);
+
+        $ingreso = Ingreso::query()->where('candidatura_id', 'ATS-1234')->firstOrFail();
+        $operacion = $ingreso->provisioningOperation()->firstOrFail();
+
+        $password = $operacion->payload['password_general'] ?? null;
+        $this->assertNotEmpty($password);
+
+        $gestor = GestorUser::query()->where('cpf', '12345678909')->firstOrFail();
+        $this->assertTrue(
+            Hash::check($password, $gestor->password_general),
+            'La contraseña generada debe ser la misma que quedó persistida en el gestor.'
+        );
     }
 
     public function test_normaliza_operacao_entera_del_cartorial(): void
