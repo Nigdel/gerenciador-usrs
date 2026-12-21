@@ -29,7 +29,7 @@
         <form method="GET" action="{{ route('gestor-users.index') }}" class="mb-6 grid items-end gap-3 rounded-lg border border-[#d9e2dc] bg-[#f7faf8] p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_200px_200px_auto]" role="search">
             <div>
                 <label class="sr-only" for="filtro-q">Buscar usuários</label>
-                <input id="filtro-q" class="{{ $input }}" type="search" name="q" value="{{ $filtros['q'] ?? '' }}" placeholder="Nome, usuário, empresa ou CPF">
+                <input id="filtro-q" class="{{ $input }}" type="search" name="q" value="{{ $filtros['q'] ?? '' }}" placeholder="Nome, usuário, empresa, CPF ou e-mail">
             </div>
             <div>
                 <label class="sr-only" for="filtro-estado">Status</label>
@@ -76,6 +76,7 @@
                             <th scope="col" class="px-4 py-3.5 font-bold">Nome</th>
                             <th scope="col" class="px-4 py-3.5 font-bold">CPF</th>
                             <th scope="col" class="px-4 py-3.5 font-bold">Empresa</th>
+                            <th scope="col" class="px-4 py-3.5 font-bold">E-mail corporativo</th>
                             <th scope="col" class="px-4 py-3.5 font-bold">Status</th>
                             <th scope="col" class="px-4 py-3.5 text-center font-bold">Contas</th>
                             <th scope="col" class="px-4 py-3.5 font-bold"><span class="sr-only">Ações</span></th>
@@ -89,6 +90,7 @@
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-3.5 font-mono text-[#17211b]">{{ $gestorUser->cpf }}</td>
                                 <td class="px-4 py-3.5 text-[#17211b]">{{ $gestorUser->empresa }}</td>
+                                <td class="px-4 py-3.5 text-[#17211b]">{{ $gestorUser->email_corporativo ?: '—' }}</td>
                                 <td class="px-4 py-3.5">
                                     @if ($gestorUser->estaDadoDeBaja())
                                         <span class="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-700" title="Desligado">

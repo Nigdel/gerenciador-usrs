@@ -114,6 +114,7 @@ class ProcessIngresoGlpiTicket implements ShouldQueue
         $cpf = $gestorUser?->cpf ?? '-';
         $empresa = $gestorUser?->empresa ?? '-';
         $emailPersonal = $gestorUser?->email_personal ?? '-';
+        $emailCorporativo = $gestorUser?->email_corporativo ?? '-';
         $telefonoPersonal = $gestorUser?->telefono_personal ?? '-';
 
         $contenido = '<h2>Dados de Identificação</h2>'
@@ -121,7 +122,8 @@ class ProcessIngresoGlpiTicket implements ShouldQueue
             .'1) Candidatura: '.e((string) $candidaturaId).'<br>'
             .'2) Empresa: '.e((string) $empresa).'<br>'
             .'3) CPF: '.e((string) $cpf).'<br>'
-            .'4) Nome e sobrenome: '.e((string) $nombreCompleto)
+            .'4) Nome e sobrenome: '.e((string) $nombreCompleto).'<br>'
+            .'5) E-mail corporativo: '.e((string) $emailCorporativo)
             .'</p>'
             .'<h2>Dados de contato</h2>'
             .'<p>'

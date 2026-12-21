@@ -140,6 +140,7 @@ class GestorUserController extends Controller
                 'cpf' => $user['cpf'] ?? $cpf,
                 'nombre_completo' => $user['nombre_completo'] ?? null,
                 'email_personal' => $user['email_personal'] ?? null,
+                'email_corporativo' => $user['email_corporativo'] ?? $user['email_personal'] ?? null,
                 'usuario' => $user['usuario'] ?? null,
             ], static fn ($value) => $value !== null && $value !== ''),
         ]);

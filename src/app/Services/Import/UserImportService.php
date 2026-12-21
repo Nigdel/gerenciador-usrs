@@ -406,6 +406,7 @@ class UserImportService
         return [
             'nombre_completo' => $datos['nombre_completo'] ?? $datos['nome'] ?? null,
             'email_personal' => $datos['email_personal'] ?? $datos['email'] ?? null,
+            'email_corporativo' => $datos['email_corporativo'] ?? null,
             'usuario' => $datos['usuario'] ?? null,
             'external_account_id_adagio' => $datos['external_account_id'] ?? $datos['externalAccountId'] ?? null,
         ];
@@ -416,13 +417,14 @@ class UserImportService
      * (fuente de existencia).
      *
      * @param  array{nombre_completo: ?string, email_personal: ?string, usuario: ?string, external_account_id_adagio: ?string}  $datosAdagio
-     * @return array{nombre_completo: string, email_personal: ?string, usuario: string, cpf: string, external_account_id_adagio: ?string}
+     * @return array{nombre_completo: string, email_personal: ?string, email_corporativo: ?string, usuario: string, cpf: string, external_account_id_adagio: ?string}
      */
     private function resolverDatos(RemoteAccount $cuentaGlpi, array $datosAdagio, string $cpf, bool $cpfRescatado, IndicesImportacion $indices): array
     {
         return [
             'nombre_completo' => trim((string) ($datosAdagio['nombre_completo'] ?? $cuentaGlpi->nombreCompleto ?? '')),
             'email_personal' => $datosAdagio['email_personal'] ?? $cuentaGlpi->email,
+            'email_corporativo' => $datosAdagio['email_corporativo'] ?? null,
             'usuario' => (string) ($datosAdagio['usuario'] ?? $cuentaGlpi->login ?? ''),
             'cpf' => $cpf,
             'external_account_id_adagio' => $datosAdagio['external_account_id_adagio'] ?? $datosAdagio['external_account_id'] ?? null,
@@ -546,6 +548,7 @@ class UserImportService
                 'cpf' => $datos['cpf'],
                 'usuario' => $datos['usuario'],
                 'email_personal' => $datos['email_personal'],
+                'email_corporativo' => $datos['email_corporativo'] ?? null,
                 'nombre_completo' => $datos['nombre_completo'],
                 'estado' => GestorUserStatus::Activo->value,
             ]);
@@ -561,6 +564,7 @@ class UserImportService
                 $existente->fill([
                     'nombre_completo' => $datos['nombre_completo'],
                     'email_personal' => $datos['email_personal'],
+                    'email_corporativo' => $datos['email_corporativo'] ?? $existente->email_corporativo,
                     'usuario' => $datos['usuario'],
                     'empresa' => $datos['empresa'],
                     'estado' => GestorUserStatus::Activo->value,
@@ -575,6 +579,7 @@ class UserImportService
                 'cpf' => $datos['cpf'],
                 'nombre_completo' => $datos['nombre_completo'],
                 'email_personal' => $datos['email_personal'],
+                'email_corporativo' => $datos['email_corporativo'] ?? null,
                 'usuario' => $datos['usuario'],
                 // La general se genera y queda hasheada por el hook saving()
                 // del modelo (igual que en el provisioning local).

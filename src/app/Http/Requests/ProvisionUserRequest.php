@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\ApiAbility;
 use App\Rules\Cpf;
+use App\Rules\DominioCorporativoPermitido;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,6 +28,10 @@ class ProvisionUserRequest extends FormRequest
         if (is_string($this->cpf)) {
             $this->merge(['cpf' => preg_replace('/\D/', '', $this->cpf)]);
         }
+
+        if (is_string($this->email_corporativo)) {
+            $this->merge(['email_corporativo' => mb_strtolower(trim($this->email_corporativo))]);
+        }
     }
 
     public function rules(): array
@@ -38,6 +43,7 @@ class ProvisionUserRequest extends FormRequest
             'telefono_personal' => ['sometimes', 'nullable', 'string', 'max:30'],
             'telefono_trabajo' => ['sometimes', 'nullable', 'string', 'max:30'],
             'email_personal' => ['sometimes', 'nullable', 'email', 'max:255'],
+            'email_corporativo' => ['sometimes', 'nullable', 'email', 'max:255', new DominioCorporativoPermitido, Rule::unique('gestor_users', 'email_corporativo')],
             'direccion_particular' => ['sometimes', 'nullable', 'string', 'max:255'],
             'empresa' => ['sometimes', 'required', 'string', 'max:255'],
             'usuario' => ['sometimes', 'nullable', 'string', 'max:255'],

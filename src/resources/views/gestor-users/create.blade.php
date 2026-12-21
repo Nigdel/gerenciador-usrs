@@ -51,9 +51,15 @@
                     @error('usuario')<small class="{{ $err }}">{{ $message }}</small>@enderror
                 </div>
                 <div class="">
-                    <label class="{{ $label }}" for="email_personal">E-mail</label>
+                    <label class="{{ $label }}" for="email_personal">E-mail pessoal</label>
                     <input id="email_personal" name="email_personal" type="email" maxlength="255" class="{{ $input }}" value="{{ old('email_personal') }}">
                     @error('email_personal')<small class="{{ $err }}">{{ $message }}</small>@enderror
+                </div>
+                <div class="">
+                    <label class="{{ $label }}" for="email_corporativo">E-mail corporativo</label>
+                    <input id="email_corporativo" name="email_corporativo" type="email" maxlength="255" class="{{ $input }}" value="{{ old('email_corporativo') }}">
+                    <small class="{{ $hint }}">Usado para criar as contas e acessos nos subsistemas. Se ficar vazio, o sistema determina a partir do usuário.</small>
+                    @error('email_corporativo')<small class="{{ $err }}">{{ $message }}</small>@enderror
                 </div>
                 <div class="">
                     <label class="{{ $label }}" for="empresa">Empresa <span aria-hidden="true" class="text-red-500">*</span></label>
@@ -151,6 +157,7 @@
                 cpf: cpfInput,
                 nombre_completo: document.getElementById('nombre_completo'),
                 email_personal: document.getElementById('email_personal'),
+                email_corporativo: document.getElementById('email_corporativo'),
                 usuario: document.getElementById('usuario'),
                 empresa: document.getElementById('empresa'),
             };
@@ -170,6 +177,7 @@
                 // Limpiar todos los campos cuando cambia el CPF
                 fields.nombre_completo.value = '';
                 fields.email_personal.value = '';
+                fields.email_corporativo.value = '';
                 fields.usuario.value = '';
                 fields.empresa.value = '';
                 // Resetear mensaje de Adagio
@@ -315,7 +323,7 @@
                     });
 
                     // Determinar la empresa según el email
-                    const email = result.user.email_personal || result.user.usuario;
+                    const email = result.user.email_corporativo || result.user.email_personal || result.user.usuario;
                     const empresa = determinarEmpresaPorEmail(email);
                     if (empresa && fields.empresa) {
                         fields.empresa.value = empresa;

@@ -38,6 +38,7 @@
                     'cpf' => ['CPF', 'text'],
                     'usuario' => ['Usuário', 'text'],
                     'email_personal' => ['E-mail pessoal', 'email'],
+                    'email_corporativo' => ['E-mail corporativo', 'email'],
                     'empresa' => ['Empresa', 'text'],
                     'telefono_personal' => ['Telefone pessoal', 'tel'],
                     'telefono_trabajo' => ['Telefone corporativo', 'tel'],
@@ -46,6 +47,7 @@
                     <div class="{{ $field === 'nombre_completo' || $field === 'direccion_particular' ? 'sm:col-span-2' : '' }}">
                         <label class="{{ $label }}" for="{{ $field }}">{{ $labelName }} @if (in_array($field, ['nombre_completo', 'cpf', 'empresa'], true))<span aria-hidden="true" class="text-red-500">*</span>@endif</label>
                         <input id="{{ $field }}" name="{{ $field }}" type="{{ $type }}" maxlength="255" class="{{ $input }}" value="{{ old($field, $gestorUser->{$field}) }}" @required(in_array($field, ['nombre_completo', 'cpf', 'empresa'], true))>
+                        @if ($field === 'email_corporativo')<small class="{{ $hint }}">Usado para criar as contas e acessos nos subsistemas.</small>@endif
                         @error($field)<small class="{{ $err }}">{{ $message }}</small>@enderror
                     </div>
                 @endforeach

@@ -18,7 +18,7 @@ class IngresoResource extends JsonResource
     {
         /** @var Ingreso $ingreso */
         $ingreso = $this->resource;
-        $ingreso->loadMissing(['provisioningOperation', 'provisioningOperation.cuentas']);
+        $ingreso->loadMissing(['provisioningOperation', 'provisioningOperation.cuentas', 'gestorUser']);
 
         return [
             'uuid' => $ingreso->uuid,
@@ -26,6 +26,7 @@ class IngresoResource extends JsonResource
             'gestor_user_id' => $ingreso->gestor_user_id,
             'operacion_id' => $ingreso->provisioningOperation?->uuid,
             'glpi_ticket_id' => $ingreso->glpi_ticket_id,
+            'email_corporativo' => $ingreso->gestorUser?->email_corporativo,
             'estado' => $ingreso->estado->value,
             'estado_ticket' => $ingreso->estado->value,
             'error' => $ingreso->error,

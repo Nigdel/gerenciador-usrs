@@ -95,8 +95,11 @@ class ImportEntraIDFromCSV extends Command
             $email = $upn;
             $username = preg_replace('/@klios\.com\.br$/', '', $upn);
 
-            // Solo importa si ya tiene gestor user, sino no (según requisito)
-            $gestor = GestorUser::where('email_personal', $email)->first();
+            // Solo importa si ya tiene gestor user, sino no (según requisito).
+            // El UPN es corporativo: se busca primero por ahí y solo
+            // después por el pessoal (cuentas heredadas).
+            $gestor = GestorUser::where('email_corporativo', $email)->first()
+                ?? GestorUser::where('email_personal', $email)->first();
             if (! $gestor) {
                 $omitidos++;
                 $this->warn("Omitido (sem gestor): {$email}");

@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\GestorUser;
 use App\Rules\Cpf;
+use App\Rules\DominioCorporativoPermitido;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,6 +28,10 @@ class GestorUserRequest extends FormRequest
         if (is_string($this->cpf)) {
             $this->merge(['cpf' => preg_replace('/\D/', '', $this->cpf)]);
         }
+
+        if (is_string($this->email_corporativo)) {
+            $this->merge(['email_corporativo' => mb_strtolower(trim($this->email_corporativo))]);
+        }
     }
 
     public function rules(): array
@@ -47,6 +52,10 @@ class GestorUserRequest extends FormRequest
             'telefono_personal' => ['nullable', 'string', 'max:30'],
             'telefono_trabajo' => ['nullable', 'string', 'max:30'],
             'email_personal' => ['nullable', 'email', 'max:255'],
+            'email_corporativo' => [
+                'nullable', 'email', 'max:255', new DominioCorporativoPermitido,
+                Rule::unique('gestor_users', 'email_corporativo')->ignore($gestorUserId),
+            ],
             'direccion_particular' => ['nullable', 'string', 'max:255'],
             // La columna es UNIQUE en base de datos pero no estaba validada: editar a un
             // usuario duplicado reventaba con un QueryException en vez de volver al
@@ -78,6 +87,7 @@ class GestorUserRequest extends FormRequest
             'telefono_personal' => 'telefone pessoal',
             'telefono_trabajo' => 'telefone corporativo',
             'email_personal' => 'e-mail pessoal',
+            'email_corporativo' => 'e-mail corporativo',
             'direccion_particular' => 'endereço particular',
             'usuario' => 'usuário',
             'empresa' => 'empresa',
