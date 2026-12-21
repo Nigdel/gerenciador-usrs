@@ -7,6 +7,7 @@ use App\Contracts\UsernameAvailabilityInterface;
 use App\DTO\SubsystemOperationResult;
 use App\Models\Subsystem;
 use App\Models\UserSubsystemAccount;
+use App\Support\EmpresasGrupo;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -1159,9 +1160,22 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
     // -----------------------------------------------------------------
     // Determina la caja de entrada de la cuenta (Inbox_id) según empresa
     // -----------------------------------------------------------------
+    /**
+     * Clave de empresa para los mapas de configuración (accounts/inboxes).
+     * El ingreso del ATS trae el nombre legal completo de la sociedad
+     * ('FEDERAL SOLUÇÕES TÉCNICAS LTDA'), pero la configuración se indexa
+     * por entidad ('federal'/'klios'): se resuelve con el catálogo del
+     * grupo y solo si no corresponde a ninguna se usa el slug tal cual.
+     */
+    private function claveEmpresa(?string $empresa): string
+    {
+        return EmpresasGrupo::entidadPorNombre((string) $empresa)
+            ?? strtolower(trim((string) $empresa));
+    }
+
     private function resolverInboxId(Subsystem $subsystem, ?string $empresa): int|string
     {
-        $clave = strtolower((string) $empresa);
+        $clave = $this->claveEmpresa($empresa);
         $inboxes = $subsystem->api_config['inboxes'] ?? [];
 
         if (! isset($inboxes[$clave])) {
@@ -1177,7 +1191,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
 
     private function resolverAccountId(Subsystem $subsystem, ?string $empresa): int|string
     {
-        $clave = strtolower((string) $empresa);
+        $clave = $this->claveEmpresa($empresa);
         $accounts = $this->mapaCuentas($subsystem);
 
         if (! isset($accounts[$clave])) {

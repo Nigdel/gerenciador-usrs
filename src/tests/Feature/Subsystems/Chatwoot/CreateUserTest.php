@@ -256,6 +256,35 @@ class CreateUserTest extends TestCase
         $this->assertSame('Chatwoot recusou a criação do agente', $result->mensaje);
     }
 
+    public function test_chatwoot_resuelve_la_cuenta_federal_desde_el_nombre_legal_del_ingreso(): void
+    {
+        $subsystem = Subsystem::create([
+            'nombre' => 'Chatwoot',
+            'slug' => 'chatwoot',
+            'api_url' => 'https://chatwoot.test',
+            'api_config' => ['accounts' => ['klios' => 77, 'federal' => 78], 'inboxes' => ['klios' => 16, 'federal' => 17]],
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://chatwoot.test/api/v1/accounts/78/agents' => Http::response(['id' => 42]),
+            'https://chatwoot.test/api/v1/accounts/78/inbox_members' => Http::response(['payload' => ['success' => true]]),
+        ]);
+
+        // Así llega la empresa en el ZIP del ATS: nombre legal completo.
+        $result = app(ChatwootService::class)->createUser([
+            'nombre_completo' => 'Ana Silva',
+            'usuario' => 'ana.silva',
+            'email_personal' => 'ana@example.test',
+            'email_corporativo' => 'ana.silva@federalst.com.br',
+            'empresa' => 'FEDERAL SOLUÇÕES TÉCNICAS LTDA',
+        ], $subsystem);
+
+        $this->assertTrue($result->success, $result->mensaje ?? '');
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && str_ends_with($request->url(), '/api/v1/accounts/78/agents')
+            && $request['email'] === 'ana.silva@federalst.com.br');
+    }
+
     public function test_chatwoot_without_corporate_email_fails_even_with_personal_email(): void
     {
         $subsystem = Subsystem::create([

@@ -7,6 +7,7 @@ use App\Contracts\UsernameAvailabilityInterface;
 use App\DTO\SubsystemOperationResult;
 use App\Models\Subsystem;
 use App\Models\UserSubsystemAccount;
+use App\Support\EmpresasGrupo;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
@@ -151,7 +152,12 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
 
     private function normalizarEmpresa(?string $empresa): string
     {
-        return strtolower(trim((string) $empresa));
+        // El ingreso del ATS trae el nombre legal completo de la sociedad;
+        // la configuración por empresa se indexa por entidad
+        // ('federal'/'klios'), así que se resuelve con el catálogo del
+        // grupo antes de comparar. Sin correspondencia, slug tal cual.
+        return EmpresasGrupo::entidadPorNombre((string) $empresa)
+            ?? strtolower(trim((string) $empresa));
     }
 
     private function mapaCuentas(Subsystem $subsystem): array

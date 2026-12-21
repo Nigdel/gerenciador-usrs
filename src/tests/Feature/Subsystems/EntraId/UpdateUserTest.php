@@ -63,6 +63,26 @@ class UpdateUserTest extends SubsystemTestCase
             && ($request['mail'] ?? null) === 'ana@empresa.com.br');
     }
 
+    public function test_resuelve_la_configuracion_federal_desde_el_nombre_legal_del_ingreso(): void
+    {
+        $account = $this->makeAccount('entraid', [
+            'accounts' => [
+                'klios' => ['tenant_id' => 'tenant-klios', 'client_id' => 'c', 'client_secret' => 's'],
+                'federal' => ['tenant_id' => 'tenant-federal', 'client_id' => 'c', 'client_secret' => 's'],
+            ],
+        ], company: 'FEDERAL SOLUÇÕES TÉCNICAS LTDA', apiUrl: 'https://graph.test');
+        $this->fakes();
+
+        $result = $this->entra()->updateUser($account, [
+            'nombre_completo' => 'Ana Silva',
+            'email_corporativo' => 'ana.silva@federalst.com.br',
+        ]);
+
+        $this->assertTrue($result->success, $result->mensaje ?? '');
+        Http::assertSent(fn ($request) => $request->method() === 'PATCH'
+            && ($request['mail'] ?? null) === 'ana.silva@federalst.com.br');
+    }
+
     public function test_el_upn_y_el_mail_nickname_no_se_tocan(): void
     {
         $account = $this->cuenta();
