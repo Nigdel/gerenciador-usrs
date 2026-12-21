@@ -340,7 +340,9 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         }
 
         $dominio = $this->dominio($subsystem, $userData['empresa'] ?? null, $userData['entidad'] ?? null);
-        $email = $dominio ? $userData['usuario'].'@'.$dominio : ($userData['email_personal'] ?? null);
+        $email = filled($userData['email_corporativo'] ?? null)
+            ? mb_strtolower(trim((string) $userData['email_corporativo']))
+            : ($dominio ? $userData['usuario'].'@'.$dominio : ($userData['email_personal'] ?? null));
 
         if (! $email) {
             return SubsystemOperationResult::fail(
@@ -967,6 +969,10 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
 
         return [
             'nombre_completo' => $usuario['nome'] ?? null,
+            // El email del propietario ES su credencial corporativa. Se
+            // expone como email_corporativo además de la clave histórica
+            // email_personal, que el lookup externo sigue devolviendo.
+            'email_corporativo' => $usuario['email'] ?? null,
             'email_personal' => $usuario['email'] ?? null,
             'cpf' => $usuario['documento'] ?? $cpfOriginal,
             // Adagio no tiene un campo "login" separado: el email ES la

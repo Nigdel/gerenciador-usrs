@@ -11,6 +11,7 @@ use App\Exceptions\ProvisioningException;
 use App\Models\GestorUser;
 use App\Models\Subsystem;
 use App\Models\UserSubsystemAccount;
+use App\Support\DominioCorporativo;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -85,11 +86,16 @@ class UserProvisioningService
 
         if ($encontradoEnAdagio) {
             // El usuario já existe en Adagio: se reutilizan sus datos como fuente de verdad.
+            // Ojo: el email del propietario de Adagio es su corporativo, no
+            // el pessoal — ya no sobrescribe el email_personal del payload.
+            $usuario = $encontradoEnAdagio['usuario'] ?? $this->proponerUsuario($payload)['usuario'];
+
             return array_merge($payload, [
                 'nombre_completo' => $encontradoEnAdagio['nombre_completo'] ?? $payload['nombre_completo'],
-                'email_personal' => $encontradoEnAdagio['email_personal'] ?? ($payload['email_personal'] ?? null),
+                'email_personal' => $payload['email_personal'] ?? null,
+                'email_corporativo' => $this->determinarEmailCorporativo($payload, $encontradoEnAdagio, $usuario),
                 'cpf' => $encontradoEnAdagio['cpf'] ?? $cpf,
-                'usuario' => $encontradoEnAdagio['usuario'] ?? $this->proponerUsuario($payload),
+                'usuario' => $usuario,
             ]);
         }
 
@@ -99,12 +105,53 @@ class UserProvisioningService
         }
 
         $propuesta = $this->proponerUsuario($payload);
+        $usuario = $payload['usuario'] ?? $propuesta['usuario'];
 
         return array_merge($payload, [
             'cpf' => $cpf,
-            'usuario' => $payload['usuario'] ?? $propuesta['usuario'],
+            'usuario' => $usuario,
+            'email_corporativo' => $this->determinarEmailCorporativo($payload, null, $usuario),
             'login_no_verificado' => $propuesta['mensaje'],
         ]);
+    }
+
+    /**
+     * Determina el email corporativo con la misma regla que ya aplicaba
+     * Adagio al crear la cuenta (usuario@dominio), sin duplicarla: el
+     * email del propietario cuando ya existe en Adagio manda; si no, el
+     * manual del payload (formulario/API ya validados); si no, se deriva.
+     * El dominio derivado solo se acepta si está en la lista permitida.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>|null  $encontradoEnAdagio
+     */
+    private function determinarEmailCorporativo(array $payload, ?array $encontradoEnAdagio, string $usuario): ?string
+    {
+        $existente = trim((string) ($encontradoEnAdagio['email_corporativo'] ?? $encontradoEnAdagio['email_personal'] ?? ''));
+        if ($existente !== '') {
+            return mb_strtolower($existente);
+        }
+
+        $manual = trim((string) ($payload['email_corporativo'] ?? ''));
+        if ($manual !== '') {
+            return mb_strtolower($manual);
+        }
+
+        $entidad = data_get($payload, 'subsystem_config.adagio.entidad');
+        $dominio = DominioCorporativo::para($payload['empresa'] ?? null, is_string($entidad) ? $entidad : null);
+
+        if ($dominio === null) {
+            $identidad = Subsystem::query()
+                ->where('slug', config('subsystems.proveedor_identidad_slug', 'adagio'))
+                ->first();
+            $dominio = trim((string) ($identidad?->api_config['dominio'] ?? '')) ?: null;
+        }
+
+        if ($dominio === null || ! in_array($dominio, config('gestor.dominios_corporativos_permitidos', []), true)) {
+            return null;
+        }
+
+        return mb_strtolower(trim($usuario).'@'.$dominio);
     }
 
     /**
@@ -129,6 +176,13 @@ class UserProvisioningService
             throw new ProvisioningException('Não é possível provisionar uma conta para um gestor que não está ativo.');
         }
 
+        // Si la determinación no produjo valor (dominio fuera de la lista),
+        // un corporativo ya persistido no se borra en silencio.
+        $corporativo = $datos['email_corporativo'] ?? null;
+        if (blank($corporativo) && filled($existente?->email_corporativo)) {
+            $corporativo = $existente->email_corporativo;
+        }
+
         return GestorUser::updateOrCreate(
             ['cpf' => $datos['cpf']],
             [
@@ -137,6 +191,7 @@ class UserProvisioningService
                 'telefono_personal' => $datos['telefono_personal'] ?? null,
                 'telefono_trabajo' => $datos['telefono_trabajo'] ?? null,
                 'email_personal' => $datos['email_personal'] ?? null,
+                'email_corporativo' => $corporativo,
                 'direccion_particular' => $datos['direccion_particular'] ?? null,
                 'usuario' => $datos['usuario'],
                 'empresa' => $datos['empresa'] ?? null,
@@ -170,6 +225,12 @@ class UserProvisioningService
     public function crearEnSubsistema(GestorUser $gestorUser, Subsystem $subsystem, array $datos, array $subsystemConfig = []): array
     {
         $datosParaSubsistema = $this->mergeSubsystemConfig($datos, $subsystem, $subsystemConfig);
+
+        // El snapshot de la operación manda sobre la fila al despacharse,
+        // pero el corporativo puede haberse corregido después: manda el
+        // valor actual del gestor por el único punto de acceso. El del
+        // snapshot solo cubre operaciones descritas antes de la columna.
+        $datosParaSubsistema['email_corporativo'] = $gestorUser->emailParaContas() ?? ($datos['email_corporativo'] ?? null);
         $servicio = $this->registry->resolve($subsystem->slug);
         $resultado = $servicio->createUser($datosParaSubsistema, $subsystem);
 
