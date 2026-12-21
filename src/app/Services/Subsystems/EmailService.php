@@ -29,7 +29,15 @@ class EmailService extends BaseSubsystemService implements SubsystemConnectionIn
 
     public function createUser(array $userData, Subsystem $subsystem): SubsystemOperationResult
     {
-        $direccion = $userData['usuario'].'@'.$this->dominio($subsystem, $userData['empresa'] ?? null);
+        // La casilla se crea en la dirección corporativa ya determinada:
+        // es la misma identidad que usan los demás subsistemas. El helper
+        // dominio() sigue solo para loginEnUso() (comprobar disponibilidad
+        // por login antes de que exista corporativo).
+        $direccion = $this->emailCorporativo($userData);
+
+        if ($direccion === null) {
+            return SubsystemOperationResult::fail(self::EMAIL_CORPORATIVO_NAO_DEFINIDO);
+        }
 
         $response = $this->http($subsystem)->post('/mailboxes', [
             'address' => $direccion,

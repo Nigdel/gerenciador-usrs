@@ -242,6 +242,12 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
             return SubsystemOperationResult::fail('Faltam dados obrigatórios: usuario e nombre_completo');
         }
 
+        $emailCorporativo = $this->emailCorporativo($userData);
+
+        if ($emailCorporativo === null) {
+            return SubsystemOperationResult::fail(self::EMAIL_CORPORATIVO_NAO_DEFINIDO);
+        }
+
         if (strlen($samAccountName) > 20) {
             return SubsystemOperationResult::fail(
                 "sAMAccountName '{$samAccountName}' excede o máximo de 20 caracteres do Active Directory"
@@ -278,9 +284,7 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
                 'userAccountControl' => (string) self::UAC_DISABLED_ACCOUNT,
             ];
 
-            if (! empty($userData['email_personal'])) {
-                $entry['mail'] = $userData['email_personal'];
-            }
+            $entry['mail'] = $emailCorporativo;
 
             if (! empty($userData['cpf'])) {
                 $entry['employeeNumber'] = $this->limpiarDocumento($userData['cpf']);
@@ -480,8 +484,8 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
                 'sn' => $partes[1] ?? $partes[0],
             ];
 
-            if (! blank($userData['email_personal'] ?? null)) {
-                $entry['mail'] = $userData['email_personal'];
+            if ($this->emailCorporativo($userData) !== null) {
+                $entry['mail'] = $this->emailCorporativo($userData);
             }
 
             if (! @ldap_mod_replace($ldap, $userDn, $entry)) {

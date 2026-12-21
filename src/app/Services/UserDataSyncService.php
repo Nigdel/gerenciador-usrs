@@ -44,7 +44,6 @@ class UserDataSyncService
      */
     private const CAMPOS_SINCRONIZABLES = [
         'nombre_completo',
-        'email_personal',
         'telefono_personal',
         'telefono_trabajo',
         'direccion_particular',
@@ -118,6 +117,11 @@ class UserDataSyncService
     private function datosASincronizar(GestorUser $gestorUser): array
     {
         $datos = $gestorUser->only(self::CAMPOS_SINCRONIZABLES);
+
+        // El email que sale a los subsistemas es el corporativo (único
+        // punto de acceso), no el pessoal: las cuentas se identifican por
+        // la dirección corporativa desde la creación.
+        $datos['email_corporativo'] = $gestorUser->emailParaContas();
 
         // Se pasan los atributos sin valor como null en vez de omitirlos, para
         // que un driver pueda distinguir "lo dejé como estaba" de "no me han

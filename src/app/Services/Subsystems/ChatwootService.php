@@ -76,6 +76,10 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         $inboxIds = $this->resolverInboxIdsDeAlta($userData, $subsystem); // falla rápido, antes de crear nada
         $email = $this->emailDeAgente($userData, $subsystem);
 
+        if ($email === null) {
+            return SubsystemOperationResult::fail(self::EMAIL_CORPORATIVO_NAO_DEFINIDO);
+        }
+
         $payload = [
             'name' => $userData['nombre_completo'],
             'email' => $email,
@@ -369,8 +373,8 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
 
         $payload = ['name' => $userData['nombre_completo']];
 
-        if (! blank($userData['email_personal'] ?? null)) {
-            $payload['email'] = $userData['email_personal'];
+        if ($this->emailCorporativo($userData) !== null) {
+            $payload['email'] = $this->emailCorporativo($userData);
         }
 
         $response = $this->http($account->subsystem)->patch(
@@ -537,22 +541,21 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
         }
 
         return array_values(array_filter([
+            $usuario->email_corporativo,
             $usuario->email_personal,
             $this->emailPorDefecto((string) $usuario->usuario, $usuario->empresa, $account->subsystem),
         ], static fn ($email) => ! blank($email)));
     }
 
     /**
-     * Email que se usa al crear el agente: el personal del gestor si lo tiene
-     * y, si no, el construido por defecto.
+     * Email que se usa al crear el agente: el corporativo ya determinado
+     * por el orquestador. Sin corporativo no se crea el agente (null y el
+     * llamador responde el error claro); ya no se recurre al pessoal ni
+     * al endereço construído por defeito como identidade do agente.
      */
-    private function emailDeAgente(array $userData, Subsystem $subsystem): string
+    private function emailDeAgente(array $userData, Subsystem $subsystem): ?string
     {
-        if (! blank($userData['email_personal'] ?? null)) {
-            return (string) $userData['email_personal'];
-        }
-
-        return $this->emailPorDefecto((string) ($userData['usuario'] ?? ''), $userData['empresa'] ?? null, $subsystem);
+        return $this->emailCorporativo($userData);
     }
 
     /**

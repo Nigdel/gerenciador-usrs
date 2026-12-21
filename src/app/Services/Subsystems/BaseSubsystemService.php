@@ -17,6 +17,24 @@ use Illuminate\Support\Facades\Log;
  */
 abstract class BaseSubsystemService implements SubsystemServiceInterface
 {
+    /** Mensaje único cuando un subsistema dependiente no tiene corporativo. */
+    protected const EMAIL_CORPORATIVO_NAO_DEFINIDO = 'E-mail corporativo não definido.';
+
+    /**
+     * Email corporativo del payload ya resuelto por el orquestador
+     * (GestorUser::emailParaContas()). Null si no está determinado: el
+     * driver dependiente falla con EMAIL_CORPORATIVO_NAO_DEFINIDO y nunca
+     * recurre en silencio al email pessoal.
+     *
+     * @param  array<string, mixed>  $userData
+     */
+    protected function emailCorporativo(array $userData): ?string
+    {
+        $corporativo = mb_strtolower(trim((string) ($userData['email_corporativo'] ?? '')));
+
+        return $corporativo !== '' ? $corporativo : null;
+    }
+
     protected function http(Subsystem $subsystem): PendingRequest
     {
         $config = $subsystem->api_config ?? [];

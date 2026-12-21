@@ -654,8 +654,8 @@ class EntraIdService extends BaseSubsystemService implements SubsystemConnection
     {
         $payload = ['displayName' => $userData['nombre_completo']];
 
-        if (! blank($userData['email_personal'] ?? null)) {
-            $payload['mail'] = $userData['email_personal'];
+        if ($this->emailCorporativo($userData) !== null) {
+            $payload['mail'] = $this->emailCorporativo($userData);
         }
 
         $response = $this->http($account->subsystem, $account->user->empresa ?? null)

@@ -88,6 +88,12 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
 
     public function createUser(array $userData, Subsystem $subsystem): SubsystemOperationResult
     {
+        $emailCorporativo = $this->emailCorporativo($userData);
+
+        if ($emailCorporativo === null) {
+            return SubsystemOperationResult::fail(self::EMAIL_CORPORATIVO_NAO_DEFINIDO);
+        }
+
         // Idempotente: si já existe un login igual en GLPI, se reutiliza en vez de duplicar.
         $existente = $this->http($subsystem)->get('/search/User', [
             'criteria[0][field]' => 1,
@@ -127,7 +133,7 @@ class GlpiService extends BaseSubsystemService implements SubsystemConnectionInt
             'input' => [
                 'name' => $userData['usuario'],
                 'realname' => $userData['nombre_completo'],
-                '_useremails' => [$userData['email_personal'] ?? null],
+                '_useremails' => [$emailCorporativo],
                 'mobile' => $userData['telefono_personal'] ?? null,
                 'phone' => $userData['telefono_trabajo'] ?? null,
                 'password' => $userData['password_general'] ?? null,

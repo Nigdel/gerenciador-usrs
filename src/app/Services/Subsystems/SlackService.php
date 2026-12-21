@@ -37,16 +37,22 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
 
     public function createUser(array $userData, Subsystem $subsystem): SubsystemOperationResult
     {
+        $emailCorporativo = $this->emailCorporativo($userData);
+
+        if ($emailCorporativo === null) {
+            return SubsystemOperationResult::fail(self::EMAIL_CORPORATIVO_NAO_DEFINIDO);
+        }
+
         if (empty($subsystem->api_config['scim_habilitado'])) {
             return SubsystemOperationResult::ok(
-                credencialUsuario: $userData['email_personal'] ?? $userData['usuario'],
+                credencialUsuario: $emailCorporativo,
                 estado: 'activo',
                 mensaje: 'Convite registrado manualmente: o Slack requer SCIM/Enterprise para convidar via API',
             );
         }
 
         $response = $this->http($subsystem)->post('/scim/v1/Users', [
-            'userName' => $userData['email_personal'] ?? $userData['usuario'],
+            'userName' => $emailCorporativo,
             'name' => ['givenName' => $userData['nombre_completo']],
             'active' => true,
         ]);
@@ -56,7 +62,7 @@ class SlackService extends BaseSubsystemService implements SubsystemConnectionIn
         }
 
         return SubsystemOperationResult::ok(
-            credencialUsuario: $userData['email_personal'] ?? $userData['usuario'],
+            credencialUsuario: $emailCorporativo,
             externalAccountId: (string) $response->json('id'),
             estado: 'activo',
             raw: $response->json() ?? [],
