@@ -287,6 +287,35 @@ class ProvisioningOperationService
     }
 
     /**
+     * Retoma una operación ya terminada dejando pendientes solo lo que falló.
+     *
+     * Es el reintento que usa el reenvío de un ingreso del ATS: las cuentas
+     * en 'error' vuelven a 'pendiente' y despachar() encola únicamente las
+     * pendientes — las que ya salieron bien no se tocan. Si la operación
+     * sigue en curso no hay nada que retomar: sus jobs ya están en cola.
+     * Sin filas en error no se toca el estado de la cabecera.
+     */
+    public function retomar(ProvisioningOperation $operacion): void
+    {
+        if ($operacion->cuentas()->doesntExist() || ! $operacion->estaTerminada()) {
+            return;
+        }
+
+        $reactivadas = $operacion->cuentas()
+            ->where('estado', OperationAccountStatus::Error)
+            ->update([
+                'estado' => OperationAccountStatus::Pendiente,
+                'mensaje' => null,
+            ]);
+
+        if ($reactivadas === 0) {
+            return;
+        }
+
+        $this->despachar($operacion);
+    }
+
+    /**
      * Escribe el resultado de una cuenta y cierra la operación si ya no queda
      * ninguna pendiente.
      *

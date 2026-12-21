@@ -23,11 +23,13 @@ class Ingreso extends Model
         'estado',
         'error',
         'documentos',
+        'subsistemas',
     ];
 
     protected $casts = [
         'estado' => IngresoStatus::class,
         'documentos' => 'array',
+        'subsistemas' => 'array',
     ];
 
     protected static function booted(): void

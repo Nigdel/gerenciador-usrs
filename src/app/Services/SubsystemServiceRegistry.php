@@ -35,6 +35,25 @@ class SubsystemServiceRegistry
     }
 
     /**
+     * Si el slug tiene driver registrado. Es la única fuente para decidir
+     * si un slug recibido de fuera (p. ej. el bloque `subsistemas` del ZIP
+     * del ATS) corresponde a un subsistema conocido: nunca se construye una
+     * clase a partir del input.
+     */
+    public function soporta(string $slug): bool
+    {
+        return isset(config('subsystems.drivers', [])[$slug]);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function slugs(): array
+    {
+        return array_keys(config('subsystems.drivers', []));
+    }
+
+    /**
      * Localiza el subsistema marcado como proveedor de identidad
      * (es_proveedor_identidad = true en la tabla `subsystems`, ej. Adagio)
      * y devuelve su servicio ya resuelto. Fuente única de verdad: la BD,

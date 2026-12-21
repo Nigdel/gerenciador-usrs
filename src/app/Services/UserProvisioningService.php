@@ -151,7 +151,10 @@ class UserProvisioningService
     {
         $query = Subsystem::query()->activos();
 
-        if (! empty($slugs)) {
+        // Null (no informado) = todos los activos; una lista vacía explícita
+        // significa ninguno, que es lo que pide un ingreso del ATS con el
+        // bloque `subsistemas` vacío.
+        if ($slugs !== null) {
             $query->whereIn('slug', $slugs);
         }
 
