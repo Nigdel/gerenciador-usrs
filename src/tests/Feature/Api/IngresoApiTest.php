@@ -7,11 +7,14 @@ use App\Enums\ApiAbility;
 use App\Enums\CartorialDocumentoEstado;
 use App\Enums\GestorUserStatus;
 use App\Enums\IngresoStatus;
+use App\Enums\OperationAccountStatus;
 use App\Jobs\EnviarDocumentoCartorialJob;
 use App\Jobs\ProcessIngresoGlpiTicket;
+use App\Jobs\ProcessOperationAccount;
 use App\Models\CartorialDocumento;
 use App\Models\GestorUser;
 use App\Models\Ingreso;
+use App\Models\ProvisioningOperationAccount;
 use App\Models\Subsystem;
 use App\Models\User;
 use App\Models\UserSubsystemAccount;
@@ -22,6 +25,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -549,6 +553,257 @@ class IngresoApiTest extends TestCase
         $this->assertSame(IngresoStatus::TicketFallido, $ingreso->fresh()->estado);
     }
 
+    public function test_solo_se_crean_cuentas_en_los_subsistemas_pedidos_y_get_los_reporta(): void
+    {
+        $response = $this->ingresarConBloque([
+            ['slug' => 'glpi', 'nome' => 'Glpi'],
+            ['slug' => 'email', 'nome' => 'Email'],
+        ]);
+
+        $response->assertStatus(202)
+            ->assertJsonPath('subsistemas.0.slug', 'glpi')
+            ->assertJsonPath('subsistemas.0.estado', 'pendiente')
+            ->assertJsonPath('subsistemas.1.slug', 'email');
+
+        $ingreso = Ingreso::query()->where('candidatura_id', 'ATS-1234')->firstOrFail();
+        $this->assertEqualsCanonicalizing(
+            ['glpi', 'email'],
+            ProvisioningOperationAccount::query()
+                ->where('provisioning_operation_id', $ingreso->provisioning_operation_id)
+                ->orderBy('id')
+                ->pluck('subsistema')
+                ->all(),
+        );
+        Queue::assertPushed(ProcessOperationAccount::class, 2);
+
+        $this->getJson('/api/ingresos/'.$ingreso->uuid)
+            ->assertOk()
+            ->assertJsonStructure([
+                'uuid', 'candidatura_id', 'gestor_user_id', 'operacion_id',
+                'glpi_ticket_id', 'estado', 'estado_ticket', 'error',
+                'documentos', 'created_at', 'updated_at',
+                'subsistemas' => [['slug', 'estado', 'mensagem']],
+            ])
+            ->assertJsonPath('subsistemas.0.slug', 'glpi')
+            ->assertJsonPath('subsistemas.1.slug', 'email');
+    }
+
+    public function test_bloque_vacio_no_invoca_subsistemas_y_queda_registrado(): void
+    {
+        Log::spy();
+
+        $response = $this->ingresarConBloque([]);
+
+        $response->assertStatus(202)
+            ->assertJsonPath('subsistemas', []);
+
+        $ingreso = Ingreso::query()->where('candidatura_id', 'ATS-1234')->firstOrFail();
+        $this->assertSame([], $ingreso->subsistemas);
+        $this->assertSame(
+            0,
+            ProvisioningOperationAccount::query()
+                ->where('provisioning_operation_id', $ingreso->provisioning_operation_id)
+                ->count(),
+        );
+        Queue::assertNotPushed(ProcessOperationAccount::class);
+        Queue::assertPushed(ProcessIngresoGlpiTicket::class);
+        Log::shouldHaveReceived('info')
+            ->once()
+            ->with(
+                'Nenhum subsistema solicitado no ingresso.',
+                Mockery::on(fn ($contexto): bool => ($contexto['candidatura_id'] ?? null) === 'ATS-1234'),
+            );
+    }
+
+    public function test_slug_desconocido_se_ignora_con_warning_y_el_resto_se_procesa(): void
+    {
+        Log::spy();
+
+        $response = $this->ingresarConBloque([
+            ['slug' => 'desconhecido'],
+            ['slug' => 'glpi'],
+        ]);
+
+        $response->assertStatus(202)
+            ->assertJsonPath('subsistemas.0.slug', 'desconhecido')
+            ->assertJsonPath('subsistemas.0.estado', 'ignorado')
+            ->assertJsonPath('subsistemas.0.mensagem', 'Subsistema desconhecido e ignorado.')
+            ->assertJsonPath('subsistemas.1.slug', 'glpi')
+            ->assertJsonPath('subsistemas.1.estado', 'pendiente');
+
+        $ingreso = Ingreso::query()->where('candidatura_id', 'ATS-1234')->firstOrFail();
+        $this->assertSame(
+            ['glpi'],
+            ProvisioningOperationAccount::query()
+                ->where('provisioning_operation_id', $ingreso->provisioning_operation_id)
+                ->pluck('subsistema')
+                ->all(),
+        );
+        Log::shouldHaveReceived('warning')
+            ->with(
+                'Subsistema desconhecido ignorado no ingresso.',
+                Mockery::on(fn ($contexto): bool => ($contexto['subsistema'] ?? null) === 'desconhecido'),
+            );
+    }
+
+    public function test_slug_malformado_es_rechazado_422(): void
+    {
+        $response = $this->ingresarConBloque([
+            ['slug' => 'GL PI'],
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors([
+                'subsistemas.0.slug' => 'O slug de cada subsistema deve conter apenas letras minúsculas, números, hífen ou sublinhado.',
+            ]);
+        $this->assertDatabaseMissing('ingresos', ['candidatura_id' => 'ATS-1234']);
+    }
+
+    public function test_subsistema_sin_slug_es_rechazado_422(): void
+    {
+        $response = $this->ingresarConBloque([
+            ['nome' => 'Glpi'],
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors([
+                'subsistemas.0.slug' => 'Cada subsistema deve informar o slug.',
+            ]);
+        $this->assertDatabaseMissing('ingresos', ['candidatura_id' => 'ATS-1234']);
+    }
+
+    public function test_slugs_duplicados_se_normalizan_y_deduplican(): void
+    {
+        $response = $this->ingresarConBloque([
+            ['slug' => ' GLPI '],
+            ['slug' => 'glpi', 'nome' => 'Duplicado'],
+        ]);
+
+        $response->assertStatus(202);
+
+        $ingreso = Ingreso::query()->where('candidatura_id', 'ATS-1234')->firstOrFail();
+        $this->assertSame(
+            ['glpi'],
+            ProvisioningOperationAccount::query()
+                ->where('provisioning_operation_id', $ingreso->provisioning_operation_id)
+                ->pluck('subsistema')
+                ->all(),
+        );
+        $this->assertCount(1, $response->json('subsistemas'));
+    }
+
+    public function test_sin_bloque_get_deriva_subsistemas_de_la_operacion(): void
+    {
+        $response = $this->ingresarConBloque(null);
+
+        $response->assertStatus(202)
+            ->assertJsonPath('subsistemas.0.slug', 'adagio');
+
+        $ingreso = Ingreso::query()->where('candidatura_id', 'ATS-1234')->firstOrFail();
+        $this->assertNull($ingreso->subsistemas);
+    }
+
+    public function test_fallo_en_un_subsistema_no_detiene_los_demas_y_el_reenvio_solo_reintenta_el_fallido(): void
+    {
+        Storage::fake('local');
+        Queue::fake([ProcessIngresoGlpiTicket::class, EnviarDocumentoCartorialJob::class]);
+
+        $emailDisponible = false;
+        Http::fake(function ($request) use (&$emailDisponible) {
+            $url = $request->url();
+
+            if (str_contains($url, 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token'], 200);
+            }
+
+            if (str_contains($url, 'email.test')) {
+                if ($request->method() === 'POST' && str_contains($url, '/mailboxes')) {
+                    return $emailDisponible
+                        ? Http::response(['id' => 'mb-1'], 201)
+                        : Http::response(['message' => 'indisponível'], 500);
+                }
+
+                return Http::response(null, 404);
+            }
+
+            if (str_contains($url, 'glpi.test')) {
+                if ($request->method() === 'POST' && str_ends_with(parse_url($url, PHP_URL_PATH) ?? '', '/User')) {
+                    return Http::response(['id' => 77], 201);
+                }
+
+                if (str_contains($url, '/search/User')) {
+                    return Http::response(['data' => [], 'totalcount' => 0], 200);
+                }
+
+                return Http::response(null, 404);
+            }
+
+            return Http::response(null, 404);
+        });
+
+        $this->crearSubsistemaAdagio();
+        $this->crearSubsistemaGlpi();
+        $this->crearSubsistemaEmail();
+        $this->tokenConAbility(ApiAbility::RegistrarIngreso, ApiAbility::Consultar);
+
+        $payload = $this->candidaturaPayload();
+        $payload['subsistemas'] = [
+            ['slug' => 'glpi'],
+            ['slug' => 'email'],
+        ];
+
+        $primera = $this->post('/api/ingresos', [
+            'archivo' => $this->crearZip([
+                'candidatura.json' => json_encode($payload, JSON_UNESCAPED_UNICODE),
+                'documentos/contrato.pdf' => '%PDF-1.4 contrato',
+            ]),
+        ], ['Accept' => 'application/json']);
+        $primera->assertStatus(202);
+
+        $ingreso = Ingreso::query()->where('candidatura_id', 'ATS-1234')->firstOrFail();
+        $filas = ProvisioningOperationAccount::query()
+            ->where('provisioning_operation_id', $ingreso->provisioning_operation_id)
+            ->orderBy('id')
+            ->get()
+            ->keyBy('subsistema');
+        $this->assertSame(OperationAccountStatus::Ok, $filas['glpi']->estado);
+        $this->assertSame(OperationAccountStatus::Error, $filas['email']->estado);
+
+        $this->getJson('/api/ingresos/'.$ingreso->uuid)
+            ->assertOk()
+            ->assertJsonPath('subsistemas.0.estado', 'concluído')
+            ->assertJsonPath('subsistemas.1.estado', 'erro')
+            ->assertJsonPath('subsistemas.1.mensagem', 'Não foi possível criar a caixa de correio');
+
+        $emailDisponible = true;
+
+        $segunda = $this->post('/api/ingresos', [
+            'archivo' => $this->crearZip([
+                'candidatura.json' => json_encode($payload, JSON_UNESCAPED_UNICODE),
+                'documentos/contrato.pdf' => '%PDF-1.4 contrato',
+            ]),
+        ], ['Accept' => 'application/json']);
+        $segunda->assertStatus(200)
+            ->assertJsonPath('subsistemas.0.estado', 'concluído')
+            ->assertJsonPath('subsistemas.1.estado', 'concluído');
+
+        $filas = ProvisioningOperationAccount::query()
+            ->where('provisioning_operation_id', $ingreso->provisioning_operation_id)
+            ->get()
+            ->keyBy('subsistema');
+        $this->assertSame(OperationAccountStatus::Ok, $filas['glpi']->estado);
+        $this->assertSame(1, (int) $filas['glpi']->intentos);
+        $this->assertSame(OperationAccountStatus::Ok, $filas['email']->estado);
+        $this->assertSame(2, (int) $filas['email']->intentos);
+
+        $altasGlpi = collect(Http::recorded())
+            ->filter(fn ($par): bool => $par[0]->method() === 'POST'
+                && str_contains($par[0]->url(), 'glpi.test')
+                && str_ends_with(parse_url($par[0]->url(), PHP_URL_PATH) ?? '', '/User'))
+            ->count();
+        $this->assertSame(1, $altasGlpi);
+    }
+
     public function test_destino_nulo_es_invocado_y_no_quedan_archivos_temporales(): void
     {
         Storage::fake('local');
@@ -668,6 +923,43 @@ class IngresoApiTest extends TestCase
     }
 
     /**
+     * Ingreso con el bloque `subsistemas` dado (null = sin bloque, el ZIP
+     * heredado), con los jobs de operación en cola falsa para poder
+     * inspeccionar qué filas y jobs se crearon sin salir a la red.
+     *
+     * @param  array<int, mixed>|null  $subsistemas
+     */
+    private function ingresarConBloque(?array $subsistemas)
+    {
+        Storage::fake('local');
+        Queue::fake([ProcessOperationAccount::class, ProcessIngresoGlpiTicket::class, EnviarDocumentoCartorialJob::class]);
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token'], 200);
+            }
+
+            return Http::response(null, 404);
+        });
+
+        $this->crearSubsistemaAdagio();
+        $this->crearSubsistemaGlpi();
+        $this->crearSubsistemaEmail();
+        $this->tokenConAbility(ApiAbility::RegistrarIngreso, ApiAbility::Consultar);
+
+        $payload = $this->candidaturaPayload();
+        if ($subsistemas !== null) {
+            $payload['subsistemas'] = $subsistemas;
+        }
+
+        return $this->post('/api/ingresos', [
+            'archivo' => $this->crearZip([
+                'candidatura.json' => json_encode($payload, JSON_UNESCAPED_UNICODE),
+                'documentos/contrato.pdf' => '%PDF-1.4 contrato',
+            ]),
+        ], ['Accept' => 'application/json']);
+    }
+
+    /**
      * @param  array<string, string>  $archivos
      */
     private function crearZip(array $archivos): UploadedFile
@@ -741,6 +1033,17 @@ class IngresoApiTest extends TestCase
             'activo' => true,
             'api_url' => 'https://glpi.test/apirest.php',
             'api_config' => ['headers' => ['App-Token' => 'app', 'Authorization' => 'user_token tok']],
+        ]);
+    }
+
+    private function crearSubsistemaEmail(): Subsystem
+    {
+        return Subsystem::query()->create([
+            'nombre' => 'Email',
+            'slug' => 'email',
+            'activo' => true,
+            'api_url' => 'https://email.test/api',
+            'api_config' => [],
         ]);
     }
 
