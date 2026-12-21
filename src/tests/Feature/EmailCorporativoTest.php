@@ -169,4 +169,48 @@ class EmailCorporativoTest extends TestCase
         $this->assertTrue(GestorUser::buscar('ana.silva@klios.com.br')->whereKey($gestor->id)->exists());
         $this->assertTrue(GestorUser::buscar('ana.pessoal@example.test')->whereKey($gestor->id)->exists());
     }
+
+    public function test_rellenar_copia_el_personal_de_las_cuentas_antiguas_solo_cuando_el_corporativo_es_nulo(): void
+    {
+        $antiguo = $this->gestor(['email_personal' => 'ANA.SILVA@KLIOS.COM.BR']);
+        $yaDeterminado = $this->gestor([
+            'cpf' => '93541134780',
+            'usuario' => 'bruno.silva',
+            'email_personal' => 'bruno.pessoal@example.test',
+            'email_corporativo' => 'bruno.silva@klios.com.br',
+        ]);
+        $sinPersonal = $this->gestor([
+            'cpf' => '39053344705',
+            'usuario' => 'carla.silva',
+            'email_personal' => null,
+        ]);
+
+        $this->artisan('gestor-users:rellenar-email-corporativo')->assertSuccessful();
+
+        $this->assertSame('ana.silva@klios.com.br', $antiguo->fresh()->email_corporativo);
+        $this->assertSame('bruno.silva@klios.com.br', $yaDeterminado->fresh()->email_corporativo);
+        $this->assertNull($sinPersonal->fresh()->email_corporativo);
+        $this->assertSame('ana.silva@klios.com.br', $antiguo->fresh()->emailParaContas());
+
+        // Idempotente: la segunda pasada no toca a nadie.
+        $this->artisan('gestor-users:rellenar-email-corporativo')->assertSuccessful();
+        $this->assertSame('ana.silva@klios.com.br', $antiguo->fresh()->email_corporativo);
+    }
+
+    public function test_rellenar_con_dry_run_no_persiste_y_omite_duplicados(): void
+    {
+        $primero = $this->gestor(['email_personal' => 'ana@klios.com.br']);
+        $duplicado = $this->gestor([
+            'cpf' => '93541134780',
+            'usuario' => 'otra.ana',
+            'email_personal' => 'ANA@klios.com.br',
+        ]);
+
+        $this->artisan('gestor-users:rellenar-email-corporativo', ['--dry-run' => true])->assertSuccessful();
+        $this->assertNull($primero->fresh()->email_corporativo);
+
+        $this->artisan('gestor-users:rellenar-email-corporativo')->assertSuccessful();
+        $this->assertSame('ana@klios.com.br', $primero->fresh()->email_corporativo);
+        $this->assertNull($duplicado->fresh()->email_corporativo);
+    }
 }
