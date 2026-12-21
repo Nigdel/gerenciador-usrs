@@ -24,6 +24,7 @@ class GestorUser extends Model
         'telefono_personal',
         'telefono_trabajo',
         'email_personal',
+        'email_corporativo',
         'direccion_particular',
         'usuario',
         'empresa',
@@ -66,7 +67,9 @@ class GestorUser extends Model
             $query->where('nombre_completo', 'like', $patron)
                 ->orWhere('usuario', 'like', $patron)
                 ->orWhere('empresa', 'like', $patron)
-                ->orWhere('cpf', 'like', $patron);
+                ->orWhere('cpf', 'like', $patron)
+                ->orWhere('email_personal', 'like', $patron)
+                ->orWhere('email_corporativo', 'like', $patron);
         });
     }
 
@@ -114,6 +117,30 @@ class GestorUser extends Model
         return $this->estado === GestorUserStatus::Suspendido;
     }
 
+    /**
+     * Único punto de acceso al email que se usa para crear cuentas en los
+     * subsistemas. Devuelve el corporativo normalizado; si no está
+     * determinado, solo recurre al pessoal quando o fallback da transição
+     * (gestor.email_fallback_pessoal) está ativado. Nunca devolve o
+     * pessoal por defeito: quem chama decide o erro claro.
+     */
+    public function emailParaContas(): ?string
+    {
+        $corporativo = mb_strtolower(trim((string) ($this->email_corporativo ?? '')));
+
+        if ($corporativo !== '') {
+            return $corporativo;
+        }
+
+        if (config('gestor.email_fallback_pessoal', false)) {
+            $pessoal = mb_strtolower(trim((string) ($this->email_personal ?? '')));
+
+            return $pessoal !== '' ? $pessoal : null;
+        }
+
+        return null;
+    }
+
     protected $hidden = [
         'password_general',
     ];
@@ -128,6 +155,10 @@ class GestorUser extends Model
 
             if ($user->isDirty('password_general') && ! $yaEstaHasheada) {
                 $user->password_general = Hash::make($user->password_general);
+            }
+
+            if ($user->isDirty('email_corporativo') && filled($user->email_corporativo)) {
+                $user->email_corporativo = mb_strtolower(trim((string) $user->email_corporativo));
             }
         });
     }
