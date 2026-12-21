@@ -49,6 +49,7 @@ class RetryOperationAccountTest extends TestCase
             'password_general' => 'Password123!',
             'usuario' => 'ana.silva',
             'empresa' => 'Empresa Teste',
+            'email_corporativo' => 'ana.silva@empresa.test',
         ]);
 
         $this->email = Subsystem::create([

@@ -242,16 +242,16 @@ class SambaAdService extends BaseSubsystemService implements IdentityProviderInt
             return SubsystemOperationResult::fail('Faltam dados obrigatórios: usuario e nombre_completo');
         }
 
-        $emailCorporativo = $this->emailCorporativo($userData);
-
-        if ($emailCorporativo === null) {
-            return SubsystemOperationResult::fail(self::EMAIL_CORPORATIVO_NAO_DEFINIDO);
-        }
-
         if (strlen($samAccountName) > 20) {
             return SubsystemOperationResult::fail(
                 "sAMAccountName '{$samAccountName}' excede o máximo de 20 caracteres do Active Directory"
             );
+        }
+
+        $emailCorporativo = $this->emailCorporativo($userData);
+
+        if ($emailCorporativo === null) {
+            return SubsystemOperationResult::fail(self::EMAIL_CORPORATIVO_NAO_DEFINIDO);
         }
 
         $baseDn = $this->getBaseDn($subsystem);

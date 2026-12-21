@@ -39,6 +39,7 @@ abstract class SubsystemTestCase extends TestCase
             'password_general' => 'Password123!',
             'usuario' => 'ana.silva',
             'empresa' => $company,
+            'email_corporativo' => 'ana.silva@empresa.com.br',
         ]);
 
         return UserSubsystemAccount::create([

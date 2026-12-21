@@ -200,6 +200,7 @@ class UserSubsystemAccountConfiguracionAdicionalTest extends TestCase
             'password_general' => 'Password123!',
             'usuario' => 'ana.silva',
             'empresa' => 'klios',
+            'email_corporativo' => 'ana.silva@klios.com.br',
         ]);
 
         Http::preventStrayRequests();

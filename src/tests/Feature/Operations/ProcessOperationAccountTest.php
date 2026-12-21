@@ -60,6 +60,7 @@ class ProcessOperationAccountTest extends TestCase
             'password_general' => 'Password123!',
             'usuario' => 'ana.silva',
             'empresa' => 'Empresa Teste',
+            'email_corporativo' => 'ana.silva@empresa.test',
         ]);
 
         $this->email = Subsystem::create([
@@ -94,6 +95,7 @@ class ProcessOperationAccountTest extends TestCase
             'cpf' => '12345678909',
             'usuario' => 'ana.silva',
             'email_personal' => 'ana.silva@personal.test',
+            'email_corporativo' => 'ana.silva@empresa.test',
             'empresa' => 'Empresa Teste',
             'password_general' => 'Password123!',
         ];

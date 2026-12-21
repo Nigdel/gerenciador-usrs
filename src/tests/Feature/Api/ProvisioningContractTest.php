@@ -133,6 +133,7 @@ class ProvisioningContractTest extends TestCase
             'cpf' => '12345678909',
             'nombre_completo' => 'Ana Silva',
             'empresa' => 'Empresa Teste',
+            'email_corporativo' => 'ana.silva@klios.com.br',
             'password_general' => 'Password123!',
         ], $extra);
     }
@@ -286,7 +287,10 @@ class ProvisioningContractTest extends TestCase
         $this->email->update(['activo' => false]);
 
         $otra = $this->conToken([ApiAbility::Provisionar])
-            ->postJson('/api/usuarios/provisionar', $this->payloadAlta(['cpf' => '98765432100']))
+            ->postJson('/api/usuarios/provisionar', $this->payloadAlta([
+                'cpf' => '98765432100',
+                'email_corporativo' => 'otra.silva@klios.com.br',
+            ]))
             ->assertCreated();
 
         $this->assertSame(['adagio'], $otra->json('subsistemas.*.subsistema'));
