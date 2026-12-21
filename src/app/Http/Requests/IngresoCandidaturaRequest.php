@@ -20,6 +20,7 @@ class IngresoCandidaturaRequest extends FormRequest
         $this->mergeCandidaturaDesdeZip();
         $this->normalizarCpf();
         $this->normalizarCartorial();
+        $this->normalizarSubsistemas();
     }
 
     /**
@@ -47,6 +48,10 @@ class IngresoCandidaturaRequest extends FormRequest
             'empresa' => ['required', 'array'],
             'empresa.nombre' => ['required', 'string', 'max:255'],
             'empresa.entidad' => ['required', 'string', Rule::in(['klios', 'federal'])],
+            'subsistemas' => ['nullable', 'array'],
+            'subsistemas.*' => ['array'],
+            'subsistemas.*.slug' => ['required', 'string', 'max:64', 'regex:/^[a-z0-9_-]+$/'],
+            'subsistemas.*.nome' => ['nullable', 'string', 'max:255'],
             'documentos' => ['present', 'array'],
             'documentos.*.tipo' => ['required', 'string', 'max:100'],
             'documentos.*.tipo_id' => ['nullable', 'integer'],
@@ -78,6 +83,21 @@ class IngresoCandidaturaRequest extends FormRequest
     public function candidaturaPayload(): array
     {
         return $this->validated();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'subsistemas.array' => 'O campo subsistemas deve ser uma lista.',
+            'subsistemas.*.array' => 'Cada subsistema deve ser um objeto com o campo slug.',
+            'subsistemas.*.slug.required' => 'Cada subsistema deve informar o slug.',
+            'subsistemas.*.slug.string' => 'O slug de cada subsistema deve ser um texto.',
+            'subsistemas.*.slug.regex' => 'O slug de cada subsistema deve conter apenas letras minúsculas, números, hífen ou sublinhado.',
+            'subsistemas.*.nome.string' => 'O nome de cada subsistema deve ser um texto.',
+        ];
     }
 
     private function mergeCandidaturaDesdeZip(): void
@@ -137,5 +157,38 @@ class IngresoCandidaturaRequest extends FormRequest
         }
 
         $this->merge(['cartorial' => $cartorial]);
+    }
+
+    /**
+     * Normaliza los slugs del bloque `subsistemas` (trim, minúsculas) y
+     * elimina duplicados conservando el orden de llegada. Los elementos
+     * mal formados no se tocan: los rechaza la validación con 422.
+     * `nome` es solo informativo; la decisión se toma por `slug`.
+     */
+    private function normalizarSubsistemas(): void
+    {
+        $subsistemas = $this->input('subsistemas');
+        if (! is_array($subsistemas)) {
+            return;
+        }
+
+        $normalizados = [];
+        $vistos = [];
+
+        foreach ($subsistemas as $item) {
+            if (is_array($item) && is_string($item['slug'] ?? null)) {
+                $item['slug'] = mb_strtolower(trim($item['slug']));
+
+                if (isset($vistos[$item['slug']])) {
+                    continue;
+                }
+
+                $vistos[$item['slug']] = true;
+            }
+
+            $normalizados[] = $item;
+        }
+
+        $this->merge(['subsistemas' => $normalizados]);
     }
 }
