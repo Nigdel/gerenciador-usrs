@@ -54,7 +54,7 @@ class UpdateUserTest extends SubsystemTestCase
 
         $this->chatwoot()->updateUser($account, [
             'nombre_completo' => 'Ana Silva',
-            'email_personal' => 'ana@empresa.com.br',
+            'email_corporativo' => 'ana@empresa.com.br',
         ]);
 
         Http::assertSent(fn ($request) => ($request['email'] ?? null) === 'ana@empresa.com.br');

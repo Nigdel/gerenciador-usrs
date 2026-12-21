@@ -68,6 +68,7 @@ class GestorUserTest extends TestCase
                     'cpf' => '12345678909',
                     'nombre_completo' => 'Ana Silva',
                     'email_personal' => 'ana@example.com',
+                    'email_corporativo' => 'ana@example.com',
                     'usuario' => 'ana',
                 ],
             ]);
@@ -509,5 +510,97 @@ class GestorUserTest extends TestCase
         $response->assertSessionHasNoErrors();
 
         $this->assertSame('Ana Silva Costa', $gestorUser->fresh()->nombre_completo);
+    }
+
+    public function test_editar_rechaza_un_email_corporativo_con_dominio_no_permitido(): void
+    {
+        $gestorUser = GestorUser::create([
+            'nombre_completo' => 'Ana Silva',
+            'cpf' => '12345678909',
+            'password_general' => 'Password123!',
+            'usuario' => 'anasilva',
+            'empresa' => 'Empresa Teste',
+        ]);
+
+        $response = $this->from(route('gestor-users.edit', $gestorUser))
+            ->put(route('gestor-users.update', $gestorUser), [
+                'nombre_completo' => 'Ana Silva',
+                'cpf' => '12345678909',
+                'usuario' => 'anasilva',
+                'empresa' => 'Empresa Teste',
+                'email_corporativo' => 'ana@externo.example.test',
+            ]);
+
+        $response
+            ->assertRedirect(route('gestor-users.edit', $gestorUser))
+            ->assertSessionHasErrors('email_corporativo');
+        $this->assertNull($gestorUser->fresh()->email_corporativo);
+    }
+
+    public function test_editar_rechaza_un_email_corporativo_duplicado_y_normaliza_el_valido(): void
+    {
+        GestorUser::create([
+            'nombre_completo' => 'Ana Silva',
+            'cpf' => '12345678909',
+            'password_general' => 'Password123!',
+            'usuario' => 'anasilva',
+            'empresa' => 'Empresa Teste',
+            'email_corporativo' => 'ana.silva@klios.com.br',
+        ]);
+
+        $otro = GestorUser::create([
+            'nombre_completo' => 'Bruno Costa',
+            'cpf' => '98765432100',
+            'password_general' => 'Password123!',
+            'usuario' => 'brunocosta',
+            'empresa' => 'Empresa Teste',
+        ]);
+
+        $response = $this->from(route('gestor-users.edit', $otro))
+            ->put(route('gestor-users.update', $otro), [
+                'nombre_completo' => 'Bruno Costa',
+                'cpf' => '98765432100',
+                'usuario' => 'brunocosta',
+                'empresa' => 'Empresa Teste',
+                'email_corporativo' => 'ana.silva@klios.com.br',
+            ]);
+
+        $response
+            ->assertRedirect(route('gestor-users.edit', $otro))
+            ->assertSessionHasErrors('email_corporativo');
+        $this->assertNull($otro->fresh()->email_corporativo);
+
+        $response = $this->from(route('gestor-users.edit', $otro))
+            ->put(route('gestor-users.update', $otro), [
+                'nombre_completo' => 'Bruno Costa',
+                'cpf' => '98765432100',
+                'usuario' => 'brunocosta',
+                'empresa' => 'Empresa Teste',
+                'email_corporativo' => '  BRUNO.COSTA@FEDERALST.COM.BR ',
+            ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertSame('bruno.costa@federalst.com.br', $otro->fresh()->email_corporativo);
+    }
+
+    public function test_listado_muestra_el_email_corporativo_y_busca_por_ambos(): void
+    {
+        GestorUser::create([
+            'nombre_completo' => 'Ana Silva',
+            'cpf' => '12345678909',
+            'password_general' => 'Password123!',
+            'usuario' => 'anasilva',
+            'empresa' => 'Klios',
+            'email_personal' => 'ana.pessoal@example.test',
+            'email_corporativo' => 'ana.silva@klios.com.br',
+        ]);
+
+        $this->get(route('gestor-users.index', ['q' => 'ana.silva@klios.com.br']))
+            ->assertOk()
+            ->assertSee('ana.silva@klios.com.br');
+
+        $this->get(route('gestor-users.index', ['q' => 'ana.pessoal@example.test']))
+            ->assertOk()
+            ->assertSee('ana.silva@klios.com.br');
     }
 }

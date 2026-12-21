@@ -703,6 +703,22 @@ class IngresoApiTest extends TestCase
         $this->assertNull($ingreso->subsistemas);
     }
 
+    public function test_ingreso_devuelve_el_email_corporativo_derivado_del_gestor(): void
+    {
+        $response = $this->ingresarConBloque(null);
+
+        $response->assertStatus(202);
+
+        $gestor = GestorUser::query()->where('cpf', '12345678909')->firstOrFail();
+        $this->assertNotNull($gestor->email_corporativo);
+        $response->assertJsonPath('email_corporativo', $gestor->email_corporativo);
+
+        $ingreso = Ingreso::query()->where('candidatura_id', 'ATS-1234')->firstOrFail();
+        $this->getJson('/api/ingresos/'.$ingreso->uuid)
+            ->assertOk()
+            ->assertJsonPath('email_corporativo', $gestor->email_corporativo);
+    }
+
     public function test_fallo_en_un_subsistema_no_detiene_los_demas_y_el_reenvio_solo_reintenta_el_fallido(): void
     {
         Storage::fake('local');

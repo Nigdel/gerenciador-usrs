@@ -212,6 +212,20 @@ class UserDataSyncTest extends TestCase
             ->assertSessionHas('warning');
     }
 
+    public function test_sincroniza_el_email_corporativo_y_no_el_personal(): void
+    {
+        $gestorUser = $this->gestor(['email_corporativo' => 'ana.silva@klios.com.br']);
+        $this->cuenta($gestorUser, $this->subsistema('chatwoot', ['accounts' => ['klios' => 1]]));
+        Http::preventStrayRequests();
+        Http::fake(['https://chatwoot.test/*' => Http::response(['id' => 42])]);
+
+        $this->sincronizar($gestorUser);
+
+        Http::assertSent(fn ($request) => $request->method() === 'PATCH'
+            && ($request['email'] ?? null) === 'ana.silva@klios.com.br');
+        Http::assertNotSent(fn ($request) => ($request['email'] ?? null) === 'ana@example.test');
+    }
+
     public function test_la_sincronizacion_no_toca_la_contrasena_general(): void
     {
         $gestorUser = $this->gestor();

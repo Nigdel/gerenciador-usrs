@@ -45,8 +45,21 @@ class DirectoryCreateUserTest extends SambaAdTestCase
         return array_merge([
             'usuario' => 'jsilva',
             'nombre_completo' => 'João Silva',
+            'email_corporativo' => 'joao.silva@klios.br',
             'password_general' => 'SenhaForte123!',
         ], $extra);
+    }
+
+    public function test_without_corporate_email_fails_before_touching_the_directory(): void
+    {
+        $result = $this->samba()->createUser($this->userData([
+            'email_corporativo' => '',
+            'email_personal' => 'joao.pessoal@example.test',
+        ]), $this->subsystem());
+
+        $this->assertFalse($result->success);
+        $this->assertSame('E-mail corporativo não definido.', $result->mensaje);
+        $this->assertSame([], FakeLdapDirectory::callsTo('ldap_add'));
     }
 
     public function test_creates_the_account_with_the_password_and_enables_it(): void
@@ -121,10 +134,11 @@ class DirectoryCreateUserTest extends SambaAdTestCase
         $this->assertSame(['userAccountControl' => '512'], $mods[1][1][1]);
     }
 
-    public function test_adds_the_personal_email_and_the_document_when_given(): void
+    public function test_adds_the_corporate_email_and_the_document_when_given(): void
     {
         $this->samba()->createUser($this->userData([
-            'email_personal' => 'joao.silva@klios.br',
+            'email_personal' => 'joao.pessoal@example.test',
+            'email_corporativo' => 'joao.silva@klios.br',
             'cpf' => '123.456.789-09',
         ]), $this->subsystem());
 
@@ -136,13 +150,13 @@ class DirectoryCreateUserTest extends SambaAdTestCase
         $this->assertSame('12345678909', $entry['employeeNumber']);
     }
 
-    public function test_omits_the_optional_attributes_when_they_are_not_given(): void
+    public function test_omits_the_document_when_not_given_but_always_sets_the_corporate_mail(): void
     {
         $this->samba()->createUser($this->userData(), $this->subsystem());
 
         $entry = FakeLdapDirectory::callsTo('ldap_add')[0][1][1];
 
-        $this->assertArrayNotHasKey('mail', $entry);
+        $this->assertSame('joao.silva@klios.br', $entry['mail']);
         $this->assertArrayNotHasKey('employeeNumber', $entry);
     }
 

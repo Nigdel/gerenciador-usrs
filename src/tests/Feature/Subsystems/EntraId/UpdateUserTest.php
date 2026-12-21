@@ -51,7 +51,7 @@ class UpdateUserTest extends SubsystemTestCase
 
         $result = $this->entra()->updateUser($account, [
             'nombre_completo' => 'Ana Paula Silva',
-            'email_personal' => 'ana@empresa.com.br',
+            'email_corporativo' => 'ana@empresa.com.br',
         ]);
 
         $this->assertTrue($result->success, $result->mensaje ?? '');

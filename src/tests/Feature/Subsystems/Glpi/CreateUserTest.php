@@ -29,6 +29,7 @@ class CreateUserTest extends TestCase
             'nombre_completo' => 'Ana Silva',
             'usuario' => 'ana.silva',
             'email_personal' => 'ana@example.test',
+            'email_corporativo' => 'ana.silva@klios.com.br',
             'telefono_personal' => '+55 62 90000-0000',
             'telefono_trabajo' => '+55 62 90000-1111',
             'cpf' => '12345678909',
@@ -39,9 +40,31 @@ class CreateUserTest extends TestCase
         $this->assertSame('42', $result->externalAccountId);
         Http::assertSent(fn ($request) => $request->method() === 'POST'
             && str_ends_with($request->url(), '/User')
+            && ($request->data()['input']['_useremails'] ?? null) === ['ana.silva@klios.com.br']
             && ($request->data()['input']['name'] ?? null) === 'ana.silva'
             && ($request->data()['input']['mobile'] ?? null) === '+55 62 90000-0000'
             && ($request->data()['input']['phone'] ?? null) === '+55 62 90000-1111');
+    }
+
+    public function test_glpi_without_corporate_email_fails_without_touching_the_api(): void
+    {
+        $subsystem = Subsystem::create([
+            'nombre' => 'GLPI',
+            'slug' => 'glpi',
+            'api_url' => 'https://glpi.test/apirest.php',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake();
+
+        $result = app(GlpiService::class)->createUser([
+            'nombre_completo' => 'Ana Silva',
+            'usuario' => 'ana.silva',
+            'email_personal' => 'ana@example.test',
+        ], $subsystem);
+
+        $this->assertFalse($result->success);
+        $this->assertSame('E-mail corporativo não definido.', $result->mensaje);
+        Http::assertNothingSent();
     }
 
     public function test_glpi_reuses_an_existing_user_after_verifying_its_status(): void
@@ -61,6 +84,7 @@ class CreateUserTest extends TestCase
             'nombre_completo' => 'Ana Silva',
             'usuario' => 'ana.silva',
             'email_personal' => 'ana@example.test',
+            'email_corporativo' => 'ana.silva@klios.com.br',
             'cpf' => '12345678909',
         ], $subsystem);
 
@@ -87,6 +111,7 @@ class CreateUserTest extends TestCase
             'nombre_completo' => 'Ana Silva',
             'usuario' => 'ana.silva',
             'email_personal' => 'ana@example.test',
+            'email_corporativo' => 'ana.silva@klios.com.br',
             'cpf' => '12345678909',
         ], $subsystem);
 

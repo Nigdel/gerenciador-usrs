@@ -33,6 +33,7 @@ class CreateUserTest extends TestCase
             'nombre_completo' => 'Ana Silva',
             'usuario' => 'ana.silva',
             'email_personal' => 'ana@example.test',
+            'email_corporativo' => 'ana.silva@klios.com.br',
             'empresa' => 'klios',
             'subsystem_config' => ['chatwoot' => ['teams' => [4, 8]]],
         ], $subsystem);
@@ -50,6 +51,7 @@ class CreateUserTest extends TestCase
         // un POST por equipo.
         Http::assertSent(fn ($request) => $request->method() === 'POST'
             && str_ends_with($request->url(), '/api/v1/accounts/77/agents')
+            && $request['email'] === 'ana.silva@klios.com.br'
             && ! isset($request['team_ids']));
 
         Http::assertSent(fn ($request) => $request->method() === 'POST'
@@ -79,6 +81,7 @@ class CreateUserTest extends TestCase
             'nombre_completo' => 'Ana Silva',
             'usuario' => 'ana.silva',
             'email_personal' => 'ana@example.test',
+            'email_corporativo' => 'ana.silva@klios.com.br',
             'empresa' => 'klios',
         ], $subsystem);
 
@@ -109,6 +112,7 @@ class CreateUserTest extends TestCase
             'nombre_completo' => 'Ana Silva',
             'usuario' => 'ana.silva',
             'email_personal' => 'ana@example.test',
+            'email_corporativo' => 'ana.silva@klios.com.br',
             'empresa' => 'klios',
             'subsystem_config' => ['chatwoot' => ['teams' => [4]]],
         ], $subsystem);
@@ -138,6 +142,8 @@ class CreateUserTest extends TestCase
         $result = app(ChatwootService::class)->createUser([
             'nombre_completo' => 'Ana Silva',
             'usuario' => 'ana.silva',
+            'email_personal' => 'ana@example.test',
+            'email_corporativo' => 'ana.silva@klios.com.br',
             'empresa' => 'klios',
             'subsystem_config' => ['teams' => [4]],
         ], $subsystem);
@@ -162,7 +168,7 @@ class CreateUserTest extends TestCase
             'https://chatwoot.test/api/v1/accounts/77/agents' => function (Request $request) {
                 if ($request->method() === 'GET') {
                     return Http::response([
-                        ['id' => 42, 'email' => 'ana@example.test', 'name' => 'Ana Silva'],
+                        ['id' => 42, 'email' => 'ana.silva@klios.com.br', 'name' => 'Ana Silva'],
                     ]);
                 }
 
@@ -176,6 +182,7 @@ class CreateUserTest extends TestCase
             'nombre_completo' => 'Ana Silva',
             'usuario' => 'ana.silva',
             'email_personal' => 'ana@example.test',
+            'email_corporativo' => 'ana.silva@klios.com.br',
             'empresa' => 'klios',
             'subsystem_config' => ['chatwoot' => ['teams' => [4]]],
         ], $subsystem);
@@ -208,7 +215,7 @@ class CreateUserTest extends TestCase
             'https://chatwoot.test/api/v1/accounts/77/agents' => Http::sequence()
                 ->push([], 200)
                 ->push(['error' => 'Email has already been taken'], 422)
-                ->push([['id' => 42, 'email' => 'ana@example.test', 'name' => 'Ana Silva']], 200),
+                ->push([['id' => 42, 'email' => 'ana.silva@klios.com.br', 'name' => 'Ana Silva']], 200),
             'https://chatwoot.test/api/v1/accounts/77/inbox_members' => Http::response(['payload' => ['success' => true]]),
         ]);
 
@@ -216,6 +223,7 @@ class CreateUserTest extends TestCase
             'nombre_completo' => 'Ana Silva',
             'usuario' => 'ana.silva',
             'email_personal' => 'ana@example.test',
+            'email_corporativo' => 'ana.silva@klios.com.br',
             'empresa' => 'klios',
         ], $subsystem);
 
@@ -239,10 +247,36 @@ class CreateUserTest extends TestCase
         $result = app(ChatwootService::class)->createUser([
             'nombre_completo' => 'Ana Silva',
             'usuario' => 'ana.silva',
+            'email_personal' => 'ana@example.test',
+            'email_corporativo' => 'ana.silva@klios.com.br',
             'empresa' => 'klios',
         ], $subsystem);
 
         $this->assertFalse($result->success);
         $this->assertSame('Chatwoot recusou a criação do agente', $result->mensaje);
+    }
+
+    public function test_chatwoot_without_corporate_email_fails_even_with_personal_email(): void
+    {
+        $subsystem = Subsystem::create([
+            'nombre' => 'Chatwoot',
+            'slug' => 'chatwoot',
+            'api_url' => 'https://chatwoot.test',
+            'api_config' => ['accounts' => ['klios' => 77], 'inboxes' => ['klios' => 16]],
+        ]);
+        Http::preventStrayRequests();
+        Http::fake(['https://chatwoot.test/*' => Http::response(['id' => 42])]);
+
+        $result = app(ChatwootService::class)->createUser([
+            'nombre_completo' => 'Ana Silva',
+            'usuario' => 'ana.silva',
+            'email_personal' => 'ana@example.test',
+            'empresa' => 'klios',
+        ], $subsystem);
+
+        $this->assertFalse($result->success);
+        $this->assertSame('E-mail corporativo não definido.', $result->mensaje);
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST'
+            && str_ends_with($request->url(), '/api/v1/accounts/77/agents'));
     }
 }

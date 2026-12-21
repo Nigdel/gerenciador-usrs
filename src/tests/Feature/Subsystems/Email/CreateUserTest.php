@@ -27,6 +27,7 @@ class CreateUserTest extends TestCase
             'nombre_completo' => 'Ana Silva',
             'usuario' => 'ana.silva',
             'empresa' => 'Acme',
+            'email_corporativo' => 'ana.silva@example.test',
             'password_general' => 'Password123!',
         ], $subsystem);
 
@@ -49,9 +50,32 @@ class CreateUserTest extends TestCase
             'nombre_completo' => 'Ana Silva',
             'usuario' => 'ana.silva',
             'empresa' => 'Acme',
+            'email_corporativo' => 'ana.silva@example.test',
         ], $subsystem);
 
         $this->assertFalse($result->success);
         $this->assertSame('Não foi possível criar a caixa de correio', $result->mensaje);
+    }
+
+    public function test_email_without_corporate_email_fails_before_creating_the_mailbox(): void
+    {
+        $subsystem = Subsystem::create([
+            'nombre' => 'Email',
+            'slug' => 'email',
+            'api_url' => 'https://email.test',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake(['https://email.test/mailboxes' => Http::response(['id' => 42])]);
+
+        $result = app(EmailService::class)->createUser([
+            'nombre_completo' => 'Ana Silva',
+            'usuario' => 'ana.silva',
+            'empresa' => 'Acme',
+            'email_personal' => 'ana@example.test',
+        ], $subsystem);
+
+        $this->assertFalse($result->success);
+        $this->assertSame('E-mail corporativo não definido.', $result->mensaje);
+        Http::assertNothingSent();
     }
 }

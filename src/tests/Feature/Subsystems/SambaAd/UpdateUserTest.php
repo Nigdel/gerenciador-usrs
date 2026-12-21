@@ -25,7 +25,7 @@ class UpdateUserTest extends SambaAdTestCase
 
         $result = $this->samba()->updateUser($account, [
             'nombre_completo' => self::NOMBRE,
-            'email_personal' => 'ana.silva@personal.test',
+            'email_corporativo' => 'ana.silva@klios.br',
         ]);
 
         $this->assertTrue($result->success, $result->mensaje ?? '');
@@ -35,7 +35,7 @@ class UpdateUserTest extends SambaAdTestCase
         $this->assertSame(self::NOMBRE, $entry['displayName']);
         $this->assertSame('Ana', $entry['givenName']);
         $this->assertSame('Paula Silva', $entry['sn']);
-        $this->assertSame('ana.silva@personal.test', $entry['mail']);
+        $this->assertSame('ana.silva@klios.br', $entry['mail']);
     }
 
     public function test_no_toca_la_identidad_de_la_cuenta(): void
@@ -105,7 +105,7 @@ class UpdateUserTest extends SambaAdTestCase
     {
         $account = $this->sambaAccount();
 
-        $result = $this->samba()->updateUser($account, ['email_personal' => 'ana@personal.test']);
+        $result = $this->samba()->updateUser($account, ['email_corporativo' => 'ana.silva@klios.br']);
 
         $this->assertFalse($result->success);
         $this->assertSame([], FakeLdapDirectory::callsTo('ldap_mod_replace'));
