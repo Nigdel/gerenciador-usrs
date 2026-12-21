@@ -1006,6 +1006,7 @@ class ChatwootService extends BaseSubsystemService implements SubsystemConnectio
             'nombre_completo' => $usuario->nombre_completo,
             'usuario' => $usuario->usuario,
             'email_personal' => $usuario->email_personal,
+            'email_corporativo' => $usuario->emailParaContas(),
             'empresa' => $usuario->empresa,
             // El agente se crea desde cero: sin esto perdería los equipos y la
             // caja de entrada que tenía antes, que están guardados en la
