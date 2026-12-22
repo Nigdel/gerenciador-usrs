@@ -674,7 +674,7 @@ class CreateUserCartorialTest extends SubsystemTestCase
         $this->assertArrayNotHasKey('tiene_cartorial', $account->configuracion_adicional ?? []);
     }
 
-    public function test_disable_user_inactiva_cartorial_antes_de_alterar_status(): void
+    public function test_disable_user_con_desligamento_actualiza_situacao_4_sin_inactivar_el_cartorial(): void
     {
         $account = $this->makeAccount('adagio', [
             'email' => 'a@b.com',
@@ -689,8 +689,9 @@ class CreateUserCartorialTest extends SubsystemTestCase
         $account->load('user', 'subsystem');
 
         $orden = [];
+        $payloadCartorial = null;
         Http::preventStrayRequests();
-        Http::fake(function (Request $request) use (&$orden) {
+        Http::fake(function (Request $request) use (&$orden, &$payloadCartorial) {
             if (str_contains($request->url(), 'kliosAnalise/login')) {
                 return Http::response(['token' => 'fake-token']);
             }
@@ -699,6 +700,13 @@ class CreateUserCartorialTest extends SubsystemTestCase
                 $orden[] = 'inativar_cartorial';
 
                 return Http::response(['id_cartorial_dado' => 501, 'status' => 'inativo']);
+            }
+
+            if ($request->method() === 'PUT' && str_ends_with($request->url(), 'proprietarios/internos/501')) {
+                $orden[] = 'actualizar_cartorial';
+                $payloadCartorial = $request->data();
+
+                return Http::response(['id_cartorial_dado' => 501]);
             }
 
             if ($request->method() === 'POST' && str_contains($request->url(), 'proprietarios/internos/alterarStatus')) {
@@ -714,10 +722,19 @@ class CreateUserCartorialTest extends SubsystemTestCase
             return Http::response(null, 404);
         });
 
-        $result = $this->adagio()->disableUser($account);
+        $result = $this->adagio()->disableUser($account, [
+            'motivo_suspension_gestor' => 4,
+            'inicio_suspension_gestor' => '2026-12-15T00:00:00+00:00',
+            'fin_suspension_gestor' => '2026-12-21T00:00:00+00:00',
+        ]);
 
         $this->assertTrue($result->success, $result->mensaje ?? '');
-        $this->assertSame(['inativar_cartorial', 'alterar_status'], $orden);
+        // El cartorial nunca se inactiva: se actualiza (situacao 4) antes de
+        // desactivar al propietario, como en los demás motivos.
+        $this->assertSame(['actualizar_cartorial', 'alterar_status'], $orden);
+        $this->assertSame(4, $payloadCartorial['colaborador_situacao_empresa'] ?? null);
+        $this->assertSame('2026-12-15', $payloadCartorial['colaborador_afastamento_data_inicial'] ?? null);
+        $this->assertSame('2026-12-21', $payloadCartorial['colaborador_afastamento_data_final'] ?? null);
     }
 
     public function test_disable_user_con_id_solo_en_meta_no_toca_el_cartorial(): void

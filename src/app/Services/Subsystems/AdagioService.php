@@ -636,21 +636,22 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
     /**
      * Actúa sobre el cartorial de Adagio según el motivo de suspensión del gestor.
      *
-     * - Desligamento (4) o sin motivo: inactiva el cartorial (comportamiento previo).
-     * - Atestado (1): actualiza colaborador_situacao_empresa = 2.
-     * - Ferias (2): actualiza colaborador_situacao_empresa = 3.
-     * - Afastamento (3): actualiza colaborador_situacao_empresa = 4.
+     * El cartorial nunca se inactiva: todos los motivos conocidos lo actualizan
+     * con su colaborador_situacao_empresa.
      *
-     * Los motivos temporales actualizan el cartorial ANTES de desactivar
-     * al propietario (con el propietario activo el PUT funciona en
-     * Adagio). Cualquier otro motivo deja el cartorial tal cual y solo
-     * cambia el estado del propietario.
+     * - Atestado (1): colaborador_situacao_empresa = 2.
+     * - Ferias (2): colaborador_situacao_empresa = 3.
+     * - Afastamento (3): colaborador_situacao_empresa = 4.
+     * - Desligamento (4): colaborador_situacao_empresa = 4 (mismo código que
+     *   Afastamento en Adagio).
+     *
+     * La actualización va ANTES de desactivar al propietario (con el
+     * propietario activo el PUT funciona en Adagio). Sin motivo conocido se
+     * deja el cartorial tal cual y solo cambia el estado del propietario.
      *
      * El id del cartorial sale de configuracion_adicional de la cuenta (la
      * foto que dejan sincronizarCartorial()/getUserStatus()): desactivar no
-     * consulta Adagio para buscarlo. Sin id guardado no se toca el
-     * cartorial, ni para inactivarlo ni para actualizarlo por motivos
-     * temporales.
+     * consulta Adagio para buscarlo. Sin id guardado no se toca el cartorial.
      */
     private function desactivarConCartorial(
         UserSubsystemAccount $account,
@@ -663,71 +664,48 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
         if ($idCartorialDado !== null) {
             try {
                 $cartorialService = app(CartorialService::class);
-                $usuarioId = $account->external_account_id ?: $account->user?->id;
 
-                // Sin motivo (null) o Desligamento (4): inactivar el cartorial
-                // por completo (comportamiento previo).
-                if ($motivoSuspensionGestor === null
-                    || $motivoSuspensionGestor === MotivoSuspensionGestor::Desligamento->value) {
-                    $resultadoCartorial = $cartorialService->inactivarCartorial(
+                // Todos los motivos actualizan el cartorial (nunca se inactiva):
+                // Desligamento comparte el código 4 (Afastamento) en Adagio.
+                $situacao = match ($motivoSuspensionGestor) {
+                    MotivoSuspensionGestor::Atestado->value => 2,
+                    MotivoSuspensionGestor::Ferias->value => 3,
+                    MotivoSuspensionGestor::Afastamento->value,
+                    MotivoSuspensionGestor::Desligamento->value => 4,
+                    default => null,
+                };
+
+                if ($situacao !== null) {
+                    $dataCartorial = [
+                        'colaborador_situacao_empresa' => $situacao,
+                    ];
+
+                    if (filled($data['inicio_suspension_gestor'] ?? null)) {
+                        $dataCartorial['colaborador_afastamento_data_inicial'] = Carbon::parse(
+                            $data['inicio_suspension_gestor']
+                        )->format('Y-m-d');
+                    }
+
+                    if (filled($data['fin_suspension_gestor'] ?? null)) {
+                        $dataCartorial['colaborador_afastamento_data_final'] = Carbon::parse(
+                            $data['fin_suspension_gestor']
+                        )->format('Y-m-d');
+                    }
+
+                    $resultadoCartorial = $cartorialService->actualizarCartorial(
                         $idCartorialDado,
-                        $usuarioId,
-                        $data['motivo'] ?? null,
+                        $dataCartorial,
                         $account->subsystem,
                     );
 
                     if (! $resultadoCartorial->success) {
                         $falloCartorial = [
-                            'cartorial_inactivar' => [
+                            'cartorial_actualizar' => [
                                 'success' => false,
                                 'mensaje' => $resultadoCartorial->mensaje,
                                 'raw' => $resultadoCartorial->raw,
                             ],
                         ];
-                    }
-
-                } else {
-                    // Los demás motivos: actualizar colaborador_situacao_empresa
-                    // y, cuando correspondan, las fechas de afastamento.
-                    $situacao = match ($motivoSuspensionGestor) {
-                        MotivoSuspensionGestor::Atestado->value => 2,
-                        MotivoSuspensionGestor::Ferias->value => 3,
-                        MotivoSuspensionGestor::Afastamento->value => 4,
-                        default => null,
-                    };
-
-                    if ($situacao !== null) {
-                        $dataCartorial = [
-                            'colaborador_situacao_empresa' => $situacao,
-                        ];
-
-                        if (filled($data['inicio_suspension_gestor'] ?? null)) {
-                            $dataCartorial['colaborador_afastamento_data_inicial'] = Carbon::parse(
-                                $data['inicio_suspension_gestor']
-                            )->format('Y-m-d');
-                        }
-
-                        if (filled($data['fin_suspension_gestor'] ?? null)) {
-                            $dataCartorial['colaborador_afastamento_data_final'] = Carbon::parse(
-                                $data['fin_suspension_gestor']
-                            )->format('Y-m-d');
-                        }
-
-                        $resultadoCartorial = $cartorialService->actualizarCartorial(
-                            $idCartorialDado,
-                            $dataCartorial,
-                            $account->subsystem,
-                        );
-
-                        if (! $resultadoCartorial->success) {
-                            $falloCartorial = [
-                                'cartorial_actualizar' => [
-                                    'success' => false,
-                                    'mensaje' => $resultadoCartorial->mensaje,
-                                    'raw' => $resultadoCartorial->raw,
-                                ],
-                            ];
-                        }
                     }
                 }
             } catch (\Throwable $exception) {
