@@ -479,7 +479,9 @@ class DpRoleTest extends TestCase
             'tipo' => 5,
             'archivo_path' => 'cartorial/documentos/aso.pdf',
             'estado' => CartorialDocumentoEstado::Error,
-            'respuesta' => ['error' => 'Cartorial recusou o envio (HTTP 500)'],
+            // Mensaje heredado en español, de antes de la traducción de la
+            // interfaz: en pantalla debe verse en portugués.
+            'respuesta' => ['error' => 'Aún no existe id_cartorial_dado para la cuenta; se reintentará cuando esté disponible.'],
             'intentos' => 5,
         ]);
 
@@ -528,8 +530,10 @@ class DpRoleTest extends TestCase
             ->assertSee('Notebook assinado para cartorial')
             ->assertSee('Enviar ao cartorial')
             ->assertDontSee('Notebook ja no cartorial')
-            // El documento en error, reintentable desde el panel.
-            ->assertSee('Cartorial recusou o envio (HTTP 500)')
+            // El documento en error, reintentable desde el panel, con el
+            // mensaje heredado en español ya traducido al portugués.
+            ->assertSee('Ainda não existe id_cartorial_dado para a conta; a tentativa será repetida quando estiver disponível.')
+            ->assertDontSee('Aún no existe id_cartorial_dado')
             ->assertSee('Tentar novamente')
             // El medio 93 no tiene termo vigente; 91 y 92 sí.
             ->assertSee('Equipamentos sem termo vigente')

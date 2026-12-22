@@ -196,7 +196,7 @@ class DashboardController extends Controller
             ->map(fn (CartorialDocumento $documento): array => [
                 'gestor' => $documento->account?->user,
                 'tipo_nombre' => $tipos[$documento->tipo] ?? ('Documento '.$documento->tipo),
-                'error' => $documento->respuesta['error'] ?? null,
+                'error' => $documento->mensajeErrorVisible(),
                 'intentos' => $documento->intentos,
                 'fecha' => $documento->created_at?->format('d/m/Y H:i'),
                 'reintentar_url' => $documento->account?->user

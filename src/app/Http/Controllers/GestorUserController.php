@@ -429,7 +429,7 @@ class GestorUserController extends Controller
                 'estado' => $documento->estado->value,
                 'estado_etiqueta' => $documento->estado->etiqueta(),
                 'intentos' => $documento->intentos,
-                'error' => $documento->respuesta['error'] ?? null,
+                'error' => $documento->mensajeErrorVisible(),
                 'created_at' => $documento->created_at?->format('d/m/Y H:i'),
             ])
             ->all();
