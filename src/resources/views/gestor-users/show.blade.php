@@ -19,6 +19,13 @@ $iconBtn = 'inline-flex h-9 w-9 items-center justify-center rounded-lg border tr
 $th = 'px-4 py-3.5 font-bold';
 $card = 'rounded-xl border border-[#d9e2dc] bg-white';
 
+// Quién puede ver la ficha completa (cuentas, operaciones, histórico) y
+// quién solo la reducida (`dp`: datos básicos, cartorial y termos). El
+// servidor ya no carga lo primero para este último; aquí se decide qué
+// pestañas existen y cuál se abre de entrada.
+$verFichaCompleta = auth()->user()?->can('view', $gestorUser) ?? false;
+$pestanaInicial = $verFichaCompleta ? 'general' : 'cartorial';
+
 // Operações aún abiertas (las consulta el polling de Alpine)
 $abiertas = $operaciones
 ->filter(fn ($o) => ! $o->estaTerminada())
@@ -38,12 +45,27 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
 );
 @endphp
 
-<section class="w-full max-w-6xl rounded-xl border border-emerald-900/10 bg-white p-6 shadow-[0_24px_60px_rgba(23,52,37,0.12)] sm:p-10" aria-labelledby="page-title" x-data="{ showSuspension: false, showManagerSuspension: false, showOffboard: false, showCreateAccount: {{ $crearContaConErrores ? 'true' : 'false' }}, pestana: 'general' }">
+<section class="w-full max-w-6xl rounded-xl border border-emerald-900/10 bg-white p-6 shadow-[0_24px_60px_rgba(23,52,37,0.12)] sm:p-10" aria-labelledby="page-title" x-data="{ showSuspension: false, showManagerSuspension: false, showOffboard: false, showCreateAccount: {{ $crearContaConErrores ? 'true' : 'false' }}, pestana: @js($pestanaInicial) }">
     {{-- Cabecera --}}
     <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 id="page-title" class="mb-2 text-3xl font-bold tracking-normal text-[#17211b]">{{ $gestorUser->nombre_completo }}</h1>
             <p class="max-w-prose leading-6 text-[#68756d]">Identidade central e contas externas vinculadas.</p>
+            @if (! $verFichaCompleta)
+            {{-- Datos básicos para la ficha reducida: identificación y estado,
+                 sin la pestaña General (cuentas, credenciales, operaciones). --}}
+            <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-[#68756d]">
+                @if ($gestorUser->usuario)
+                <div class="flex gap-1.5"><dt class="font-bold text-[#17211b]">Usuário</dt><dd>{{ $gestorUser->usuario }}</dd></div>
+                @endif
+                @if ($gestorUser->empresa)
+                <div class="flex gap-1.5"><dt class="font-bold text-[#17211b]">Empresa</dt><dd>{{ $gestorUser->empresa }}</dd></div>
+                @endif
+                @if ($gestorUser->estado)
+                <div class="flex gap-1.5"><dt class="font-bold text-[#17211b]">Status</dt><dd>{{ $gestorUser->estado->etiqueta() }}</dd></div>
+                @endif
+            </dl>
+            @endif
         </div>
         <div class="flex flex-wrap items-center gap-2">
             {{-- Voltar vive aquí y no al pie: la ficha es larga y llegar al
@@ -177,8 +199,15 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
     <div role="tablist"
         aria-label="Seções da ficha do gestor"
         class="mt-8 flex flex-wrap gap-2 border-b border-[#d9e2dc]"
+        @if ($verFichaCompleta)
         @keydown.left.prevent="pestana = pestana === 'termos' ? 'cartorial' : 'general'; $nextTick(() => ({ general: $refs.tabGeneral, cartorial: $refs.tabCartorial, termos: $refs.tabTermos })[pestana].focus())"
         @keydown.right.prevent="pestana = pestana === 'general' ? 'cartorial' : 'termos'; $nextTick(() => ({ general: $refs.tabGeneral, cartorial: $refs.tabCartorial, termos: $refs.tabTermos })[pestana].focus())">
+        @else
+        {{-- Sin pestaña General solo hay dos: las flechas alternan entre ellas. --}}
+        @keydown.left.prevent="pestana = pestana === 'termos' ? 'cartorial' : 'termos'; $nextTick(() => ({ cartorial: $refs.tabCartorial, termos: $refs.tabTermos })[pestana].focus())"
+        @keydown.right.prevent="pestana = pestana === 'cartorial' ? 'termos' : 'cartorial'; $nextTick(() => ({ cartorial: $refs.tabCartorial, termos: $refs.tabTermos })[pestana].focus())">
+        @endif
+        @if ($verFichaCompleta)
         <button type="button"
             role="tab"
             id="tab-general"
@@ -191,6 +220,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
             :class="pestana === 'general' ? 'border-[#d9e2dc] bg-[#f7faf8] text-emerald-800' : 'border-transparent text-[#68756d] hover:bg-[#f7faf8]'">
             General
         </button>
+        @endif
         <button type="button"
             role="tab"
             id="tab-cartorial"
@@ -217,7 +247,10 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
         </button>
     </div>
 
-    {{-- Ficha completa: todo lo que había en la página, en la pestaña General --}}
+    @if ($verFichaCompleta)
+    {{-- Ficha completa: todo lo que había en la página, en la pestaña General.
+         Sin esta ability (rol `dp`) el panel ni se renderiza: no es un panel
+         oculto en el navegador, es que sus datos no llegan a la vista. --}}
     <div id="panel-general"
         role="tabpanel"
         aria-labelledby="tab-general"
@@ -611,6 +644,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
         @endif
     </div>
     </div>
+    @endif
 
     {{-- Cartorial: la segunda constancia documental del gestor --}}
     <div id="panel-cartorial"

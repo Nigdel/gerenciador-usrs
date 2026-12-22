@@ -67,4 +67,12 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => ['role' => 'auditor']);
     }
+
+    /**
+     * Indicate that the user is dp (Departamento Pessoal).
+     */
+    public function dp(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => 'dp']);
+    }
 }

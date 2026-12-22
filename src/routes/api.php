@@ -39,7 +39,7 @@ Route::get('/health', [HealthController::class, 'show'])->name('api.health');
  */
 Route::post('/webhooks/zapsign/{secret}', [ZapSignDocumentController::class, 'webhook'])->name('api.webhooks.zapsign');
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'sin-dp'])->group(function () {
     /*
      * Catálogo de consulta: cualquier token válido puede leerlo, sin ability
      * específica. No modifica nada y una integración lo necesita para saber a

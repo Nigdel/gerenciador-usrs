@@ -209,6 +209,12 @@ class CartorialService
      * Envía uno o varios documentos al cartorial.
      *
      * $documentos: lista de ['tipo' => int, 'base64' => string, 'data_vencimiento' => 'Y-m-d' (opcional)]
+     *
+     * En el envío, Adagio espera la clave `data_vencimento` (así, con «c»):
+     * es el nombre correcto en portugués y el que devuelve la consulta en
+     * `pivot.data_vencimento`. Internamente la columna y los llamantes usan
+     * `data_vencimiento`; solo cambia el nombre en el payload, y se aceptan
+     * ambas claves de entrada para no romper a ningún llamante.
      */
     public function enviarDocumento(
         int|string $idCartorialDado,
@@ -229,10 +235,11 @@ class CartorialService
                 return SubsystemOperationResult::fail("O documento #{$indice} requer 'tipo' e 'base64'");
             }
 
-            // data_vencimiento es opcional: no todos los documentos vencen.
+            // El vencimiento es opcional: no todos los documentos vencen.
+            // Se envía como `data_vencimento`, que es lo que Adagio espera.
             $items[] = $this->sinNulos([
                 'tipo' => $documento['tipo'],
-                'data_vencimiento' => $documento['data_vencimiento'] ?? null,
+                'data_vencimento' => $documento['data_vencimiento'] ?? $documento['data_vencimento'] ?? null,
                 'base64' => $documento['base64'],
             ]);
         }

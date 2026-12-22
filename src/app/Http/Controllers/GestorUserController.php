@@ -12,6 +12,7 @@ use App\Http\Requests\OffboardGestorUserRequest;
 use App\Http\Requests\SuspendGestorUserManagerRequest;
 use App\Http\Requests\SuspendGestorUserRequest;
 use App\Http\Requests\SyncGestorUserRequest;
+use App\Models\CartorialDocumento;
 use App\Models\GestorUser;
 use App\Models\ProvisioningOperation;
 use App\Models\Subsystem;
@@ -33,6 +34,7 @@ use BackedEnum;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Throwable;
@@ -67,11 +69,16 @@ class GestorUserController extends Controller
     {
         $this->authorize('viewAny', GestorUser::class);
 
+        // `dp` busca y lista gestores, pero sin el filtro de subsistema: no
+        // trabaja con cuentas de subsistemas, así que ese criterio ni se le
+        // ofrece ni se le aplica aunque llegue en la URL.
+        $esDp = $request->user()?->isDp() ?? false;
+
         $gestorUsers = GestorUser::query()
             ->withCount('subsystemAccounts')
             ->buscar($request->busqueda())
             ->delEstado($request->estado())
-            ->enSubsistema($request->subsistema())
+            ->enSubsistema($esDp ? null : $request->subsistema())
             ->orderBy('nombre_completo')
             // withQueryString es lo que mantiene los filtros al ir a la
             // página 2; sin él el listado vuelve a mostrarlo todo.
@@ -80,7 +87,9 @@ class GestorUserController extends Controller
 
         // El propio listado siempre trae todos los subsistemas: el desplegable
         // de filtro no puede ofrecerse solo los que ya se está filtrando.
-        $subsistemas = Subsystem::query()->orderBy('nombre')->get();
+        $subsistemas = $esDp
+            ? collect()
+            : Subsystem::query()->orderBy('nombre')->get();
 
         return view('gestor-users.index', [
             'gestorUsers' => $gestorUsers,
@@ -210,20 +219,23 @@ class GestorUserController extends Controller
 
     public function show(Request $request, GestorUser $gestorUser): View
     {
-        $this->authorize('view', $gestorUser);
+        // La entrada a la ficha es `viewCartorial`: quien la tiene ve los
+        // datos básicos, el cartorial y los termos. La ficha completa
+        // (cuentas, operaciones, histórico) exige además `view`, y solo se
+        // carga para quien la tiene; `dp` ni siquiera recibe esas consultas.
+        $this->authorize('viewCartorial', $gestorUser);
 
-        $gestorUser->load('subsystemAccounts.subsystem');
+        $verFichaCompleta = $request->user()?->can('view', $gestorUser) ?? false;
 
-        return view('gestor-users.show', [
-            'gestorUser' => $gestorUser,
-            // Solo se pueden vincular subsistemas activos en los que el gestor
-            // todavía não tem conta: el alta de una cuenta es única por
-            // gestor y subsistema.
-            'subsistemasDisponibles' => Subsystem::query()
+        if ($verFichaCompleta) {
+            $gestorUser->load('subsystemAccounts.subsystem');
+
+            $subsistemasDisponibles = Subsystem::query()
                 ->activos()
                 ->whereNotIn('id', $gestorUser->subsystemAccounts->pluck('subsystem_id'))
                 ->orderBy('nombre')
-                ->get(),
+                ->get();
+
             // El histórico crece sin límite (cada cambio de estado de cada
             // cuenta escribe una fila), así que va paginado en vez de recortado:
             // con `limit(50)` el operador no tenía forma de llegar a nada más
@@ -232,21 +244,61 @@ class GestorUserController extends Controller
             // del mismo segundo son indistinguibles al ordenar, y sin un
             // desempate estable una fila puede repetirse o perderse al pasar de
             // página.
-            'historial' => $gestorUser->historial()
+            $historial = $gestorUser->historial()
                 ->latest('id')
                 ->paginate(self::HISTORIAL_POR_PAGINA)
-                ->withQueryString(),
+                ->withQueryString();
+
             // Las 10 últimas operaciones con su detalle por cuenta, que es lo
             // que alimenta el polling del panel (Fase 3.2).
-            'operaciones' => $gestorUser->operaciones()->with('cuentas')->limit(10)->get(),
+            $operaciones = $gestorUser->operaciones()->with('cuentas')->limit(10)->get();
+        } else {
+            $subsistemasDisponibles = collect();
+            $historial = new LengthAwarePaginator([], 0, self::HISTORIAL_POR_PAGINA);
+            $operaciones = collect();
+        }
+
+        return view('gestor-users.show', [
+            'gestorUser' => $gestorUser,
+            // Solo se pueden vincular subsistemas activos en los que el gestor
+            // todavía não tem conta: el alta de una cuenta es única por
+            // gestor y subsistema.
+            'subsistemasDisponibles' => $subsistemasDisponibles,
+            'historial' => $historial,
+            'operaciones' => $operaciones,
             // El cartorial: los bloques que documentan a esta persona. Los arma
             // el servicio, no la vista, porque van a crecer sección a sección.
-            'cartorial' => $this->cartorialService->bloques($gestorUser),
+            // Sin la ficha completa (rol `dp`), el panel de GLPI llega sin el
+            // login ni el ID externo de la cuenta.
+            'cartorial' => $this->cartorialService->bloques($gestorUser, $verFichaCompleta),
             // Los documentos del cartorial no viajan aquí: viven en Adagio y
             // se piden bajo demanda al activar la pestaña (cartorialDocumentos).
             // Los termos emitidos para esta persona, con su ciclo de vida.
             'cartorialTermos' => $this->cartorialService->termosDe($gestorUser),
+            // Catálogo de tipos para el selector de subida de documentos,
+            // ordenado por nombre para encontrarlo en el desplegable.
+            'tiposDocumentosCartorial' => $this->tiposDocumentosCartorial(),
         ]);
+    }
+
+    /**
+     * Tipos de documento del cartorial (id => nombre en Adagio), ordenados
+     * por nombre. El catálogo es `config/cartorial_tipos_documento.php`.
+     *
+     * @return array<int, string>
+     */
+    private function tiposDocumentosCartorial(): array
+    {
+        $tipos = (array) config('cartorial_tipos_documento', []);
+
+        uksort($tipos, function (int $a, int $b) use ($tipos): int {
+            $comparacion = Str::lower(Str::ascii((string) ($tipos[$a] ?? '')))
+                <=> Str::lower(Str::ascii((string) ($tipos[$b] ?? '')));
+
+            return $comparacion !== 0 ? $comparacion : ($a <=> $b);
+        });
+
+        return $tipos;
     }
 
     /**
@@ -262,7 +314,7 @@ class GestorUserController extends Controller
         string $tipo,
         string $id,
     ): JsonResponse {
-        $this->authorize('view', $gestorUser);
+        $this->authorize('viewCartorial', $gestorUser);
 
         $cuenta = $gestorUser->subsystemAccounts
             ->first(fn (UserSubsystemAccount $cuenta): bool => $cuenta->subsystem?->slug === 'glpi');
@@ -293,7 +345,7 @@ class GestorUserController extends Controller
         GestorUser $gestorUser,
         CartorialService $cartorial,
     ): JsonResponse {
-        $this->authorize('view', $gestorUser);
+        $this->authorize('viewCartorial', $gestorUser);
 
         $cuenta = $gestorUser->subsystemAccounts
             ->first(fn (UserSubsystemAccount $cuenta): bool => $cuenta->subsystem?->slug === 'adagio');
@@ -303,6 +355,7 @@ class GestorUserController extends Controller
         if ($cuenta === null || $cuenta->subsystem === null || blank($idCartorialDado)) {
             return response()->json([
                 'documentos' => [],
+                'envios' => $this->enviosCartorialLocales($cuenta),
                 'mensaje' => 'O gestor não tem cartorial no Adagio.',
             ]);
         }
@@ -339,8 +392,47 @@ class GestorUserController extends Controller
 
         return response()->json([
             'documentos' => $documentos,
+            'envios' => $this->enviosCartorialLocales($cuenta),
             'mensaje' => $resultado->mensaje,
         ]);
+    }
+
+    /**
+     * Los envíos de documentos registrados en esta aplicación para la cuenta
+     * de Adagio del gestor (los que encola `CartorialDocumentosService`).
+     *
+     * Viajan junto a los documentos que ya están en Adagio: aquellos
+     * residen allí, pero estos tienen estado propio (`pendiente`, `enviado`
+     * o `error`, con sus intentos y el último error), que es lo que la
+     * pestaña necesita para decir en qué va cada subida y permitir
+     * reintentar la que falló.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function enviosCartorialLocales(?UserSubsystemAccount $cuenta): array
+    {
+        if ($cuenta === null) {
+            return [];
+        }
+
+        $tipos = (array) config('cartorial_tipos_documento', []);
+
+        return CartorialDocumento::query()
+            ->where('user_subsystem_account_id', $cuenta->id)
+            ->latest('id')
+            ->get()
+            ->map(fn (CartorialDocumento $documento): array => [
+                'id' => $documento->id,
+                'tipo' => $documento->tipo,
+                'tipo_nombre' => $tipos[$documento->tipo] ?? null,
+                'data_vencimento' => $documento->data_vencimiento?->format('Y-m-d'),
+                'estado' => $documento->estado->value,
+                'estado_etiqueta' => $documento->estado->etiqueta(),
+                'intentos' => $documento->intentos,
+                'error' => $documento->respuesta['error'] ?? null,
+                'created_at' => $documento->created_at?->format('d/m/Y H:i'),
+            ])
+            ->all();
     }
 
     /**
@@ -353,7 +445,7 @@ class GestorUserController extends Controller
      */
     public function cartorialFicha(GestorUser $gestorUser): JsonResponse
     {
-        $this->authorize('view', $gestorUser);
+        $this->authorize('viewCartorial', $gestorUser);
 
         return response()->json($this->cartorialService->fichaCartorial($gestorUser));
     }
@@ -369,7 +461,7 @@ class GestorUserController extends Controller
      */
     public function sincronizarMedios(GestorUser $gestorUser): JsonResponse
     {
-        $this->authorize('view', $gestorUser);
+        $this->authorize('viewCartorial', $gestorUser);
 
         $cuenta = $gestorUser->subsystemAccounts
             ->first(fn (UserSubsystemAccount $cuenta): bool => $cuenta->subsystem?->slug === 'glpi');

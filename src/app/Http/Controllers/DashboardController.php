@@ -19,6 +19,11 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
+        // El dashboard es de operaciones (métricas, cuentas, conexiones) y
+        // el rol `dp` no entra: solo cartorial, termos y suspensión de
+        // gestores. La ruta solo exige `auth`, así que el cierre va aquí.
+        abort_if(request()->user()?->isDp(), 403);
+
         // Clave nueva (_v3) para descartar entradas viejas con otra forma
         $metrics = Cache::remember('dashboard_metrics_v3', 60, fn () => $this->buildMetrics());
 

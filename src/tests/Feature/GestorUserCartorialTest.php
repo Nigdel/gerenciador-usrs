@@ -708,6 +708,40 @@ class GestorUserCartorialTest extends TestCase
         $this->assertSame([['tipo' => 'Computer', 'id' => '91']], $cuenta->refresh()->configuracion_adicional['medios'] ?? null);
     }
 
+    public function test_dp_puede_ver_y_sincronizar_los_medios_sin_ver_la_ficha_completa(): void
+    {
+        // `dp` trabaja los medios desde la pestaña Termos: detalle y
+        // sincronización van con `viewCartorial`, no con `view`, para que
+        // no necesite la ficha completa (donde no puede entrar).
+        $gestor = $this->gestor();
+        $cuenta = $this->cuentaGlpi($gestor, ['medios' => [], 'tem_meios' => false]);
+
+        $this->equipos = [[
+            'id' => 91,
+            'name' => 'Notebook Dell Latitude 5440',
+            'serial' => 'DL5440-88421',
+            'states_id' => 'Ativo',
+            'locations_id' => 'Sede — Sala 3',
+            'date_creation' => '2026-04-15 10:00:00',
+        ]];
+
+        $this->actingAs(User::factory()->dp()->create());
+
+        $this->get(route('gestor-users.medios.show', [$gestor, 'Computer', '91']))
+            ->assertOk()
+            ->assertJsonPath('datos.Nome', 'Notebook Dell Latitude 5440');
+
+        $respuesta = $this->postJson(route('gestor-users.medios.sincronizar', $gestor))
+            ->assertOk();
+
+        $this->assertStringContainsString('Computador', (string) $respuesta->json('html'));
+        $this->assertSame([['tipo' => 'Computer', 'id' => '91']], $cuenta->refresh()->configuracion_adicional['medios'] ?? null);
+
+        // Pero el polling de operaciones sigue siendo de la ficha completa.
+        $this->get(route('gestor-users.operaciones.show', [$gestor, 'uuid-inexistente']))
+            ->assertForbidden();
+    }
+
     public function test_los_medios_van_dentro_del_panel_de_glpi(): void
     {
         // Los medios son los "itens" vinculados al usuario en GLPI: se leen

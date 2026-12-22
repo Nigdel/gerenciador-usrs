@@ -146,6 +146,12 @@ class ApiTokenCommand extends Command
             return null;
         }
 
+        if ($user->isDp()) {
+            $this->components->error('Não é possível emitir token para um usuário com perfil dp.');
+
+            return null;
+        }
+
         return $user;
     }
 }

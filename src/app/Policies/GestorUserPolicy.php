@@ -15,15 +15,33 @@ class GestorUserPolicy
      */
     public function viewAny(User $user): bool
     {
-        return in_array($user->role, ['admin', 'operador', 'auditor']);
+        return in_array($user->role, ['admin', 'operador', 'auditor', 'dp']);
     }
 
     /**
      * Determine whether the user can view the model.
+     *
+     * Es la ficha completa: cuentas y credenciales de subsistemas,
+     * operaciones e histórico. El rol `dp` no entra aquí: tiene su propia
+     * ability (`viewCartorial`) para la parte documental, y mezclar ambas
+     * le abriría por URL el polling de operaciones y el resto de datos.
      */
     public function view(User $user, GestorUser $gestorUser): bool
     {
         return in_array($user->role, ['admin', 'operador', 'auditor']);
+    }
+
+    /**
+     * Ver la ficha reducida: datos básicos, cartorial y termos.
+     *
+     * Es la puerta de entrada de la ficha para `dp`. Los endpoints
+     * documentales (ficha y documentos del cartorial, detalle y
+     * sincronización de medios) se autorizan con esta ability y no con
+     * `view`, para que `dp` no necesite —ni obtenga— la ficha completa.
+     */
+    public function viewCartorial(User $user, GestorUser $gestorUser): bool
+    {
+        return in_array($user->role, ['admin', 'operador', 'auditor', 'dp']);
     }
 
     /**
@@ -87,10 +105,14 @@ class GestorUserPolicy
 
     /**
      * Suspend or reactivate the manager and all accounts captured for that action.
+     *
+     * Suspender también lo puede hacer `dp` (Departamento Pessoal), sin
+     * aprobación: es la única acción sobre el gestor que tiene fuera de la
+     * parte documental. Reactivar sigue siendo solo de admin.
      */
     public function suspendManager(User $user, GestorUser $gestorUser): bool
     {
-        return $user->role === 'admin';
+        return in_array($user->role, ['admin', 'dp']);
     }
 
     public function reactivateManager(User $user, GestorUser $gestorUser): bool
@@ -104,7 +126,7 @@ class GestorUserPolicy
      */
     public function viewTermos(User $user, GestorUser $gestorUser): bool
     {
-        return in_array($user->role, ['admin', 'operador', 'auditor']);
+        return in_array($user->role, ['admin', 'operador', 'auditor', 'dp']);
     }
 
     /**
@@ -114,7 +136,7 @@ class GestorUserPolicy
      */
     public function generarTermo(User $user, GestorUser $gestorUser): bool
     {
-        return in_array($user->role, ['admin', 'operador'])
+        return in_array($user->role, ['admin', 'operador', 'dp'])
             && ! $gestorUser->estaDadoDeBaja();
     }
 
@@ -124,7 +146,18 @@ class GestorUserPolicy
      */
     public function actualizarTermo(User $user, GestorUser $gestorUser): bool
     {
-        return in_array($user->role, ['admin', 'operador']);
+        return in_array($user->role, ['admin', 'operador', 'dp']);
+    }
+
+    /**
+     * Subir (o reintentar) un documento al cartorial del gestor en Adagio.
+     *
+     * Lo puede hacer quien trabaja la parte documental: admin, operador y
+     * `dp`. El auditor no, porque es solo lectura.
+     */
+    public function subirDocumentoCartorial(User $user, GestorUser $gestorUser): bool
+    {
+        return in_array($user->role, ['admin', 'operador', 'dp']);
     }
 
     /**

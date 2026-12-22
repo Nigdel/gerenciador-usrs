@@ -40,6 +40,9 @@
                     @endforeach
                 </select>
             </div>
+            {{-- El filtro por subsistema no se ofrece a `dp`: no trabaja con
+                 cuentas de subsistemas y el servidor tampoco lo aplica. --}}
+            @unless (auth()->user()?->isDp())
             <div>
                 <label class="sr-only" for="filtro-subsistema">Subsistema</label>
                 <select id="filtro-subsistema" class="{{ $input }}" name="subsistema">
@@ -49,6 +52,7 @@
                     @endforeach
                 </select>
             </div>
+            @endunless
             <div class="flex gap-2 sm:col-span-2 lg:col-span-1">
                 <button class="{{ $btnPrimary }}" type="submit">Filtrar</button>
                 @if (($filtros['q'] ?? '') !== '' || ($filtros['estado'] ?? '') !== '' || ($filtros['subsistema'] ?? '') !== '')
@@ -78,7 +82,9 @@
                             <th scope="col" class="px-4 py-3.5 font-bold">Empresa</th>
                             <th scope="col" class="px-4 py-3.5 font-bold">E-mail corporativo</th>
                             <th scope="col" class="px-4 py-3.5 font-bold">Status</th>
+                            @unless (auth()->user()?->isDp())
                             <th scope="col" class="px-4 py-3.5 text-center font-bold">Contas</th>
+                            @endunless
                             <th scope="col" class="px-4 py-3.5 font-bold"><span class="sr-only">Ações</span></th>
                         </tr>
                     </thead>
@@ -117,7 +123,9 @@
                                         </span>
                                     @endif
                                 </td>
+                                @unless (auth()->user()?->isDp())
                                 <td class="px-4 py-3.5 text-center font-mono font-bold text-[#17211b]">{{ $gestorUser->subsystem_accounts_count }}</td>
+                                @endunless
                                 <td class="px-4 py-3.5">
                                     <div class="flex items-center justify-start gap-2 whitespace-nowrap sm:justify-end">
                                         <a class="{{ $btnSecondary }} {{ $btnIcon }}" href="{{ route('gestor-users.show', $gestorUser) }}" aria-label="Ver {{ $gestorUser->nombre_completo }}" title="Ver"><svg class="h-4 w-4" aria-hidden="true"><use href="#icon-eye"></use></svg><span class="sr-only">Ver</span></a>

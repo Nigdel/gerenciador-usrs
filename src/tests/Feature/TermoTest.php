@@ -907,6 +907,58 @@ class TermoTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_dp_puede_generar_enviar_a_zapsign_subir_firmado_y_enviar_al_cartorial_pero_no_anular(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor, ['id_cartorial_dado' => '501', 'tem_cartorial' => true]);
+
+        $this->actingAs(User::factory()->dp()->create());
+
+        // El ciclo completo de un termo, como lo haría un operador.
+        $this->getJson(route('gestor-users.termos.formulario', [$gestor, 'Computer', '91']))
+            ->assertOk();
+
+        $this->post(route('gestor-users.termos.store', $gestor), $this->datosTermo())
+            ->assertSessionHasNoErrors();
+
+        $termo = Termo::firstOrFail();
+
+        $this->post(route('gestor-users.termos.enviado', [$gestor, $termo]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(TermoEstado::Enviado, $termo->refresh()->estado);
+        $this->assertDatabaseHas('zap_sign_documents', ['token' => 'doc-token-123', 'termo_id' => $termo->id]);
+        $this->assertSame('pt-br', $this->creacionZapSign['lang'] ?? null);
+
+        $this->post(route('gestor-users.termos.firmado', [$gestor, $termo]), [
+            'pdf_firmado' => UploadedFile::fake()->createWithContent('firmado.pdf', "%PDF-1.4\ncontenido firmado de prueba"),
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(TermoEstado::Firmado, $termo->refresh()->estado);
+
+        $this->get(route('gestor-users.termos.pdf', [$gestor, $termo]))->assertOk();
+        $this->get(route('gestor-users.termos.firmado.pdf', [$gestor, $termo]))->assertOk();
+
+        $this->getJson(route('gestor-users.termos.cartorial.preview', [$gestor, $termo]))
+            ->assertOk()
+            ->assertJsonPath('puede_enviar', true)
+            ->assertJsonPath('tipo_adagio', 98);
+
+        $this->postJson(route('gestor-users.termos.cartorial.store', [$gestor, $termo]))
+            ->assertOk()
+            ->assertJsonPath('mensaje', 'Termo enviado ao cartorial.');
+
+        $this->assertSame(98, $this->envioCartorialRecibido['documentos'][0]['tipo'] ?? null);
+
+        // Anular sigue fuera de su alcance.
+        $this->post(route('gestor-users.termos.anular', [$gestor, $termo]), [
+            'motivo_anulacion' => 'Equipo devuelto antes de la firma.',
+        ])->assertForbidden();
+
+        $this->assertSame(TermoEstado::Firmado, $termo->refresh()->estado);
+    }
+
     public function test_el_cartorial_muestra_el_estado_del_termo_del_medio(): void
     {
         $gestor = $this->gestor();

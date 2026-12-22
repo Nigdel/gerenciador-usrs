@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CartorialDocumentoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GestorUserController;
 use App\Http\Controllers\ProfileController;
@@ -113,6 +114,21 @@ Route::middleware('auth')->group(function () {
         'gestor-users/{gestorUser}/cartorial-ficha',
         [GestorUserController::class, 'cartorialFicha']
     )->name('gestor-users.cartorial-ficha');
+
+    // Subida manual de un documento al cartorial: el archivo se encola con
+    // el mismo mecanismo que los ingresos y el estado del envío se ve en
+    // la pestaña Cartorial. Actualizar un documento es enviar otro del
+    // mismo tipo (Adagio lo reemplaza). El reintento es el del registro
+    // local que quedó en error.
+    Route::post(
+        'gestor-users/{gestorUser}/cartorial-documentos',
+        [CartorialDocumentoController::class, 'store']
+    )->name('gestor-users.cartorial-documentos.store');
+
+    Route::post(
+        'gestor-users/{gestorUser}/cartorial-documentos/{documento}/reintentar',
+        [CartorialDocumentoController::class, 'reintentar']
+    )->whereNumber('documento')->name('gestor-users.cartorial-documentos.reintentar');
 
     // Termos de responsabilidad. Van dentro de {gestorUser} por la misma razón
     // que los medios: el documento pertenece a una persona, y la ruta lo dice.

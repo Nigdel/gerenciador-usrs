@@ -42,6 +42,10 @@ class ProfileController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        // `dp` solo edita su perfil: borrar la cuenta de la aplicación no
+        // forma parte de su trabajo, igual que no cambia contraseñas.
+        abort_if($request->user()?->isDp(), 403);
+
         $request->validateWithBag('userDeletion', [
             'password' => ['required', 'current_password'],
         ]);

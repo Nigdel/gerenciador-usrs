@@ -95,7 +95,7 @@ class EnviarDocumentoCartorialJobTest extends TestCase
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/enviarDocumento')
             && $request['usuario_id'] == '77'
             && $request['documentos'][0]['tipo'] === 1
-            && $request['documentos'][0]['data_vencimiento'] === '2026-12-31'
+            && ($request['documentos'][0]['data_vencimento'] ?? null) === '2026-12-31'
             && $request['documentos'][0]['base64'] === base64_encode('contenido-pdf'));
     }
 

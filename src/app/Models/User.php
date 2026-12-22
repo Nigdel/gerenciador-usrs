@@ -29,7 +29,7 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     /** Roles válidos del operador del sistema. */
-    public const ROLES = ['admin', 'operador', 'auditor'];
+    public const ROLES = ['admin', 'operador', 'auditor', 'dp'];
 
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
@@ -68,5 +68,10 @@ class User extends Authenticatable
     public function isAuditor(): bool
     {
         return $this->role === 'auditor';
+    }
+
+    public function isDp(): bool
+    {
+        return $this->role === 'dp';
     }
 }

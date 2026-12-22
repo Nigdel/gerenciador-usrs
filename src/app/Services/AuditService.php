@@ -79,6 +79,10 @@ class AuditService
 
     public const TERMO_ANULADO = 'termo.anulado';
 
+    public const CARTORIAL_DOCUMENTO_SUBIDO = 'cartorial_documento.subido';
+
+    public const CARTORIAL_DOCUMENTO_REINTENTADO = 'cartorial_documento.reintentado';
+
     public const INGRESO_REGISTRADO = 'ingreso.registrado';
 
     /*

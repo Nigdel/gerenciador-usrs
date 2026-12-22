@@ -70,7 +70,7 @@ class GestorUserCartorialService
      *
      * @return list<array{clave: string, paneles: list<array{titulo: string, descripcion: string, ancho: string, campos: list<array{etiqueta: string, valor: ?string}>, tabla?: array{titulo: string, descripcion: string, columnas: list<string>, filas: list<array<string, mixed>>}>}>}>
      */
-    public function bloques(GestorUser $gestorUser): array
+    public function bloques(GestorUser $gestorUser, bool $incluirCredencialesGlpi = true): array
     {
         return [
             [
@@ -85,7 +85,7 @@ class GestorUserCartorialService
                 // GLPI ocupa la fila entera: su panel lleva el listado de medios.
                 'clave' => 'glpi',
                 'paneles' => [
-                    $this->panelCuentaGlpi($gestorUser),
+                    $this->panelCuentaGlpi($gestorUser, $incluirCredencialesGlpi),
                 ],
             ],
         ];
@@ -490,7 +490,7 @@ class GestorUserCartorialService
      *
      * @return array{titulo: string, descripcion: string, ancho: string, campos: list<array{etiqueta: string, valor: ?string}>, tabla?: array{titulo: string, descripcion: string, columnas: list<string>, filas: list<array<string, mixed>>}>}
      */
-    private function panelCuentaGlpi(GestorUser $gestorUser): array
+    private function panelCuentaGlpi(GestorUser $gestorUser, bool $incluirCredenciales = true): array
     {
         $cuenta = $this->cuentaDe($gestorUser, 'glpi');
 
@@ -509,10 +509,15 @@ class GestorUserCartorialService
             'titulo' => 'Conta em GLPI',
             'descripcion' => 'A conta do usuário no service desk (GLPI) e os meios atribuídos a ela.',
             'ancho' => 'completo',
-            'campos' => [
-                ['etiqueta' => 'Login', 'valor' => $cuenta->credencial_usuario],
-                ['etiqueta' => 'ID externo', 'valor' => $cuenta->external_account_id],
-            ],
+            // El login y el ID externo de la cuenta de GLPI son credenciales
+            // de un subsistema: quien solo trabaja la parte documental
+            // (`dp`) ve los medios y sus termos, pero no esos datos.
+            'campos' => $incluirCredenciales
+                ? [
+                    ['etiqueta' => 'Login', 'valor' => $cuenta->credencial_usuario],
+                    ['etiqueta' => 'ID externo', 'valor' => $cuenta->external_account_id],
+                ]
+                : [],
             'tabla' => $this->tablaMedios($gestorUser, $cuenta),
         ];
     }
