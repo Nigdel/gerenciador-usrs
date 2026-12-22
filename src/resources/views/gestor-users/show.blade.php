@@ -24,7 +24,13 @@ $card = 'rounded-xl border border-[#d9e2dc] bg-white';
 // servidor ya no carga lo primero para este último; aquí se decide qué
 // pestañas existen y cuál se abre de entrada.
 $verFichaCompleta = auth()->user()?->can('view', $gestorUser) ?? false;
-$pestanaInicial = $verFichaCompleta ? 'general' : 'cartorial';
+// Enlace profundo `?tab=`: el panel de `dp` enlaza ya a la pestaña de
+// trabajo. Solo se aceptan las pestañas que existen para este usuario; el
+// resto cae en la inicial de siempre.
+$pestanasPermitidas = $verFichaCompleta ? ['general', 'cartorial', 'termos'] : ['cartorial', 'termos'];
+$pestanaInicial = in_array(request('tab'), $pestanasPermitidas, true)
+    ? request('tab')
+    : ($verFichaCompleta ? 'general' : 'cartorial');
 
 // Operações aún abiertas (las consulta el polling de Alpine)
 $abiertas = $operaciones

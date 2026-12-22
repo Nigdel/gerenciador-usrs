@@ -28,24 +28,9 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        // `dp` no tiene dashboard: su destino es el listado de gestores. La
-        // URL a la que iba antes de iniciar sesión solo se respeta si no es
-        // el dashboard; si lo es, esa página le daría 403 al aterrizar.
-        $destino = route('dashboard', absolute: false);
-
-        if ($request->user()?->isDp()) {
-            $destino = route('gestor-users.index', absolute: false);
-
-            $intended = $request->session()->pull('url.intended');
-
-            if (is_string($intended) && $intended !== '' && ! str_contains($intended, '/dashboard')) {
-                return redirect()->to($intended);
-            }
-
-            return redirect()->to($destino);
-        }
-
-        return redirect()->intended($destino);
+        // Todos aterrizan en su dashboard: el de métricas para los roles de
+        // operación y la cola de trabajo documental para `dp`.
+        return redirect()->intended(route('dashboard', absolute: false));
     }
 
     /**

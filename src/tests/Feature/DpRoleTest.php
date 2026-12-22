@@ -3,13 +3,22 @@
 namespace Tests\Feature;
 
 use App\Enums\ApiAbility;
+use App\Enums\CartorialDocumentoEstado;
+use App\Enums\GestorUserStatus;
 use App\Enums\MotivoSuspensionGestor;
 use App\Enums\OperationStatus;
+use App\Enums\OperationType;
+use App\Enums\TermoEstado;
+use App\Enums\TermoTipo;
+use App\Models\AuditLog;
+use App\Models\CartorialDocumento;
 use App\Models\GestorUser;
 use App\Models\ProvisioningOperation;
 use App\Models\Subsystem;
+use App\Models\Termo;
 use App\Models\User;
 use App\Models\UserSubsystemAccount;
+use App\Services\AuditService;
 use App\Services\Subsystems\EmailService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -21,7 +30,7 @@ use Tests\TestCase;
 /**
  * Rol `dp` (Departamento Pessoal): solo la parte cartorial y los termos de
  * cada gestor, más suspenderlo. Todo lo demás —subsistemas, cuentas,
- * operaciones, usuarios de la aplicación, dashboard, contraseñas, altas,
+ * operaciones, usuarios de la aplicación, contraseñas, altas,
  * bajas, reactivar, anular termos y la API— le devuelve 403 en el servidor,
  * no solo se le oculta en la interfaz.
  */
@@ -96,16 +105,20 @@ class DpRoleTest extends TestCase
         });
     }
 
-    public function test_dp_tras_login_va_al_listado_de_gestores_y_no_al_dashboard(): void
+    public function test_dp_tras_login_va_a_su_panel(): void
     {
         $dp = User::factory()->dp()->create();
 
         $this->post('/login', [
             'email' => $dp->email,
             'password' => 'password',
-        ])->assertRedirect(route('gestor-users.index', absolute: false));
+        ])->assertRedirect(route('dashboard', absolute: false));
 
         $this->assertAuthenticatedAs($dp);
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Painel do Departamento Pessoal');
     }
 
     public function test_dp_puede_listar_y_ver_la_ficha_reducida_sin_datos_de_sistemas(): void
@@ -173,8 +186,9 @@ class DpRoleTest extends TestCase
         $dp = User::factory()->dp()->create();
         $this->actingAs($dp);
 
-        // Dashboard y usuarios de la aplicación.
-        $this->get(route('dashboard'))->assertForbidden();
+        // Usuarios de la aplicación (el dashboard de dp es su panel, que se
+        // comprueba en su propio test).
+        $this->get(route('dashboard'))->assertOk();
         $this->get(route('users.index'))->assertForbidden();
         $this->get(route('users.create'))->assertForbidden();
         $this->get(route('users.show', $dp))->assertForbidden();
@@ -420,5 +434,115 @@ class DpRoleTest extends TestCase
             ->assertOk()
             ->assertSee('Ana Silva')
             ->assertDontSee('Bruno Costa');
+    }
+
+    public function test_dp_ve_su_panel_con_la_cola_de_trabajo_y_sin_metricas_de_operacion(): void
+    {
+        $gestor = $this->gestor();
+        $adagio = $this->subsystem('adagio', 'Adagio');
+        $glpi = $this->subsystem('glpi', 'GLPI');
+        $cuentaAdagio = $this->cuenta($gestor, $adagio, 'ana@klios.com.br', '77', ['id_cartorial_dado' => '501']);
+        $cuentaGlpi = $this->cuenta($gestor, $glpi, 'ana.silva', '621', [
+            'medios' => [
+                ['tipo' => 'Computer', 'id' => '91'],
+                ['tipo' => 'Computer', 'id' => '92'],
+                ['tipo' => 'Computer', 'id' => '93'],
+            ],
+        ]);
+
+        $termo = fn (array $datos): Termo => Termo::create(array_merge([
+            'gestor_user_id' => $gestor->id,
+            'user_subsystem_account_id' => $cuentaGlpi->id,
+            'item_type' => 'Computer',
+            'tipo' => TermoTipo::Entrega,
+            'estado' => TermoEstado::Generado,
+            'datos' => [],
+            'pdf_generado' => 'termos/x.pdf',
+        ], $datos));
+
+        // Tres pendencias reales y un termo ya enviado al cartorial (fuera).
+        $termo(['item_id' => 91, 'item_name' => 'Notebook pendente de envio', 'generado_at' => now()->subDays(2)]);
+        $termo(['item_id' => 92, 'item_name' => 'Notebook aguardando assinatura', 'estado' => TermoEstado::Enviado, 'generado_at' => now()->subDays(10), 'enviado_at' => now()->subDays(9)]);
+        $termo(['item_id' => 94, 'item_name' => 'Notebook assinado para cartorial', 'estado' => TermoEstado::Firmado, 'firmado_at' => now()->subDays(3), 'pdf_firmado' => 'termos/firmado.pdf']);
+        $yaEnviado = $termo(['item_id' => 95, 'item_name' => 'Notebook ja no cartorial', 'estado' => TermoEstado::Firmado, 'firmado_at' => now()->subDay(), 'pdf_firmado' => 'termos/firmado2.pdf']);
+
+        AuditLog::create([
+            'user_id' => User::factory()->admin()->create()->id,
+            'action' => AuditService::TERMO_ENVIADO_CARTORIAL,
+            'origen' => 'web',
+            'payload' => ['termo_id' => $yaEnviado->id],
+            'performed_at' => now(),
+        ]);
+
+        CartorialDocumento::create([
+            'user_subsystem_account_id' => $cuentaAdagio->id,
+            'tipo' => 5,
+            'archivo_path' => 'cartorial/documentos/aso.pdf',
+            'estado' => CartorialDocumentoEstado::Error,
+            'respuesta' => ['error' => 'Cartorial recusou o envio (HTTP 500)'],
+            'intentos' => 5,
+        ]);
+
+        $sinCartorial = $this->gestor([
+            'nombre_completo' => 'Bruno Costa',
+            'cpf' => '98765432100',
+            'usuario' => 'bruno.costa',
+        ]);
+
+        $suspenso = $this->gestor([
+            'nombre_completo' => 'Carla Dias',
+            'cpf' => '11144477735',
+            'usuario' => 'carla.dias',
+        ]);
+        $suspenso->update([
+            'estado' => GestorUserStatus::Suspendido,
+            'motivo_suspension_gestor' => MotivoSuspensionGestor::Ferias,
+            'suspendido_at' => now()->subDays(2),
+        ]);
+
+        ProvisioningOperation::create([
+            'gestor_user_id' => $gestor->id,
+            'tipo' => OperationType::SuspensionGestor,
+            'estado' => OperationStatus::Pendiente,
+            'payload' => [
+                'motivo_suspension_gestor' => MotivoSuspensionGestor::Atestado->value,
+                'inicio_suspension_gestor' => now()->addDay()->toIso8601String(),
+                'fin_suspension_gestor' => now()->addDays(6)->toIso8601String(),
+            ],
+            'actor_nombre' => 'DP',
+            'origen' => 'web',
+        ]);
+
+        $this->assertNotNull($sinCartorial);
+
+        $this->actingAs(User::factory()->dp()->create());
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Painel do Departamento Pessoal')
+            // La cola de termos, con su próxima acción.
+            ->assertSee('Notebook pendente de envio')
+            ->assertSee('Enviar para assinatura')
+            ->assertSee('Notebook aguardando assinatura')
+            ->assertSee('há 9 dias')
+            ->assertSee('Notebook assinado para cartorial')
+            ->assertSee('Enviar ao cartorial')
+            ->assertDontSee('Notebook ja no cartorial')
+            // El documento en error, reintentable desde el panel.
+            ->assertSee('Cartorial recusou o envio (HTTP 500)')
+            ->assertSee('Tentar novamente')
+            // El medio 93 no tiene termo vigente; 91 y 92 sí.
+            ->assertSee('Equipamentos sem termo vigente')
+            ->assertSee('1 equipamento')
+            // Atenciones: sin cartorial y suspensiones.
+            ->assertSee('Sem cartorial no Adagio')
+            ->assertSee('Bruno Costa')
+            ->assertSee('Programadas')
+            ->assertSee('Carla Dias')
+            ->assertSee('Férias')
+            // Nada del panel de métricas de operaciones.
+            ->assertDontSee('Painel de Métricas')
+            ->assertDontSee('Usuários Totais')
+            ->assertDontSee('Operações Falhas');
     }
 }
