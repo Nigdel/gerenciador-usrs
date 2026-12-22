@@ -177,7 +177,11 @@ Route::middleware('auth')->group(function () {
         [UserSubsystemAccountController::class, 'storeMany']
     )->name('gestor-users.accounts.store-many');
 
+    // Sin `show`: el controlador no tiene ese método ni hay vista para una
+    // cuenta aislada (se trabaja desde la ficha, el índice y la edición).
+    // La ruta que registraba el resource devolvía 500 al entrar.
     Route::resource('gestor-users.accounts', UserSubsystemAccountController::class)
+        ->except(['show'])
         ->parameters([
             'gestor-users' => 'gestorUser',
             'accounts' => 'userSubsystemAccount',
