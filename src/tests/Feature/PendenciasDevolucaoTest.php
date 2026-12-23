@@ -439,6 +439,42 @@ class PendenciasDevolucaoTest extends TestCase
         $this->assertSame([], $servicio->listarPersistidas($gestor->id)['pendencias']);
     }
 
+    public function test_una_entrega_sin_firmar_no_crea_pendencia_pero_el_medio_en_glpi_si(): void
+    {
+        $gestor = $this->gestor();
+        $cuentaGlpi = $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+
+        // Entrega apenas enviada (não assinada) e nenhum meio no GLPI:
+        // não é constância de entrega, logo não há pendência.
+        $this->termoLocal($gestor, $cuentaGlpi, [
+            'item_type' => 'Monitor',
+            'item_id' => 222,
+            'item_name' => '24B1W1G5',
+            'item_serial' => 'PUINCXA002427',
+            'estado' => TermoEstado::Enviado,
+            'pdf_firmado' => null,
+        ]);
+
+        $this->equiposGlpi = [];
+        $this->documentosAdagio = [];
+
+        $servicio = app(PendenciasDevolucaoService::class);
+        $this->assertSame([], $servicio->generarPendencias($gestor->id)['pendencias']);
+
+        // O mesmo meio atribuído no GLPI sí gera pendência (a fonte é o
+        // GLPI, não o termo sem firma).
+        $this->equiposGlpi = [[
+            'tipo' => 'Computer', 'id' => 91, 'name' => 'Notebook Dell', 'serial' => 'DL91',
+            'users_id' => '621', 'is_deleted' => 0,
+        ]];
+        Cache::flush();
+
+        $pendencias = $servicio->generarPendencias($gestor->id)['pendencias'];
+        $this->assertCount(1, $pendencias);
+        $this->assertSame('Computer:91', $pendencias[0]['clave']);
+    }
+
     public function test_el_endpoint_exige_ver_termos_y_devuelve_las_pendencias(): void
     {
         $gestor = $this->gestor();

@@ -118,11 +118,10 @@ class TermoService
 
         // Sin medio en GLPI (ya no está asignado, o fue dado de baja del
         // inventario), la devolução se puede emitir desde el termo de
-        // entrega local vigente: su snapshot congeló usuario, empresa,
-        // dispositivo e imágenes tal como se entregaron, aunque la firma
-        // de la entrega todavía esté en curso.
+        // entrega firmado local: su snapshot congeló usuario, empresa,
+        // dispositivo e imágenes tal como se entregaron.
         if ($dispositivo === null) {
-            $snapshot = $this->termoEntregaVigente($gestorUser, $itemType, $itemId);
+            $snapshot = $this->termoEntregaFirmado($gestorUser, $itemType, $itemId);
             $dispositivo = $snapshot?->seccion('dispositivo') ?: null;
         }
 
@@ -167,18 +166,17 @@ class TermoService
     }
 
     /**
-     * El último termo de entrega vigente del medio en este sistema, si lo
+     * El último termo de entrega firmado del medio en este sistema, si lo
      * hay: es la constancia local de que el equipo fue entregado a esta
-     * persona, aunque GLPI ya no se lo atribuya. Vale generado, enviado o
-     * firmado: el snapshot con los datos del equipo existe desde que se
-     * generó el termo.
+     * persona, aunque GLPI ya no se lo atribuya. Una entrega apenas
+     * generada/enviada todavía no es esa constancia.
      */
-    private function termoEntregaVigente(GestorUser $gestorUser, string $itemType, int|string $itemId): ?Termo
+    private function termoEntregaFirmado(GestorUser $gestorUser, string $itemType, int|string $itemId): ?Termo
     {
         return Termo::query()
             ->where('gestor_user_id', $gestorUser->id)
             ->where('tipo', TermoTipo::Entrega->value)
-            ->vigentes()
+            ->where('estado', TermoEstado::Firmado->value)
             ->delMedio($itemType, $itemId)
             ->latest('id')
             ->first();

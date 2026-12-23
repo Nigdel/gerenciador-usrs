@@ -472,6 +472,13 @@ class PendenciasDevolucaoService
             ->get();
 
         foreach ($termos as $termo) {
+            // Una entrega apenas generada/enviada todavía no es constancia
+            // de entrega: no crea pendencia por sí sola. (Si el medio sigue
+            // en GLPI, la pendencia nace de GLPI, no de este termo.)
+            if ($termo->tipo === TermoTipo::Entrega && $termo->estado !== TermoEstado::Firmado) {
+                continue;
+            }
+
             $clave = $termo->item_type.':'.(string) $termo->item_id;
             $entrada = $entradas[$clave] ?? [
                 'clave' => $clave,

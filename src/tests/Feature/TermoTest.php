@@ -853,13 +853,13 @@ class TermoTest extends TestCase
         $this->assertSame(TermoEstado::Generado, $devolucao->estado);
     }
 
-    public function test_devolucao_desde_termo_de_entrega_enviado_aunque_o_meio_nao_esteja_no_glpi(): void
+    public function test_una_entrega_apenas_enviada_no_habilita_la_devolucao_por_snapshot(): void
     {
         $gestor = $this->gestor();
         $this->cuentaGlpi($gestor);
 
-        // Entrega apenas enviada para assinatura (ainda não assinada): o
-        // snapshot já existe desde a geração do termo.
+        // Entrega apenas enviada para assinatura (ainda não assinada): sem
+        // firma, não é constância de entrega nem habilita o snapshot.
         $this->post(route('gestor-users.termos.store', $gestor), $this->datosTermo())
             ->assertSessionHasNoErrors();
         $entrega = Termo::firstOrFail();
@@ -874,13 +874,13 @@ class TermoTest extends TestCase
         $this->actingAs(User::factory()->dp()->create());
 
         $this->getJson(route('gestor-users.termos.formulario', [$gestor, 'Computer', '91']))
-            ->assertOk()
-            ->assertJsonPath('dispositivo.nombre', 'Notebook Dell Latitude 5440');
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('item_id');
 
         $this->post(route('gestor-users.termos.store', $gestor), $this->datosTermo(['tipo' => 'devolucion']))
-            ->assertSessionHasNoErrors();
+            ->assertSessionHasErrors('item_id');
 
-        $this->assertSame(TermoTipo::Devolucion, Termo::query()->latest('id')->firstOrFail()->tipo);
+        $this->assertDatabaseCount('termos', 1);
     }
 
     public function test_el_tipo_en_adagio_difiere_segun_el_medio(): void
