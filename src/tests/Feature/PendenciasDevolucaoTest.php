@@ -122,7 +122,7 @@ class PendenciasDevolucaoTest extends TestCase
         ]);
     }
 
-    private function cuentaAdagio(GestorUser $gestor): UserSubsystemAccount
+    private function cuentaAdagio(GestorUser $gestor, ?array $configuracionAdicional = ['id_cartorial_dado' => '501'], ?array $meta = null): UserSubsystemAccount
     {
         $subsystem = Subsystem::create([
             'nombre' => 'Adagio', 'slug' => 'adagio', 'api_url' => 'https://adagio.test/api',
@@ -132,7 +132,8 @@ class PendenciasDevolucaoTest extends TestCase
         return UserSubsystemAccount::create([
             'gestor_user_id' => $gestor->id, 'subsystem_id' => $subsystem->id,
             'credencial_usuario' => 'ana@klios.com.br', 'external_account_id' => '77', 'estado' => 'activo',
-            'configuracion_adicional' => ['id_cartorial_dado' => '501'],
+            'configuracion_adicional' => $configuracionAdicional,
+            'meta' => $meta,
         ]);
     }
 
@@ -256,6 +257,27 @@ class PendenciasDevolucaoTest extends TestCase
         $resultado = app(PendenciasDevolucaoService::class)->generarPendencias($gestor->id);
 
         $this->assertSame([], $resultado['pendencias']);
+    }
+
+    public function test_el_id_solo_en_meta_tambien_se_consulta_en_el_cartorial(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        // Sin id en la configuración, solo en el meta legado: la devolução
+        // (tipo 765) del cartorial debe aparecer igualmente como pareo a
+        // revisar, no perderse por no haber mirado el cartorial.
+        $this->cuentaAdagio($gestor, configuracionAdicional: ['tem_cartorial' => true], meta: ['id_cartorial_dado' => '501']);
+
+        $this->equiposGlpi = [];
+        $this->documentosAdagio = [
+            $this->documentoCartorial(1, 98),
+            $this->documentoCartorial(2, 765),
+        ];
+
+        $resultado = app(PendenciasDevolucaoService::class)->generarPendencias($gestor->id);
+
+        $this->assertCount(1, $resultado['pendencias']);
+        $this->assertSame('revisar_pareo', $resultado['pendencias'][0]['accion']);
     }
 
     public function test_el_endpoint_exige_ver_termos_y_devuelve_las_pendencias(): void

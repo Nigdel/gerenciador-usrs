@@ -7,6 +7,7 @@ use App\Enums\TermoTipo;
 use App\Models\GestorUser;
 use App\Models\Termo;
 use App\Models\UserSubsystemAccount;
+use App\Services\Subsystems\AdagioService;
 use App\Services\Subsystems\CartorialService;
 use App\Services\Subsystems\GlpiMediosService;
 
@@ -45,6 +46,7 @@ class PendenciasDevolucaoService
     public function __construct(
         private readonly GlpiMediosService $mediosGlpi,
         private readonly CartorialService $cartorial,
+        private readonly AdagioService $adagio,
     ) {}
 
     /**
@@ -190,14 +192,29 @@ class PendenciasDevolucaoService
      */
     private function cruzarConCartorial(?UserSubsystemAccount $cuenta, array &$entradas, array &$avisos): void
     {
-        if ($cuenta === null || $cuenta->subsystem === null || blank($cuenta->configuracion_adicional['id_cartorial_dado'] ?? null)) {
+        // El id se resuelve como en el job de envío (configuración, meta
+        // legado y, si no está en ninguna, sincronizar desde Adagio): una
+        // cuenta antigua puede tenerlo solo en `meta`, y ni así hay que
+        // dejar de mirar su cartorial — ahí es donde viven los termos de
+        // devolução (tipo 765), nunca como entrega.
+        $idCartorialDado = null;
+
+        if ($cuenta !== null && $cuenta->subsystem !== null) {
+            try {
+                $idCartorialDado = $this->adagio->resolverIdCartorialDado($cuenta);
+            } catch (\Throwable) {
+                $idCartorialDado = null;
+            }
+        }
+
+        if (blank($idCartorialDado)) {
             $avisos[] = 'O gestor não tem cartorial no Adagio; a conferência usou apenas GLPI e os termos locais.';
 
             return;
         }
 
         $resultado = $this->cartorial->obtenerDocumentos(
-            $cuenta->configuracion_adicional['id_cartorial_dado'],
+            $idCartorialDado,
             $cuenta->subsystem,
         );
 
