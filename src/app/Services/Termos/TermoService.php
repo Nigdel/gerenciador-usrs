@@ -51,6 +51,12 @@ class TermoService
 
     private const TIPO_ADAGIO_TERMO = 666;
 
+    /**
+     * Tipo en Adagio del termo de devolución, sea cual sea el medio: el
+     * catálogo solo tiene el genérico (765), sin variantes por equipo.
+     */
+    private const TIPO_ADAGIO_DEVOLUCAO = 765;
+
     public function __construct(
         private readonly GlpiMediosService $medios,
         private readonly TermoPdfService $pdf,
@@ -369,7 +375,11 @@ class TermoService
      */
     public function previewEnvioCartorial(GestorUser $gestorUser, Termo $termo): array
     {
-        $tipoAdagio = self::TIPO_ADAGIO_POR_MEDIO[$termo->item_type] ?? self::TIPO_ADAGIO_TERMO;
+        // La devolución no se archiva como entrega: lleva su propio tipo
+        // en el catálogo, sin distinguir el medio.
+        $tipoAdagio = $termo->tipo === TermoTipo::Devolucion
+            ? self::TIPO_ADAGIO_DEVOLUCAO
+            : (self::TIPO_ADAGIO_POR_MEDIO[$termo->item_type] ?? self::TIPO_ADAGIO_TERMO);
 
         $preview = [
             'tipo_adagio' => $tipoAdagio,

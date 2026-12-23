@@ -410,5 +410,6 @@ return [
     758 => 'PLANO DE CARGOS E SALÁRIOS - PCC´S',
     759 => 'PCCS',
     760 => 'PCCS',
+    765 => 'TERMO DE DEVOLUÇÃO',
     766 => 'ASSINATURA PERFORMANCE DE VIAGEM',
 ];

@@ -785,6 +785,27 @@ class TermoTest extends TestCase
         );
     }
 
+    public function test_el_termo_de_devolucao_se_envia_al_cartorial_con_el_tipo_765(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor, ['id_cartorial_dado' => '501', 'tem_cartorial' => true]);
+
+        // Un termo de devolução de un computador: no va como entrega (98).
+        $termo = $this->termoFirmado($gestor, ['tipo' => 'devolucion']);
+
+        $this->getJson(route('gestor-users.termos.cartorial.preview', [$gestor, $termo]))
+            ->assertOk()
+            ->assertJsonPath('tipo_adagio', 765)
+            ->assertJsonPath('tipo_nombre', 'TERMO DE DEVOLUÇÃO');
+
+        $this->postJson(route('gestor-users.termos.cartorial.store', [$gestor, $termo]))
+            ->assertOk()
+            ->assertJsonPath('tipo_adagio', 765);
+
+        $this->assertSame(765, $this->envioCartorialRecibido['documentos'][0]['tipo'] ?? null);
+    }
+
     public function test_el_tipo_en_adagio_difiere_segun_el_medio(): void
     {
         $gestor = $this->gestor();
