@@ -135,7 +135,11 @@ class PendenciasDevolucaoService
      */
     private function cargarTermosLocales(GestorUser $gestor, array &$entradas): void
     {
+        // Solo las columnas del pareo: el snapshot `datos` trae las fotos
+        // del equipo en base64 y cargarlas aquí dispara la memoria de
+        // ordenación de MySQL en gestores con muchos termos (1038).
         $termos = Termo::query()
+            ->select(['id', 'item_type', 'item_id', 'item_name', 'item_serial', 'tipo', 'estado'])
             ->where('gestor_user_id', $gestor->id)
             ->whereIn('tipo', [TermoTipo::Entrega->value, TermoTipo::Devolucion->value])
             ->vigentes()

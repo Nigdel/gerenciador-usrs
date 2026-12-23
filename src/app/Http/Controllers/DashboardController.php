@@ -129,7 +129,11 @@ class DashboardController extends Controller
             TermoEstado::Enviado->value => 'Aguardando assinatura',
         ];
 
+        // Sin el snapshot `datos` (fotos en base64): aquí solo hacen falta
+        // el medio, el estado y las fechas, y cargarlo entero dispara la
+        // memoria de ordenación de MySQL (1038) en cuanto hay termos con foto.
         $termos = Termo::query()
+            ->select(['id', 'gestor_user_id', 'item_type', 'item_id', 'item_name', 'item_serial', 'tipo', 'estado', 'generado_at', 'enviado_at', 'firmado_at', 'created_at'])
             ->with('gestorUser:id,nombre_completo,usuario,empresa')
             ->whereIn('estado', array_keys($prioridad))
             ->get()
