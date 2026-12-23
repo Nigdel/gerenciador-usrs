@@ -171,8 +171,23 @@ Route::middleware('auth')->group(function () {
             Route::get('pendencias-devolucao', [TermoController::class, 'pendenciasDevolucao'])
                 ->name('pendencias-devolucao');
 
+            Route::get('pendencias-devolucao/historial', [TermoController::class, 'historialPendencias'])
+                ->name('pendencias-devolucao.historial');
+
+            Route::post('pendencias-devolucao/generar', [TermoController::class, 'generarPendenciasDevolucao'])
+                ->name('pendencias-devolucao.generar');
+
+            Route::post('pendencias-devolucao', [TermoController::class, 'adicionarPendenciaManual'])
+                ->name('pendencias-devolucao.store');
+
             Route::post('pendencias-devolucao/revisar', [TermoController::class, 'revisarPendencia'])
                 ->name('pendencias-devolucao.revisar');
+
+            Route::post('pendencias-devolucao/{pendencia}/resolver', [TermoController::class, 'resolverPendencia'])
+                ->name('pendencias-devolucao.resolver');
+
+            Route::post('pendencias-devolucao/{pendencia}/eliminar', [TermoController::class, 'eliminarPendencia'])
+                ->name('pendencias-devolucao.eliminar');
         });
 
     Route::resource('gestor-users', GestorUserController::class)

@@ -183,14 +183,14 @@
             <div class="{{ $card }}">
                 <div class="{{ $cardHead }}">
                     <h2 class="font-bold text-[#17211b]">Pendências de devolução</h2>
-                    <p class="mt-0.5 text-xs text-[#68756d]">Meios sincronizados no GLPI e termos de entrega locais sem devolução assinada. Gere o detalhe por gestor na aba Termos.</p>
+                    <p class="mt-0.5 text-xs text-[#68756d]">Somente gestores com pendências geradas e abertas na lista. Gere ou adicione pendências na aba Termos de cada gestor.</p>
                 </div>
 
                 @if (($painel['pendencias_devolucao']['total'] ?? 0) === 0)
-                    <p class="{{ $vazio }}">Nenhuma pendência local de devolução.</p>
+                    <p class="{{ $vazio }}">Nenhum gestor com pendências geradas no momento.</p>
                 @else
                     <p class="border-b border-[#d9e2dc] px-5 py-3 text-sm text-[#68756d]">
-                        {{ $painel['pendencias_devolucao']['total'] }} pendência(s) em {{ count($painel['pendencias_devolucao']['por_gestor']) }} gestor(es) — contagem local, sem cruzar com o cartorial.
+                        {{ $painel['pendencias_devolucao']['total'] }} pendência(s) em {{ count($painel['pendencias_devolucao']['por_gestor']) }} gestor(es) com lista gerada.
                     </p>
                     <ul class="divide-y divide-[#e8eee9]">
                         @foreach ($painel['pendencias_devolucao']['por_gestor'] as $item)

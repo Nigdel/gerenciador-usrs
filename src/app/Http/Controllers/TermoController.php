@@ -6,6 +6,7 @@ use App\Http\Requests\AnularTermoRequest;
 use App\Http\Requests\StoreTermoRequest;
 use App\Http\Requests\UploadTermoFirmadoRequest;
 use App\Models\GestorUser;
+use App\Models\PendenciaDevolucao;
 use App\Models\Termo;
 use App\Services\AuditService;
 use App\Services\Termos\PendenciasDevolucaoService;
@@ -194,9 +195,7 @@ class TermoController extends Controller
     }
 
     /**
-     * Pendencias de devolução: medios con entrega (o asignados en GLPI) a
-     * los que todavía les falta su termo de devolução, para una baja. Se
-     * genera bajo demanda porque cruza GLPI y el cartorial en Adagio.
+     * La lista guardada de pendencias del gestor (solo las abiertas).
      */
     public function pendenciasDevolucao(
         GestorUser $gestorUser,
@@ -204,7 +203,88 @@ class TermoController extends Controller
     ): JsonResponse {
         $this->authorize('viewTermos', $gestorUser);
 
-        return response()->json($pendencias->generarPendencias($gestorUser->id));
+        return response()->json($pendencias->listarPersistidas($gestorUser->id));
+    }
+
+    /**
+     * Genera pendencias frescas y las adiciona a la lista guardada,
+     * cerrando como eliminadas las generadas que ya no aparecen.
+     */
+    public function generarPendenciasDevolucao(
+        GestorUser $gestorUser,
+        PendenciasDevolucaoService $pendencias,
+    ): JsonResponse {
+        $this->authorize('gestionarPendencias', $gestorUser);
+
+        return response()->json($pendencias->generarYGuardar($gestorUser->id, request()->user()));
+    }
+
+    /**
+     * Agrega una pendencia a mano a la lista del gestor.
+     */
+    public function adicionarPendenciaManual(
+        Request $request,
+        GestorUser $gestorUser,
+        PendenciasDevolucaoService $pendencias,
+    ): JsonResponse {
+        $this->authorize('gestionarPendencias', $gestorUser);
+
+        $datos = $request->validate([
+            'nombre' => ['required', 'string', 'max:255'],
+            'item_type' => ['nullable', 'string', 'max:100'],
+            'item_id' => ['nullable', 'string', 'max:50'],
+            'serial' => ['nullable', 'string', 'max:100'],
+            'accion' => ['required', Rule::in(['criar_devolucao', 'acompanhar_devolucao', 'revisar_pareo'])],
+            'motivo' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $pendencias->adicionarManual($gestorUser->id, $datos, $request->user());
+
+        return response()->json($pendencias->listarPersistidas($gestorUser->id));
+    }
+
+    /**
+     * Marca una pendencia guardada como resuelta.
+     */
+    public function resolverPendencia(
+        Request $request,
+        GestorUser $gestorUser,
+        PendenciaDevolucao $pendencia,
+        PendenciasDevolucaoService $pendencias,
+    ): JsonResponse {
+        $this->authorize('gestionarPendencias', $gestorUser);
+
+        $motivo = $request->validate(['motivo' => ['nullable', 'string', 'max:500']])['motivo'] ?? null;
+
+        return response()->json($pendencias->resolverPendencia($pendencia->id, $gestorUser->id, $request->user(), $motivo));
+    }
+
+    /**
+     * Quita una pendencia guardada de la lista abierta (queda en el historial).
+     */
+    public function eliminarPendencia(
+        Request $request,
+        GestorUser $gestorUser,
+        PendenciaDevolucao $pendencia,
+        PendenciasDevolucaoService $pendencias,
+    ): JsonResponse {
+        $this->authorize('gestionarPendencias', $gestorUser);
+
+        $motivo = $request->validate(['motivo' => ['nullable', 'string', 'max:500']])['motivo'] ?? null;
+
+        return response()->json($pendencias->quitarPendencia($pendencia->id, $gestorUser->id, $request->user(), $motivo));
+    }
+
+    /**
+     * Historial completo de la lista: adiciones, resoluciones y eliminaciones.
+     */
+    public function historialPendencias(
+        GestorUser $gestorUser,
+        PendenciasDevolucaoService $pendencias,
+    ): JsonResponse {
+        $this->authorize('viewTermos', $gestorUser);
+
+        return response()->json($pendencias->listarPersistidas($gestorUser->id, incluirCerradas: true));
     }
 
     /**
@@ -216,7 +296,7 @@ class TermoController extends Controller
         GestorUser $gestorUser,
         PendenciasDevolucaoService $pendencias,
     ): JsonResponse {
-        $this->authorize('generarTermo', $gestorUser);
+        $this->authorize('gestionarPendencias', $gestorUser);
 
         $datos = $request->validate([
             'clave' => ['required', 'string', 'max:191'],

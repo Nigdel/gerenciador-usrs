@@ -161,6 +161,19 @@ class GestorUserPolicy
     }
 
     /**
+     * Gestionar la lista persistida de pendencias de devolução del gestor
+     * (generar/adicionar, marcar resuelta, quitar, dar por revisado).
+     *
+     * Es trabajo documental de DP/operador/admin, también sobre un gestor
+     * ya desligado —por eso no lleva el veto de baja de `generarTermo`—,
+     * pero el auditor no escribe en ella.
+     */
+    public function gestionarPendencias(User $user, GestorUser $gestorUser): bool
+    {
+        return in_array($user->role, ['admin', 'operador', 'dp']);
+    }
+
+    /**
      * Anular un termo vigente para poder emitir otro.
      */
     public function anularTermo(User $user, GestorUser $gestorUser): bool

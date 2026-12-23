@@ -13,6 +13,7 @@ use App\Enums\TermoTipo;
 use App\Models\AuditLog;
 use App\Models\CartorialDocumento;
 use App\Models\GestorUser;
+use App\Models\PendenciaDevolucao;
 use App\Models\ProvisioningOperation;
 use App\Models\Subsystem;
 use App\Models\Termo;
@@ -517,6 +518,21 @@ class DpRoleTest extends TestCase
 
         $this->assertNotNull($sinCartorial);
 
+        // Pendências persistidas: 2 abiertas de Ana y 1 de Bruno cuentan;
+        // la resuelta de Ana no.
+        foreach ([
+            ['gestor_user_id' => $gestor->id, 'clave' => 'Computer:91', 'estado' => 'pendiente'],
+            ['gestor_user_id' => $gestor->id, 'clave' => 'Computer:92', 'estado' => 'pendiente'],
+            ['gestor_user_id' => $gestor->id, 'clave' => 'Computer:93', 'estado' => 'resuelta'],
+            ['gestor_user_id' => $sinCartorial->id, 'clave' => 'Phone:55', 'estado' => 'pendiente'],
+        ] as $datos) {
+            PendenciaDevolucao::create(array_merge([
+                'accion' => 'criar_devolucao',
+                'origen' => 'generada',
+                'solicitada_at' => now(),
+            ], $datos));
+        }
+
         $this->actingAs(User::factory()->dp()->create());
 
         $this->get(route('dashboard'))
@@ -538,10 +554,10 @@ class DpRoleTest extends TestCase
             // El medio 93 no tiene termo vigente; 91 y 92 sí.
             ->assertSee('Equipamentos sem termo vigente')
             ->assertSee('1 equipamento')
-            // Resumen local de pendências de devolução (91/92/93 de GLPI y
-            // 94/95 de entregas locales, sin devolução firmada).
+            // Resumen del panel: solo gestores con pendências guardadas
+            // abiertas (2 de Ana + 1 de Bruno; la resuelta no cuenta).
             ->assertSee('Pendências de devolução')
-            ->assertSee('5 pendência(s)')
+            ->assertSee('3 pendência(s)')
             // Atenciones: sin cartorial y suspensiones.
             ->assertSee('Sem cartorial no Adagio')
             ->assertSee('Bruno Costa')

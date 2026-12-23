@@ -37,7 +37,19 @@
                 firmado: { abierto: false, termo: null, url: null, archivo: '' },
                 anulacion: { abierto: false, termo: null, url: null, motivo: '' },
                 envioCartorial: { abierto: false, termo: null, url: null, cargando: false, error: null, preview: null, enviando: false, mensaje: null },
-                pendenciasDevolucao: { cargando: false, cargado: false, error: null, items: [], avisos: [] },
+                pendenciasDevolucao: {
+                    cargando: false,
+                    cargado: false,
+                    error: null,
+                    items: [],
+                    avisos: [],
+                    resumen: null,
+                    historial: [],
+                    mostrarHistorial: false,
+                    manualAbierto: false,
+                    guardandoManual: false,
+                    manual: { nombre: '', item_type: '', item_id: '', serial: '', accion: 'criar_devolucao', motivo: '' },
+                },
                 async abrir(tipo, id) {
                     this.cargando = true;
                     this.error = null;
@@ -143,16 +155,9 @@
                         // segundo plano nunca debe romper la ficha.
                     }
                 },
-                async gerarPendencias() {
-                    // Bajo demanda: cruza GLPI y el cartorial en Adagio, que
-                    // son las consultas lentas que la ficha evita al cargar.
-                    if (this.pendenciasDevolucao.cargando) {
-                        return;
-                    }
-
-                    this.pendenciasDevolucao.cargando = true;
-                    this.pendenciasDevolucao.error = null;
-
+                async cargarPendencias() {
+                    // La lista guardada, al abrir la pestaña: sin cruzar
+                    // GLPI/Adagio, eso solo pasa al generar.
                     try {
                         const respuesta = await fetch(@js(route('gestor-users.termos.pendencias-devolucao', $gestorUser)), {
                             headers: { 'Accept': 'application/json' },
@@ -168,9 +173,152 @@
                         this.pendenciasDevolucao.avisos = datos.avisos ?? [];
                         this.pendenciasDevolucao.cargado = true;
                     } catch (e) {
+                        this.pendenciasDevolucao.error = e.message || 'Não foi possível carregar as pendências de devolução.';
+                    }
+                },
+                async gerarPendencias() {
+                    // Cruza GLPI y el cartorial en Adagio y ADICIONA lo nuevo
+                    // a la lista guardada (lo que ya está no se duplica).
+                    if (this.pendenciasDevolucao.cargando) {
+                        return;
+                    }
+
+                    this.pendenciasDevolucao.cargando = true;
+                    this.pendenciasDevolucao.error = null;
+
+                    try {
+                        const respuesta = await fetch(@js(route('gestor-users.termos.pendencias-devolucao.generar', $gestorUser)), {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': @js(csrf_token()),
+                            },
+                        });
+
+                        const datos = await respuesta.json();
+
+                        if (! respuesta.ok) {
+                            throw new Error(datos.message || 'HTTP ' + respuesta.status);
+                        }
+
+                        this.pendenciasDevolucao.items = datos.pendencias ?? [];
+                        this.pendenciasDevolucao.avisos = datos.avisos ?? [];
+                        this.pendenciasDevolucao.resumen = `+${datos.agregadas ?? 0} adicionada(s) · -${datos.eliminadas ?? 0} eliminada(s) al regenerar`;
+                        this.pendenciasDevolucao.cargado = true;
+                    } catch (e) {
                         this.pendenciasDevolucao.error = e.message || 'Não foi possível gerar as pendências de devolução.';
                     } finally {
                         this.pendenciasDevolucao.cargando = false;
+                    }
+                },
+                async adicionarManualPendencia() {
+                    if (this.pendenciasDevolucao.guardandoManual) {
+                        return;
+                    }
+
+                    this.pendenciasDevolucao.guardandoManual = true;
+                    this.pendenciasDevolucao.error = null;
+
+                    try {
+                        const respuesta = await fetch(@js(route('gestor-users.termos.pendencias-devolucao.store', $gestorUser)), {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': @js(csrf_token()),
+                            },
+                            body: JSON.stringify(this.pendenciasDevolucao.manual),
+                        });
+
+                        const datos = await respuesta.json();
+
+                        if (! respuesta.ok) {
+                            throw new Error(datos.message || 'HTTP ' + respuesta.status);
+                        }
+
+                        this.pendenciasDevolucao.items = datos.pendencias ?? [];
+                        this.pendenciasDevolucao.manualAbierto = false;
+                        this.pendenciasDevolucao.manual = { nombre: '', item_type: '', item_id: '', serial: '', accion: 'criar_devolucao', motivo: '' };
+                        this.pendenciasDevolucao.cargado = true;
+                    } catch (e) {
+                        this.pendenciasDevolucao.error = e.message || 'Não foi possível adicionar a pendência.';
+                    } finally {
+                        this.pendenciasDevolucao.guardandoManual = false;
+                    }
+                },
+                async resolverPendencia(item) {
+                    try {
+                        const respuesta = await fetch(@js(route('gestor-users.termos.pendencias-devolucao.resolver', [$gestorUser, 'PENDENCIA'])).replace('PENDENCIA', encodeURIComponent(item.id)), {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': @js(csrf_token()),
+                            },
+                            body: JSON.stringify({}),
+                        });
+
+                        const datos = await respuesta.json();
+
+                        if (! respuesta.ok) {
+                            throw new Error(datos.message || 'HTTP ' + respuesta.status);
+                        }
+
+                        this.pendenciasDevolucao.items = datos.pendencias ?? [];
+                        this.pendenciasDevolucao.error = null;
+                    } catch (e) {
+                        this.pendenciasDevolucao.error = e.message || 'Não foi possível marcar a pendência como resolvida.';
+                    }
+                },
+                async quitarPendencia(item) {
+                    if (! confirm('Quitar esta pendência da lista? Ela ficará registrada no histórico como eliminada.')) {
+                        return;
+                    }
+
+                    try {
+                        const respuesta = await fetch(@js(route('gestor-users.termos.pendencias-devolucao.eliminar', [$gestorUser, 'PENDENCIA'])).replace('PENDENCIA', encodeURIComponent(item.id)), {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': @js(csrf_token()),
+                            },
+                            body: JSON.stringify({}),
+                        });
+
+                        const datos = await respuesta.json();
+
+                        if (! respuesta.ok) {
+                            throw new Error(datos.message || 'HTTP ' + respuesta.status);
+                        }
+
+                        this.pendenciasDevolucao.items = datos.pendencias ?? [];
+                        this.pendenciasDevolucao.error = null;
+                    } catch (e) {
+                        this.pendenciasDevolucao.error = e.message || 'Não foi possível quitar a pendência.';
+                    }
+                },
+                async verHistorialPendencias() {
+                    this.pendenciasDevolucao.mostrarHistorial = ! this.pendenciasDevolucao.mostrarHistorial;
+
+                    if (! this.pendenciasDevolucao.mostrarHistorial || this.pendenciasDevolucao.historial.length > 0) {
+                        return;
+                    }
+
+                    try {
+                        const respuesta = await fetch(@js(route('gestor-users.termos.pendencias-devolucao.historial', $gestorUser)), {
+                            headers: { 'Accept': 'application/json' },
+                        });
+
+                        const datos = await respuesta.json();
+
+                        if (! respuesta.ok) {
+                            throw new Error(datos.message || 'HTTP ' + respuesta.status);
+                        }
+
+                        this.pendenciasDevolucao.historial = datos.pendencias ?? [];
+                    } catch (e) {
+                        this.pendenciasDevolucao.error = e.message || 'Não foi possível carregar o histórico de pendências.';
                     }
                 },
                 async revisarPendencia(item) {
@@ -342,22 +490,88 @@
         en el cartorial). Lo que está en el cartorial sin identificar el
         medio exacto se marca para revisar, no se da por cerrado.
     --}}
-    <div class="mt-6 overflow-hidden rounded-xl border border-[#d9e2dc] bg-white">
+    <div class="mt-6 overflow-hidden rounded-xl border border-[#d9e2dc] bg-white" x-init="cargarPendencias()">
         <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[#d9e2dc] bg-[#f7faf8] px-4 py-3">
             <div>
                 <h3 class="font-bold text-[#17211b]">Pendências de devolução</h3>
                 <p class="mt-0.5 text-xs text-[#68756d]">
-                    Meios com entrega registrada (ou atribuídos no GLPI) que ainda não têm termo de devolução.
+                    Lista guardada por gestor: gere para adicionar o que falta, adicione manualmente ou resolva/quite itens. O histórico fica ao final.
                 </p>
             </div>
-            <button type="button"
-                @click="gerarPendencias()"
-                :disabled="pendenciasDevolucao.cargando"
-                class="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-50">
-                <span x-show="! pendenciasDevolucao.cargando">Gerar pendências de devolução</span>
-                <span x-show="pendenciasDevolucao.cargando" x-cloak>Gerando…</span>
-            </button>
+            <div class="flex flex-wrap gap-2">
+                <button type="button"
+                    @click="verHistorialPendencias()"
+                    class="inline-flex items-center gap-2 rounded-lg border border-[#d9e2dc] bg-white px-3 py-1.5 text-sm font-bold text-[#17211b] transition hover:bg-[#f7faf8] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                    <span x-show="! pendenciasDevolucao.mostrarHistorial">Ver histórico</span>
+                    <span x-show="pendenciasDevolucao.mostrarHistorial" x-cloak>Ocultar histórico</span>
+                </button>
+                @can('gestionarPendencias', $gestorUser)
+                <button type="button"
+                    @click="pendenciasDevolucao.manualAbierto = ! pendenciasDevolucao.manualAbierto"
+                    class="inline-flex items-center gap-2 rounded-lg border border-[#d9e2dc] bg-white px-3 py-1.5 text-sm font-bold text-[#17211b] transition hover:bg-[#f7faf8] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                    Adicionar manualmente
+                </button>
+                <button type="button"
+                    @click="gerarPendencias()"
+                    :disabled="pendenciasDevolucao.cargando"
+                    class="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-50">
+                    <span x-show="! pendenciasDevolucao.cargando">Gerar pendências de devolução</span>
+                    <span x-show="pendenciasDevolucao.cargando" x-cloak>Gerando…</span>
+                </button>
+                @endcan
+            </div>
         </div>
+
+        @can('gestionarPendencias', $gestorUser)
+        <div x-show="pendenciasDevolucao.manualAbierto" x-cloak class="border-b border-[#d9e2dc] px-4 py-4">
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1 block text-sm font-bold text-[#17211b]" for="pendencia_manual_nombre">Equipamento*</label>
+                    <input id="pendencia_manual_nombre" type="text" maxlength="255" x-model="pendenciasDevolucao.manual.nombre" class="w-full rounded-lg border border-[#d9e2dc] bg-white px-3.5 py-2.5 text-sm text-[#17211b] focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-bold text-[#17211b]" for="pendencia_manual_tipo">Tipo de meio</label>
+                    <select id="pendencia_manual_tipo" x-model="pendenciasDevolucao.manual.item_type" class="w-full rounded-lg border border-[#d9e2dc] bg-white px-3.5 py-2.5 text-sm text-[#17211b] focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                        <option value="">Não informado</option>
+                        <option value="Computer">Computador</option>
+                        <option value="Phone">Celular</option>
+                        <option value="Monitor">Monitor</option>
+                        <option value="Printer">Impressora</option>
+                        <option value="Peripheral">Periférico</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-bold text-[#17211b]" for="pendencia_manual_id">ID no GLPI (opcional)</label>
+                    <input id="pendencia_manual_id" type="text" maxlength="50" x-model="pendenciasDevolucao.manual.item_id" class="w-full rounded-lg border border-[#d9e2dc] bg-white px-3.5 py-2.5 text-sm text-[#17211b] focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-bold text-[#17211b]" for="pendencia_manual_serial">Número de série (opcional)</label>
+                    <input id="pendencia_manual_serial" type="text" maxlength="100" x-model="pendenciasDevolucao.manual.serial" class="w-full rounded-lg border border-[#d9e2dc] bg-white px-3.5 py-2.5 text-sm text-[#17211b] focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-bold text-[#17211b]" for="pendencia_manual_accion">Ação</label>
+                    <select id="pendencia_manual_accion" x-model="pendenciasDevolucao.manual.accion" class="w-full rounded-lg border border-[#d9e2dc] bg-white px-3.5 py-2.5 text-sm text-[#17211b] focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                        <option value="criar_devolucao">Criar termo de devolução</option>
+                        <option value="revisar_pareo">Revisar documentos</option>
+                        <option value="acompanhar_devolucao">Acompanhar devolução</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-bold text-[#17211b]" for="pendencia_manual_motivo">Motivo (opcional)</label>
+                    <input id="pendencia_manual_motivo" type="text" maxlength="500" x-model="pendenciasDevolucao.manual.motivo" class="w-full rounded-lg border border-[#d9e2dc] bg-white px-3.5 py-2.5 text-sm text-[#17211b] focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                </div>
+            </div>
+            <div class="mt-3 flex justify-end gap-2">
+                <button type="button" @click="pendenciasDevolucao.manualAbierto = false" class="inline-flex items-center justify-center rounded-lg border border-[#d9e2dc] bg-white px-4 py-2 text-sm font-bold text-[#17211b] hover:bg-[#f7faf8]">Cancelar</button>
+                <button type="button"
+                    @click="adicionarManualPendencia()"
+                    :disabled="pendenciasDevolucao.guardandoManual || ! pendenciasDevolucao.manual.nombre"
+                    class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">
+                    Adicionar pendência
+                </button>
+            </div>
+        </div>
+        @endcan
 
         <template x-if="pendenciasDevolucao.avisos.length > 0">
             <div class="border-b border-[#d9e2dc] px-4 py-3">
@@ -371,6 +585,8 @@
 
         <p x-show="pendenciasDevolucao.error !== null" x-cloak class="px-4 py-4 text-sm font-bold text-red-700" x-text="pendenciasDevolucao.error"></p>
 
+        <p x-show="pendenciasDevolucao.resumen !== null" x-cloak class="border-b border-[#d9e2dc] px-4 py-2 text-xs font-bold text-emerald-800" x-text="pendenciasDevolucao.resumen"></p>
+
         <p x-show="pendenciasDevolucao.cargado && pendenciasDevolucao.items.length === 0 && pendenciasDevolucao.error === null"
             x-cloak
             class="px-4 py-4 text-sm text-[#68756d]">
@@ -378,7 +594,7 @@
         </p>
 
         <ul x-show="pendenciasDevolucao.items.length > 0" x-cloak class="divide-y divide-[#e8eee9]">
-            <template x-for="item in pendenciasDevolucao.items" :key="item.clave">
+            <template x-for="item in pendenciasDevolucao.items" :key="item.id ?? item.clave">
                 <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
                     <div class="min-w-0">
                         <span class="block text-sm font-bold text-[#17211b]" x-text="item.nombre"></span>
@@ -389,6 +605,7 @@
                             <span x-show="item.fuentes?.length" x-cloak x-text="'· ' + item.fuentes.join(' · ')"></span>
                         </span>
                         <span class="block text-sm text-[#68756d]" x-text="item.motivo"></span>
+                        <span class="block text-xs text-[#68756d]" x-show="item.solicitada_at" x-cloak x-text="'Solicitada em ' + item.solicitada_at + (item.solicitada_por_nombre ? ' por ' + item.solicitada_por_nombre : '')"></span>
                         <span class="mt-1 flex flex-wrap gap-2">
                             <template x-for="doc in item.documentos_cartorial" :key="doc.id + '-' + doc.tipo">
                                 <a x-show="doc.url"
@@ -410,7 +627,7 @@
                         Criar termo de devolução
                     </button>
                     @endcan
-                    @can('generarTermo', $gestorUser)
+                    @can('gestionarPendencias', $gestorUser)
                     <button x-show="item.accion === 'revisar_pareo'"
                         x-cloak
                         type="button"
@@ -419,9 +636,44 @@
                         Dar por revisado
                     </button>
                     @endcan
+                    @can('gestionarPendencias', $gestorUser)
+                    <button type="button"
+                        @click="resolverPendencia(item)"
+                        class="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                        Marcar resolvida
+                    </button>
+                    <button type="button"
+                        @click="quitarPendencia(item)"
+                        class="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 transition hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500">
+                        Quitar
+                    </button>
+                    @endcan
                 </li>
             </template>
         </ul>
+
+        <div x-show="pendenciasDevolucao.mostrarHistorial" x-cloak class="border-t border-[#d9e2dc]">
+            <div class="border-b border-[#d9e2dc] bg-[#f7faf8] px-4 py-3">
+                <h4 class="font-bold text-[#17211b]">Histórico</h4>
+                <p class="mt-0.5 text-xs text-[#68756d]">Adições, resoluções e eliminações desta lista, com quem e quando.</p>
+            </div>
+            <p x-show="pendenciasDevolucao.historial.length === 0" class="px-4 py-4 text-sm text-[#68756d]">Nenhum registro no histórico.</p>
+            <ul class="divide-y divide-[#e8eee9]">
+                <template x-for="item in pendenciasDevolucao.historial" :key="item.id">
+                    <li class="px-4 py-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm font-bold text-[#17211b]" x-text="item.nombre"></span>
+                            <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-bold"
+                                :class="item.estado === 'pendiente' ? 'border-amber-200 bg-amber-50 text-amber-700' : (item.estado === 'resuelta' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700')"
+                                x-text="item.estado === 'pendiente' ? 'Pendente' : (item.estado === 'resuelta' ? 'Resolvida' : 'Eliminada')"></span>
+                            <span class="text-xs text-[#68756d]" x-text="item.origen === 'manual' ? 'Manual' : 'Gerada'"></span>
+                        </div>
+                        <span class="block text-xs text-[#68756d]" x-text="'Solicitada em ' + item.solicitada_at + (item.solicitada_por_nombre ? ' por ' + item.solicitada_por_nombre : '')"></span>
+                        <span class="block text-xs text-[#68756d]" x-show="item.cerrada_at" x-cloak x-text="'Encerrada em ' + item.cerrada_at + (item.cerrada_por_nombre ? ' por ' + item.cerrada_por_nombre : '') + (item.cierre_motivo ? ' · ' + item.cierre_motivo : '')"></span>
+                    </li>
+                </template>
+            </ul>
+        </div>
     </div>
 
     {{--

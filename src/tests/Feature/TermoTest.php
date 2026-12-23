@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\TermoEstado;
+use App\Enums\TermoTipo;
 use App\Jobs\SyncZapSignDocument;
 use App\Models\GestorUser;
 use App\Models\Subsystem;
@@ -816,6 +817,40 @@ class TermoTest extends TestCase
             'Devolução - Computer - Notebook Dell Latitude 5440 (DL5440-88421)',
             $this->envioCartorialRecibido['documentos'][0]['descricao'] ?? null,
         );
+    }
+
+    public function test_devolucao_desde_el_snapshot_de_una_entrega_firmada_aunque_el_medio_ya_no_este_en_glpi(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor, ['id_cartorial_dado' => '501', 'tem_cartorial' => true]);
+
+        // Entrega firmada del notebook, estando asignado en GLPI.
+        $entrega = $this->termoFirmado($gestor);
+        $this->assertSame(TermoEstado::Firmado, $entrega->estado);
+
+        // El equipo sale del inventario del usuario (otro users_id): el
+        // formulario ya no lo encuentra como suyo en GLPI.
+        $this->equipo['users_id'] = '999';
+        Cache::flush();
+
+        $this->actingAs(User::factory()->dp()->create());
+
+        // El formulario se arma desde el snapshot del termo firmado.
+        $this->getJson(route('gestor-users.termos.formulario', [$gestor, 'Computer', '91']))
+            ->assertOk()
+            ->assertJsonPath('dispositivo.nombre', 'Notebook Dell Latitude 5440')
+            ->assertJsonPath('dispositivo.serial', 'DL5440-88421');
+
+        // Y la devolução se emite con esos datos, sin GLPI.
+        $this->post(route('gestor-users.termos.store', $gestor), $this->datosTermo(['tipo' => 'devolucion']))
+            ->assertSessionHasNoErrors();
+
+        $devolucao = Termo::query()->latest('id')->firstOrFail();
+        $this->assertSame(TermoTipo::Devolucion, $devolucao->tipo);
+        $this->assertSame('Notebook Dell Latitude 5440', $devolucao->item_name);
+        $this->assertSame('DL5440-88421', $devolucao->item_serial);
+        $this->assertSame(TermoEstado::Generado, $devolucao->estado);
     }
 
     public function test_el_tipo_en_adagio_difiere_segun_el_medio(): void

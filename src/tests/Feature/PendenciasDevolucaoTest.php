@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\TermoEstado;
 use App\Enums\TermoTipo;
 use App\Models\GestorUser;
+use App\Models\PendenciaDevolucao;
 use App\Models\Subsystem;
 use App\Models\Termo;
 use App\Models\User;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /**
@@ -339,6 +341,104 @@ class PendenciasDevolucaoTest extends TestCase
             ->assertSee('Dar por revisado');
     }
 
+    public function test_generar_y_guardar_adiciona_sin_duplicar_y_elimina_lo_que_desaparece(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+        $actor = User::factory()->dp()->create();
+
+        $this->equiposGlpi = [[
+            'tipo' => 'Computer', 'id' => 91, 'name' => 'Notebook Dell', 'serial' => 'DL91',
+            'users_id' => '621', 'is_deleted' => 0,
+        ]];
+        $this->documentosAdagio = [
+            $this->documentoCartorial(1, 98),
+            $this->documentoCartorial(2, 96),
+        ];
+
+        $primera = app(PendenciasDevolucaoService::class)->generarYGuardar($gestor->id, $actor);
+        $this->assertSame(2, $primera['agregadas']);
+        $this->assertSame(0, $primera['eliminadas']);
+        $this->assertCount(2, $primera['pendencias']);
+        $this->assertDatabaseHas('pendencias_devolucao', [
+            'gestor_user_id' => $gestor->id,
+            'clave' => 'Computer:91',
+            'estado' => 'pendiente',
+            'origen' => 'generada',
+            'solicitada_por' => $actor->id,
+        ]);
+
+        // Generar de nuevo no duplica lo que ya está abierto.
+        $segunda = app(PendenciasDevolucaoService::class)->generarYGuardar($gestor->id, $actor);
+        $this->assertSame(0, $segunda['agregadas']);
+        $this->assertSame(2, PendenciaDevolucao::query()->where('gestor_user_id', $gestor->id)->count());
+
+        // Una manual no se auto-elimina al regenerar.
+        $manual = app(PendenciasDevolucaoService::class)->adicionarManual($gestor->id, [
+            'nombre' => 'Telefone antigo',
+            'accion' => 'criar_devolucao',
+        ], $actor);
+
+        // El notebook ya no está en GLPI (ni su entrega tenía termo local):
+        // su fila generada pasa a eliminada; la manual sigue pendiente.
+        $this->equiposGlpi = [];
+        Cache::flush();
+
+        $tercera = app(PendenciasDevolucaoService::class)->generarYGuardar($gestor->id, $actor);
+
+        $this->assertSame('eliminada', PendenciaDevolucao::query()
+            ->where('gestor_user_id', $gestor->id)->where('clave', 'Computer:91')->firstOrFail()->estado);
+        $this->assertSame('pendiente', $manual->fresh()->estado);
+        $this->assertGreaterThanOrEqual(1, $tercera['eliminadas']);
+    }
+
+    public function test_manual_resolver_y_quitar_quedan_en_el_historial(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+        $actor = User::factory()->dp()->create();
+        $servicio = app(PendenciasDevolucaoService::class);
+
+        $primera = $servicio->adicionarManual($gestor->id, [
+            'nombre' => 'Telefone antigo',
+            'item_type' => 'Phone',
+            'item_id' => '55',
+            'accion' => 'criar_devolucao',
+        ], $actor);
+        $segunda = $servicio->adicionarManual($gestor->id, [
+            'nombre' => 'Monitor antigo',
+            'item_type' => 'Monitor',
+            'item_id' => '56',
+            'accion' => 'criar_devolucao',
+        ], $actor);
+
+        // La misma clave abierta no se duplica a mano.
+        try {
+            $servicio->adicionarManual($gestor->id, [
+                'nombre' => 'Telefone antigo',
+                'item_type' => 'Phone',
+                'item_id' => '55',
+                'accion' => 'criar_devolucao',
+            ], $actor);
+            $this->fail('Se esperaba la validación de duplicado.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('item_id', $exception->errors());
+        }
+
+        $servicio->resolverPendencia($primera->id, $gestor->id, $actor, 'Equipamento já devolvido.');
+        $servicio->quitarPendencia($segunda->id, $gestor->id, $actor);
+
+        $this->assertSame('resuelta', $primera->fresh()->estado);
+        $this->assertSame($actor->id, $primera->fresh()->cerrada_por);
+        $this->assertSame('eliminada', $segunda->fresh()->estado);
+
+        $historial = $servicio->listarPersistidas($gestor->id, incluirCerradas: true);
+        $this->assertCount(2, $historial['pendencias']);
+        $this->assertSame([], $servicio->listarPersistidas($gestor->id)['pendencias']);
+    }
+
     public function test_el_endpoint_exige_ver_termos_y_devuelve_las_pendencias(): void
     {
         $gestor = $this->gestor();
@@ -356,6 +456,10 @@ class PendenciasDevolucaoTest extends TestCase
         // DP lo puede generar; un usuario sin viewTermos no existe en los
         // roles actuales, así que se comprueba el camino feliz con dp.
         $this->actingAs(User::factory()->dp()->create());
+
+        $this->postJson(route('gestor-users.termos.pendencias-devolucao.generar', $gestor))
+            ->assertOk()
+            ->assertJsonPath('agregadas', 1);
 
         $this->getJson(route('gestor-users.termos.pendencias-devolucao', $gestor))
             ->assertOk()

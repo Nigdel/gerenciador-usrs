@@ -104,37 +104,49 @@ class TermoService
     public function formulario(GestorUser $gestorUser, string $itemType, int|string $itemId): array
     {
         $cuenta = $this->cuentaGlpi($gestorUser);
+        $dispositivo = null;
+        $pertenece = false;
+        $snapshot = null;
 
-        if ($cuenta === null || $cuenta->subsystem === null) {
-            throw ValidationException::withMessages([
-                'item_id' => 'O gestor não tem conta no GLPI: não é possível consultar seus meios.',
-            ]);
+        if ($cuenta !== null && $cuenta->subsystem !== null) {
+            $pertenece = $this->medios->perteneceAlUsuario($cuenta->subsystem, $itemType, (string) $itemId, (string) $cuenta->external_account_id);
+
+            if ($pertenece) {
+                $dispositivo = $this->medios->detalleTermo($cuenta->subsystem, $itemType, (string) $itemId);
+            }
         }
 
-        if (! $this->medios->perteneceAlUsuario($cuenta->subsystem, $itemType, (string) $itemId, (string) $cuenta->external_account_id)) {
-            throw ValidationException::withMessages([
-                'item_id' => 'O meio não está atribuído a este usuário no GLPI.',
-            ]);
+        // Sin medio en GLPI (ya no está asignado, o fue dado de baja del
+        // inventario), la devolução se puede emitir desde el termo de
+        // entrega firmado local: su snapshot congeló usuario, empresa,
+        // dispositivo e imágenes tal como se entregaron.
+        if ($dispositivo === null) {
+            $snapshot = $this->termoEntregaFirmado($gestorUser, $itemType, $itemId);
+            $dispositivo = $snapshot?->seccion('dispositivo') ?: null;
         }
-
-        $dispositivo = $this->medios->detalleTermo($cuenta->subsystem, $itemType, (string) $itemId);
 
         if ($dispositivo === null) {
             throw ValidationException::withMessages([
-                'item_id' => 'Não foi possível ler o meio no inventário do GLPI.',
+                'item_id' => $cuenta === null || $cuenta->subsystem === null
+                    ? 'O gestor não tem conta no GLPI: não é possível consultar seus meios.'
+                    : ($pertenece
+                        ? 'Não foi possível ler o meio no inventário do GLPI.'
+                        : 'O meio não está atribuído a este usuário no GLPI.'),
             ]);
         }
 
         $cartorial = $this->datosCartorial($gestorUser);
+        $usuarioSnapshot = $snapshot?->seccion('usuario') ?? [];
+        $empresaSnapshot = $snapshot?->seccion('empresa') ?? [];
 
         return [
-            'usuario' => [
+            'usuario' => $usuarioSnapshot !== [] ? $usuarioSnapshot : [
                 'nombre' => $this->titularizar($cartorial['nombre'] ?? $gestorUser->nombre_completo),
                 'cpf' => $this->cpfFormateado($gestorUser->cpf),
                 'email' => $gestorUser->email_personal,
                 'empresa' => $gestorUser->empresa,
             ],
-            'empresa' => $this->empresa($gestorUser, $cartorial),
+            'empresa' => $empresaSnapshot !== [] ? $empresaSnapshot : $this->empresa($gestorUser, $cartorial),
             'dispositivo' => $dispositivo,
             'tipos' => array_map(
                 static fn (TermoTipo $tipo): array => [
@@ -145,9 +157,28 @@ class TermoService
             ),
             'estado_conservacion' => $dispositivo['estado'] ?? null,
             // Las mismas imágenes que crear() congela en el snapshot: el
-            // formulario las trae para previsualizar lo que irá al PDF.
-            'imagenes' => $this->medios->imagenesDocumentos($cuenta->subsystem, $itemType, (string) $itemId),
+            // formulario las trae para previsualizar lo que irá al PDF. En
+            // el respaldo por snapshot son las que ya venían congeladas.
+            'imagenes' => $snapshot !== null && $dispositivo
+                ? array_values(array_filter($snapshot->seccion('imagenes'), 'is_array'))
+                : $this->medios->imagenesDocumentos($cuenta->subsystem, $itemType, (string) $itemId),
         ];
+    }
+
+    /**
+     * El último termo de entrega firmado del medio en este sistema, si lo
+     * hay: es la constancia local de que el equipo fue entregado a esta
+     * persona, aunque GLPI ya no se lo atribuya.
+     */
+    private function termoEntregaFirmado(GestorUser $gestorUser, string $itemType, int|string $itemId): ?Termo
+    {
+        return Termo::query()
+            ->where('gestor_user_id', $gestorUser->id)
+            ->where('tipo', TermoTipo::Entrega->value)
+            ->where('estado', TermoEstado::Firmado->value)
+            ->delMedio($itemType, $itemId)
+            ->latest('id')
+            ->first();
     }
 
     /**
@@ -170,7 +201,12 @@ class TermoService
 
         $formulario = $this->formulario($gestorUser, $itemType, $itemId);
 
-        if ($this->vigentePara($gestorUser, $itemType, $itemId) !== null) {
+        $vigente = $this->vigentePara($gestorUser, $itemType, $itemId);
+
+        // La devolução es el sucesor natural de la entrega vigente, no un
+        // duplicado: con la entrega en manos del colaborador, emitir su
+        // devolução es el paso siguiente del mismo equipo.
+        if ($vigente !== null && ! ($tipo === TermoTipo::Devolucion && $vigente->tipo === TermoTipo::Entrega)) {
             throw ValidationException::withMessages([
                 'item_id' => 'Este meio já tem um termo vigente. Anule-o antes de emitir outro.',
             ]);
@@ -197,10 +233,9 @@ class TermoService
 
         // Las fotos del equipo se congelan con el resto del snapshot: el PDF
         // debe seguir mostrando lo que se vio al emitirlo aunque después se
-        // borren los documentos en GLPI.
-        $imagenes = $cuenta !== null && $cuenta->subsystem !== null
-            ? $this->medios->imagenesDocumentos($cuenta->subsystem, $itemType, (string) $itemId)
-            : [];
+        // borren los documentos en GLPI. El formulario ya las trajo (de
+        // GLPI o del snapshot de la entrega, en el respaldo).
+        $imagenes = $formulario['imagenes'] ?? [];
 
         $termo = Termo::create([
             'gestor_user_id' => $gestorUser->id,

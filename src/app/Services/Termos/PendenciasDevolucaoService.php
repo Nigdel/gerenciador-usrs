@@ -5,6 +5,7 @@ namespace App\Services\Termos;
 use App\Enums\TermoEstado;
 use App\Enums\TermoTipo;
 use App\Models\GestorUser;
+use App\Models\PendenciaDevolucao;
 use App\Models\PendenciaDevolucaoRevision;
 use App\Models\Termo;
 use App\Models\User;
@@ -12,6 +13,8 @@ use App\Models\UserSubsystemAccount;
 use App\Services\Subsystems\AdagioService;
 use App\Services\Subsystems\CartorialService;
 use App\Services\Subsystems\GlpiMediosService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Pendencias de devolución de un gestor: los medios que todavía deben un
@@ -94,6 +97,267 @@ class PendenciasDevolucaoService
     }
 
     /**
+     * La lista persistida del gestor, tal como quedó guardada.
+     *
+     * Sin `$incluirCerradas` solo las pendientes (la cola de trabajo); con
+     * ellas, el historial completo de adiciones y cierres.
+     *
+     * @return array{gestor_id: int, pendencias: list<array<string, mixed>>, avisos: list<string>}
+     */
+    public function listarPersistidas(int|string $gestorId, bool $incluirCerradas = false): array
+    {
+        $gestor = GestorUser::query()->findOrFail($gestorId);
+
+        $filas = PendenciaDevolucao::query()
+            ->with(['solicitadaPor:id,name', 'cerradaPor:id,name'])
+            ->where('gestor_user_id', $gestor->id)
+            ->when(! $incluirCerradas, fn ($query) => $query->where('estado', 'pendiente'))
+            ->orderByDesc('solicitada_at')
+            ->orderByDesc('id')
+            ->get();
+
+        if (! $incluirCerradas) {
+            $filas = $filas->reverse()->values();
+        }
+
+        return [
+            'gestor_id' => $gestor->id,
+            'pendencias' => $filas->map(fn (PendenciaDevolucao $fila): array => $this->presentarPendencia($fila))->all(),
+            'avisos' => [],
+        ];
+    }
+
+    /**
+     * Genera pendencias frescas y las **adiciona** a la lista guardada.
+     *
+     * Lo que ya está abierto no se duplica (misma clave+firma, o una
+     * manual del mismo medio) y conserva su solicitante y fecha originales.
+     * Las generadas que ya no aparecen al recalcular quedan `eliminada`
+     * en el historial —salvo que la generación venga incompleta (avisos),
+     * en cuyo caso no se elimina nada a ciegas—. Las manuales nunca se
+     * auto-eliminan.
+     *
+     * @return array{gestor_id: int, pendencias: list<array<string, mixed>>, avisos: list<string>, agregadas: int, eliminadas: int}
+     */
+    public function generarYGuardar(int|string $gestorId, User $actor): array
+    {
+        $frescas = $this->generarPendencias($gestorId);
+        $agregadas = 0;
+        $eliminadas = 0;
+
+        DB::transaction(function () use ($frescas, $actor, &$agregadas, &$eliminadas): void {
+            GestorUser::query()->whereKey($frescas['gestor_id'])->lockForUpdate()->firstOrFail();
+
+            $abiertas = PendenciaDevolucao::query()
+                ->where('gestor_user_id', $frescas['gestor_id'])
+                ->where('estado', 'pendiente')
+                ->lockForUpdate()
+                ->get();
+
+            $existentes = $abiertas->mapWithKeys(fn (PendenciaDevolucao $fila): array => [
+                $fila->clave.'|'.$fila->documentos_firma => $fila,
+            ]);
+            $porClave = $abiertas->groupBy('clave');
+
+            $clavesFrescas = [];
+
+            foreach ($frescas['pendencias'] as $pendencia) {
+                $claveFirma = $pendencia['clave'].'|'.$pendencia['documentos_firma'];
+                $clavesFrescas[] = $claveFirma;
+
+                if (isset($existentes[$claveFirma])) {
+                    continue;
+                }
+
+                if (isset($porClave[$pendencia['clave']]) && $porClave[$pendencia['clave']]
+                    ->contains(fn (PendenciaDevolucao $fila): bool => $fila->origen === 'manual')) {
+                    continue;
+                }
+
+                PendenciaDevolucao::create([
+                    'gestor_user_id' => $frescas['gestor_id'],
+                    'clave' => $pendencia['clave'],
+                    'item_type' => $pendencia['item_type'],
+                    'item_id' => $pendencia['item_id'],
+                    'nombre' => $pendencia['nombre'],
+                    'serial' => $pendencia['serial'],
+                    'accion' => $pendencia['accion'],
+                    'motivo' => $pendencia['motivo'],
+                    'fuentes' => $pendencia['fuentes'],
+                    'documentos_firma' => $pendencia['documentos_firma'],
+                    'documentos_cartorial' => $pendencia['documentos_cartorial'],
+                    'termo_entrega_id' => $pendencia['termo_entrega_id'],
+                    'termo_devolucao_id' => $pendencia['termo_devolucao_id'],
+                    'origen' => 'generada',
+                    'estado' => 'pendiente',
+                    'solicitada_por' => $actor->id,
+                    'solicitada_at' => now(),
+                ]);
+                $agregadas++;
+            }
+
+            if ($frescas['avisos'] === []) {
+                foreach ($abiertas as $fila) {
+                    if ($fila->origen !== 'generada') {
+                        continue;
+                    }
+
+                    if (! in_array($fila->clave.'|'.$fila->documentos_firma, $clavesFrescas, true)) {
+                        $this->cerrarPendencia($fila, 'eliminada', $actor, 'Ya no aparece al generar nuevamente.');
+                        $eliminadas++;
+                    }
+                }
+            }
+        });
+
+        return array_merge($this->listarPersistidas($frescas['gestor_id']), [
+            'avisos' => $frescas['avisos'],
+            'agregadas' => $agregadas,
+            'eliminadas' => $eliminadas,
+        ]);
+    }
+
+    /**
+     * Agrega una pendencia a mano (un medio que el cruce no ve, p. ej.
+     * porque ya no está en GLPI ni tiene termo local).
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    public function adicionarManual(int|string $gestorId, array $datos, User $actor): PendenciaDevolucao
+    {
+        $gestor = GestorUser::query()->findOrFail($gestorId);
+
+        $itemType = filled($datos['item_type'] ?? null) ? (string) $datos['item_type'] : null;
+        $itemId = filled($datos['item_id'] ?? null) ? (string) $datos['item_id'] : null;
+        $accion = (string) ($datos['accion'] ?? 'criar_devolucao');
+
+        $clave = $itemType !== null && $itemId !== null
+            ? $itemType.':'.$itemId
+            : 'manual:'.hash('sha256', mb_strtolower(trim((string) $datos['nombre'])).'|'.trim((string) ($datos['serial'] ?? '')).'|'.($itemType ?? ''));
+
+        $yaAbierta = PendenciaDevolucao::query()
+            ->where('gestor_user_id', $gestor->id)
+            ->where('clave', $clave)
+            ->where('estado', 'pendiente')
+            ->exists();
+
+        if ($yaAbierta) {
+            throw ValidationException::withMessages([
+                'item_id' => 'Ya existe una pendencia abierta para este medio.',
+            ]);
+        }
+
+        return PendenciaDevolucao::create([
+            'gestor_user_id' => $gestor->id,
+            'clave' => $clave,
+            'item_type' => $itemType,
+            'item_id' => $itemId,
+            'nombre' => trim((string) $datos['nombre']),
+            'serial' => filled($datos['serial'] ?? null) ? trim((string) $datos['serial']) : null,
+            'accion' => $accion,
+            'motivo' => filled($datos['motivo'] ?? null) ? trim((string) $datos['motivo']) : 'Agregada manualmente.',
+            'fuentes' => ['Manual'],
+            'documentos_firma' => $this->firmaDocumentos($clave, $accion, []),
+            'documentos_cartorial' => [],
+            'origen' => 'manual',
+            'estado' => 'pendiente',
+            'solicitada_por' => $actor->id,
+            'solicitada_at' => now(),
+        ]);
+    }
+
+    /**
+     * Marca una pendencia guardada como resuelta.
+     *
+     * @return array{gestor_id: int, pendencias: list<array<string, mixed>>, avisos: list<string>}
+     */
+    public function resolverPendencia(int $pendenciaId, int|string $gestorId, User $actor, ?string $motivo = null): array
+    {
+        $fila = $this->pendenciaAbiertaDelGestor($pendenciaId, $gestorId);
+        $this->cerrarPendencia($fila, 'resuelta', $actor, filled($motivo) ? $motivo : 'Marcada como resuelta.');
+
+        return $this->listarPersistidas($gestorId);
+    }
+
+    /**
+     * Quita una pendencia guardada de la lista abierta; queda en el historial.
+     *
+     * @return array{gestor_id: int, pendencias: list<array<string, mixed>>, avisos: list<string>}
+     */
+    public function quitarPendencia(int $pendenciaId, int|string $gestorId, User $actor, ?string $motivo = null): array
+    {
+        $fila = $this->pendenciaAbiertaDelGestor($pendenciaId, $gestorId);
+        $this->cerrarPendencia($fila, 'eliminada', $actor, filled($motivo) ? $motivo : 'Eliminada manualmente.');
+
+        return $this->listarPersistidas($gestorId);
+    }
+
+    private function pendenciaAbiertaDelGestor(int $pendenciaId, int|string $gestorId): PendenciaDevolucao
+    {
+        $fila = PendenciaDevolucao::query()
+            ->whereKey($pendenciaId)
+            ->where('gestor_user_id', (int) $gestorId)
+            ->first();
+
+        if ($fila === null) {
+            abort(404);
+        }
+
+        if ($fila->estado !== 'pendiente') {
+            throw ValidationException::withMessages([
+                'estado' => 'Esta pendencia ya está cerrada.',
+            ]);
+        }
+
+        return $fila;
+    }
+
+    private function cerrarPendencia(PendenciaDevolucao $fila, string $estado, User $actor, string $motivo): void
+    {
+        $fila->forceFill([
+            'estado' => $estado,
+            'cerrada_por' => $actor->id,
+            'cerrada_at' => now(),
+            'cierre_motivo' => $motivo,
+        ])->save();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function presentarPendencia(PendenciaDevolucao $fila): array
+    {
+        return [
+            'id' => $fila->id,
+            'clave' => $fila->clave,
+            'documentos_firma' => $fila->documentos_firma,
+            'item_type' => $fila->item_type,
+            'item_id' => $fila->item_id,
+            'item_tipo' => $fila->item_type ? $this->mediosGlpi->etiquetaTipo($fila->item_type) : null,
+            'nombre' => $fila->nombre ?: ($fila->item_type ? $fila->item_type.' #'.$fila->item_id : 'Documento no cartorial'),
+            'serial' => $fila->serial,
+            'accion' => $fila->accion,
+            'accion_etiqueta' => match ($fila->accion) {
+                'acompanhar_devolucao' => 'Acompanhar devolução',
+                'revisar_pareo' => 'Revisar documentos',
+                default => 'Criar termo de devolução',
+            },
+            'motivo' => $fila->motivo,
+            'fuentes' => $fila->fuentes ?? [],
+            'documentos_cartorial' => $fila->documentos_cartorial ?? [],
+            'termo_entrega_id' => $fila->termo_entrega_id,
+            'termo_devolucao_id' => $fila->termo_devolucao_id,
+            'estado' => $fila->estado,
+            'origen' => $fila->origen,
+            'solicitada_at' => $fila->solicitada_at?->format('d/m/Y H:i'),
+            'solicitada_por_nombre' => $fila->solicitadaPor?->name,
+            'cerrada_at' => $fila->cerrada_at?->format('d/m/Y H:i'),
+            'cerrada_por_nombre' => $fila->cerradaPor?->name,
+            'cierre_motivo' => $fila->cierre_motivo,
+        ];
+    }
+
+    /**
      * Marca una pendencia como revisada por DP y devuelve la lista fresca.
      *
      * La marca vale para esa firma de documentos: si el cartorial suma o
@@ -113,7 +377,17 @@ class PendenciasDevolucaoService
             'revisado_por' => $revisor->id,
         ]);
 
-        return $this->generarPendencias($gestorId);
+        // Y la fila guardada de esa misma pendencia queda resuelta: el
+        // pareo ya se evaluó mirando los documentos.
+        PendenciaDevolucao::query()
+            ->where('gestor_user_id', (int) $gestorId)
+            ->where('clave', $clave)
+            ->where('documentos_firma', $firmaDocumentos)
+            ->where('estado', 'pendiente')
+            ->get()
+            ->each(fn (PendenciaDevolucao $fila) => $this->cerrarPendencia($fila, 'resuelta', $revisor, 'Pareo revisado en el cartorial.'));
+
+        return $this->listarPersistidas($gestorId);
     }
 
     /**
