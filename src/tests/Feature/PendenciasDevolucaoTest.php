@@ -1,0 +1,286 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\TermoEstado;
+use App\Enums\TermoTipo;
+use App\Models\GestorUser;
+use App\Models\Subsystem;
+use App\Models\Termo;
+use App\Models\User;
+use App\Models\UserSubsystemAccount;
+use App\Services\Termos\PendenciasDevolucaoService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/**
+ * Pendencias de devolução: el cruce GLPI + termos locales + cartorial.
+ *
+ * Los documentos del cartorial no identifican el medio (solo su tipo), así
+ * que nunca cierran una pendencia: o se adjuntan a la entrada que ya
+ * existe, o quedan marcados para que DP revise el pareo abriendo los
+ * documentos.
+ */
+class PendenciasDevolucaoTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** @var list<array<string, mixed>> */
+    private array $equiposGlpi = [];
+
+    /** @var list<array<string, mixed>> */
+    private array $documentosAdagio = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Cache::flush();
+        $this->fakeExternos();
+    }
+
+    private function fakeExternos(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) {
+            $url = $request->url();
+
+            if (str_contains($url, 'kliosAnalise/login')) {
+                return Http::response(['token' => 'fake-token']);
+            }
+
+            if (str_contains($url, '/initSession')) {
+                return Http::response(['session_token' => 'session-token']);
+            }
+
+            if (str_contains($url, '/listSearchOptions/')) {
+                return Http::response([
+                    '1' => ['name' => 'Nome', 'table' => 't', 'field' => 'name', 'linkfield' => 'name'],
+                    '2' => ['name' => 'ID', 'table' => 't', 'field' => 'id', 'linkfield' => 'id'],
+                    '24' => ['name' => 'Técnico', 'table' => 'glpi_users', 'field' => 'users_id_tech', 'linkfield' => 'users_id_tech'],
+                    '70' => ['name' => 'Usuário', 'table' => 'glpi_users', 'field' => 'users_id', 'linkfield' => 'users_id'],
+                ]);
+            }
+
+            if (preg_match('#/search/(\w+)#', $url, $coincidencias)) {
+                $tipo = $coincidencias[1];
+                $data = [];
+
+                foreach ($this->equiposGlpi as $equipo) {
+                    if ($equipo['tipo'] === $tipo) {
+                        $data[(string) $equipo['id']] = ['2' => (string) $equipo['id']];
+                    }
+                }
+
+                return Http::response(['totalcount' => count($data), 'count' => count($data), 'data' => $data]);
+            }
+
+            if (preg_match('#/(Computer|Phone|Monitor|Printer|Peripheral)/(\d+)#', $url, $coincidencias)) {
+                foreach ($this->equiposGlpi as $equipo) {
+                    if ($equipo['tipo'] === $coincidencias[1] && (string) $equipo['id'] === $coincidencias[2]) {
+                        return Http::response($equipo);
+                    }
+                }
+
+                return Http::response([], 404);
+            }
+
+            if ($request->method() === 'GET' && str_contains($url, '/documentos')) {
+                return Http::response(['arquivos' => $this->documentosAdagio]);
+            }
+
+            return Http::response([], 404);
+        });
+    }
+
+    private function gestor(): GestorUser
+    {
+        return GestorUser::create([
+            'nombre_completo' => 'Ana Silva',
+            'cpf' => '12345678909',
+            'password_general' => 'Password123!',
+            'usuario' => 'ana.silva',
+            'empresa' => 'Klios',
+        ]);
+    }
+
+    private function cuentaGlpi(GestorUser $gestor): UserSubsystemAccount
+    {
+        $subsystem = Subsystem::create([
+            'nombre' => 'GLPI', 'slug' => 'glpi', 'api_url' => 'https://glpi.test/apirest.php',
+            'api_config' => ['token' => 't', 'headers' => ['App-Token' => 'a']], 'activo' => true,
+        ]);
+
+        return UserSubsystemAccount::create([
+            'gestor_user_id' => $gestor->id, 'subsystem_id' => $subsystem->id,
+            'credencial_usuario' => 'ana.silva', 'external_account_id' => '621', 'estado' => 'activo',
+            'configuracion_adicional' => ['medios' => []],
+            'meta' => ['id' => 621],
+        ]);
+    }
+
+    private function cuentaAdagio(GestorUser $gestor): UserSubsystemAccount
+    {
+        $subsystem = Subsystem::create([
+            'nombre' => 'Adagio', 'slug' => 'adagio', 'api_url' => 'https://adagio.test/api',
+            'api_config' => ['email' => 'a@b.com', 'password' => 'secret'], 'activo' => true, 'es_proveedor_identidad' => true,
+        ]);
+
+        return UserSubsystemAccount::create([
+            'gestor_user_id' => $gestor->id, 'subsystem_id' => $subsystem->id,
+            'credencial_usuario' => 'ana@klios.com.br', 'external_account_id' => '77', 'estado' => 'activo',
+            'configuracion_adicional' => ['id_cartorial_dado' => '501'],
+        ]);
+    }
+
+    private function documentoCartorial(int $id, int $tipo): array
+    {
+        return [
+            'id' => $id,
+            'url' => 'https://adagio.test/doc/'.$id,
+            'pivot' => ['arquivo_type' => $tipo, 'data_vencimento' => null, 'aprovado' => 1],
+        ];
+    }
+
+    private function termoLocal(GestorUser $gestor, UserSubsystemAccount $cuentaGlpi, array $datos): Termo
+    {
+        return Termo::create(array_merge([
+            'gestor_user_id' => $gestor->id,
+            'user_subsystem_account_id' => $cuentaGlpi->id,
+            'item_type' => 'Computer',
+            'item_id' => 91,
+            'item_name' => 'Notebook Dell',
+            'item_serial' => 'DL91',
+            'tipo' => TermoTipo::Entrega,
+            'estado' => TermoEstado::Firmado,
+            'datos' => [],
+            'pdf_generado' => 'termos/x.pdf',
+            'pdf_firmado' => 'termos/firmado.pdf',
+            'generado_at' => now(),
+            'firmado_at' => now(),
+        ], $datos));
+    }
+
+    public function test_glpi_con_notebook_y_cartorial_con_celular_genera_dos_pendencias(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+
+        // En GLPI solo el notebook; en el cartorial, entrega de notebook
+        // y de celular. Ningún termo local registrado.
+        $this->equiposGlpi = [[
+            'tipo' => 'Computer', 'id' => 91, 'name' => 'Notebook Dell', 'serial' => 'DL91',
+            'users_id' => '621', 'is_deleted' => 0,
+        ]];
+        $this->documentosAdagio = [
+            $this->documentoCartorial(1, 98),
+            $this->documentoCartorial(2, 96),
+        ];
+
+        $resultado = app(PendenciasDevolucaoService::class)->generarPendencias($gestor->id);
+
+        $this->assertCount(2, $resultado['pendencias']);
+
+        $porClave = collect($resultado['pendencias'])->keyBy('clave');
+
+        // El notebook de GLPI: pendencia de devolução, con el documento de
+        // entrega del cartorial ya adjunto.
+        $notebook = $porClave['Computer:91'];
+        $this->assertSame('criar_devolucao', $notebook['accion']);
+        $this->assertSame('Notebook Dell', $notebook['nombre']);
+        $this->assertSame('DL91', $notebook['serial']);
+        $this->assertContains('GLPI', $notebook['fuentes']);
+        $this->assertContains('Cartorial', $notebook['fuentes']);
+        $this->assertCount(1, $notebook['documentos_cartorial']);
+        $this->assertSame('entrega', $notebook['documentos_cartorial'][0]['papel']);
+
+        // El celular solo está en el cartorial: segunda pendencia.
+        $celular = $porClave->firstWhere('item_type', 'Phone');
+        $this->assertNotNull($celular);
+        $this->assertSame('criar_devolucao', $celular['accion']);
+        $this->assertNull($celular['item_id']);
+        $this->assertSame('TERMOS DE ENTREGA CELULAR', $celular['nombre']);
+    }
+
+    public function test_sin_medios_en_glpi_pero_con_entrega_y_devolucao_en_cartorial_queda_para_revisar(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+
+        $this->equiposGlpi = [];
+        $this->documentosAdagio = [
+            $this->documentoCartorial(1, 98),
+            $this->documentoCartorial(2, 765),
+        ];
+
+        $resultado = app(PendenciasDevolucaoService::class)->generarPendencias($gestor->id);
+
+        $this->assertCount(1, $resultado['pendencias']);
+
+        $pendencia = $resultado['pendencias'][0];
+        $this->assertSame('revisar_pareo', $pendencia['accion']);
+        $this->assertSame('Computer', $pendencia['item_type']);
+        $this->assertCount(2, $pendencia['documentos_cartorial']);
+        $this->assertSame(
+            ['entrega', 'devolucao'],
+            array_column($pendencia['documentos_cartorial'], 'papel'),
+        );
+    }
+
+    public function test_un_medio_con_devolucao_firmada_no_genera_pendencia(): void
+    {
+        $gestor = $this->gestor();
+        $cuentaGlpi = $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+
+        $this->equiposGlpi = [[
+            'tipo' => 'Computer', 'id' => 91, 'name' => 'Notebook Dell', 'serial' => 'DL91',
+            'users_id' => '621', 'is_deleted' => 0,
+        ]];
+        $this->documentosAdagio = [
+            $this->documentoCartorial(1, 98),
+            $this->documentoCartorial(2, 765),
+        ];
+
+        $this->termoLocal($gestor, $cuentaGlpi, []);
+        $this->termoLocal($gestor, $cuentaGlpi, [
+            'tipo' => TermoTipo::Devolucion,
+            'pdf_firmado' => 'termos/devolucao.pdf',
+        ]);
+
+        $resultado = app(PendenciasDevolucaoService::class)->generarPendencias($gestor->id);
+
+        $this->assertSame([], $resultado['pendencias']);
+    }
+
+    public function test_el_endpoint_exige_ver_termos_y_devuelve_las_pendencias(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+
+        $this->equiposGlpi = [[
+            'tipo' => 'Computer', 'id' => 91, 'name' => 'Notebook Dell', 'serial' => 'DL91',
+            'users_id' => '621', 'is_deleted' => 0,
+        ]];
+        $this->documentosAdagio = [
+            $this->documentoCartorial(1, 98),
+        ];
+
+        // DP lo puede generar; un usuario sin viewTermos no existe en los
+        // roles actuales, así que se comprueba el camino feliz con dp.
+        $this->actingAs(User::factory()->dp()->create());
+
+        $this->getJson(route('gestor-users.termos.pendencias-devolucao', $gestor))
+            ->assertOk()
+            ->assertJsonPath('gestor_id', $gestor->id)
+            ->assertJsonCount(1, 'pendencias')
+            ->assertJsonPath('pendencias.0.clave', 'Computer:91')
+            ->assertJsonPath('pendencias.0.accion', 'criar_devolucao');
+    }
+}

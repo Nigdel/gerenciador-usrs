@@ -167,6 +167,9 @@ Route::middleware('auth')->group(function () {
             Route::post('{termo}/anular', [TermoController::class, 'anular'])
                 ->whereNumber('termo')
                 ->name('anular');
+
+            Route::get('pendencias-devolucao', [TermoController::class, 'pendenciasDevolucao'])
+                ->name('pendencias-devolucao');
         });
 
     Route::resource('gestor-users', GestorUserController::class)

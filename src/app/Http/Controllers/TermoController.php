@@ -8,6 +8,7 @@ use App\Http\Requests\UploadTermoFirmadoRequest;
 use App\Models\GestorUser;
 use App\Models\Termo;
 use App\Services\AuditService;
+use App\Services\Termos\PendenciasDevolucaoService;
 use App\Services\Termos\TermoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -188,6 +189,20 @@ class TermoController extends Controller
         ]);
 
         return response()->json($resultado);
+    }
+
+    /**
+     * Pendencias de devolução: medios con entrega (o asignados en GLPI) a
+     * los que todavía les falta su termo de devolução, para una baja. Se
+     * genera bajo demanda porque cruza GLPI y el cartorial en Adagio.
+     */
+    public function pendenciasDevolucao(
+        GestorUser $gestorUser,
+        PendenciasDevolucaoService $pendencias,
+    ): JsonResponse {
+        $this->authorize('viewTermos', $gestorUser);
+
+        return response()->json($pendencias->generarPendencias($gestorUser->id));
     }
 
     public function anular(

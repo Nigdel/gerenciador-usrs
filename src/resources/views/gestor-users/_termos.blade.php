@@ -37,6 +37,7 @@
                 firmado: { abierto: false, termo: null, url: null, archivo: '' },
                 anulacion: { abierto: false, termo: null, url: null, motivo: '' },
                 envioCartorial: { abierto: false, termo: null, url: null, cargando: false, error: null, preview: null, enviando: false, mensaje: null },
+                pendenciasDevolucao: { cargando: false, cargado: false, error: null, items: [], avisos: [] },
                 async abrir(tipo, id) {
                     this.cargando = true;
                     this.error = null;
@@ -140,6 +141,36 @@
                     } catch (e) {
                         // Silencioso a propósito: la sincronización en
                         // segundo plano nunca debe romper la ficha.
+                    }
+                },
+                async gerarPendencias() {
+                    // Bajo demanda: cruza GLPI y el cartorial en Adagio, que
+                    // son las consultas lentas que la ficha evita al cargar.
+                    if (this.pendenciasDevolucao.cargando) {
+                        return;
+                    }
+
+                    this.pendenciasDevolucao.cargando = true;
+                    this.pendenciasDevolucao.error = null;
+
+                    try {
+                        const respuesta = await fetch(@js(route('gestor-users.termos.pendencias-devolucao', $gestorUser)), {
+                            headers: { 'Accept': 'application/json' },
+                        });
+
+                        const datos = await respuesta.json();
+
+                        if (! respuesta.ok) {
+                            throw new Error(datos.message || 'HTTP ' + respuesta.status);
+                        }
+
+                        this.pendenciasDevolucao.items = datos.pendencias ?? [];
+                        this.pendenciasDevolucao.avisos = datos.avisos ?? [];
+                        this.pendenciasDevolucao.cargado = true;
+                    } catch (e) {
+                        this.pendenciasDevolucao.error = e.message || 'Não foi possível gerar as pendências de devolução.';
+                    } finally {
+                        this.pendenciasDevolucao.cargando = false;
                     }
                 },
                 fecharTermo() {
@@ -269,6 +300,87 @@
             'gestorUser' => $gestorUser,
         ])
         @endif
+    </div>
+
+    {{--
+        Pendencias de devolução.
+
+        Se generan al pulsar el botón: cruzan los medios atribuidos hoy en
+        GLPI con los termos de entrega y devolução ya registrados (aquí y
+        en el cartorial). Lo que está en el cartorial sin identificar el
+        medio exacto se marca para revisar, no se da por cerrado.
+    --}}
+    <div class="mt-6 overflow-hidden rounded-xl border border-[#d9e2dc] bg-white">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[#d9e2dc] bg-[#f7faf8] px-4 py-3">
+            <div>
+                <h3 class="font-bold text-[#17211b]">Pendências de devolução</h3>
+                <p class="mt-0.5 text-xs text-[#68756d]">
+                    Meios com entrega registrada (ou atribuídos no GLPI) que ainda não têm termo de devolução.
+                </p>
+            </div>
+            <button type="button"
+                @click="gerarPendencias()"
+                :disabled="pendenciasDevolucao.cargando"
+                class="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-50">
+                <span x-show="! pendenciasDevolucao.cargando">Gerar pendências de devolução</span>
+                <span x-show="pendenciasDevolucao.cargando" x-cloak>Gerando…</span>
+            </button>
+        </div>
+
+        <template x-if="pendenciasDevolucao.avisos.length > 0">
+            <div class="border-b border-[#d9e2dc] px-4 py-3">
+                <template x-for="aviso in pendenciasDevolucao.avisos" :key="aviso">
+                    <p class="text-sm font-bold text-amber-700" x-text="aviso"></p>
+                </template>
+            </div>
+        </template>
+
+        <p x-show="pendenciasDevolucao.cargando" x-cloak class="px-4 py-4 text-sm text-[#68756d]">Conferindo GLPI e o cartorial…</p>
+
+        <p x-show="pendenciasDevolucao.error !== null" x-cloak class="px-4 py-4 text-sm font-bold text-red-700" x-text="pendenciasDevolucao.error"></p>
+
+        <p x-show="pendenciasDevolucao.cargado && pendenciasDevolucao.items.length === 0 && pendenciasDevolucao.error === null"
+            x-cloak
+            class="px-4 py-4 text-sm text-[#68756d]">
+            Nenhuma pendência: todos os meios conferidos já têm sua devolução registrada.
+        </p>
+
+        <ul x-show="pendenciasDevolucao.items.length > 0" x-cloak class="divide-y divide-[#e8eee9]">
+            <template x-for="item in pendenciasDevolucao.items" :key="item.clave">
+                <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+                    <div class="min-w-0">
+                        <span class="block text-sm font-bold text-[#17211b]" x-text="item.nombre"></span>
+                        <span class="block text-xs text-[#68756d]">
+                            <span x-text="item.item_tipo ?? ''"></span>
+                            <span x-show="item.item_id" x-cloak x-text="'#' + item.item_id"></span>
+                            <span x-show="item.serial" x-cloak x-text="'· ' + item.serial"></span>
+                            <span x-show="item.fuentes?.length" x-cloak x-text="'· ' + item.fuentes.join(' · ')"></span>
+                        </span>
+                        <span class="block text-sm text-[#68756d]" x-text="item.motivo"></span>
+                        <span class="mt-1 flex flex-wrap gap-2">
+                            <template x-for="doc in item.documentos_cartorial" :key="doc.id + '-' + doc.tipo">
+                                <a x-show="doc.url"
+                                    :href="doc.url"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="inline-flex items-center rounded-md border border-[#d9e2dc] bg-white px-2 py-0.5 text-xs font-bold text-emerald-800 transition hover:bg-[#f7faf8]"
+                                    x-text="doc.papel_etiqueta"></a>
+                            </template>
+                        </span>
+                    </div>
+                    <span class="ml-auto inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800" x-text="item.accion_etiqueta"></span>
+                    @can('generarTermo', $gestorUser)
+                    <button x-show="item.accion === 'criar_devolucao' && item.item_type && item.item_id"
+                        x-cloak
+                        type="button"
+                        @click="abrirTermo(item.item_type, item.item_id)"
+                        class="rounded-md border border-[#d9e2dc] bg-white px-2.5 py-1 text-xs font-bold text-[#17211b] transition hover:bg-[#f7faf8] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                        Criar termo de devolução
+                    </button>
+                    @endcan
+                </li>
+            </template>
+        </ul>
     </div>
 
     {{--
