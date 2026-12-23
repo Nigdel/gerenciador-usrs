@@ -463,6 +463,15 @@ class TermoService
 
         $resultado = $this->cartorial->enviarDocumento($preview['id_cartorial_dado'], $usuarioId, [[
             'tipo' => $preview['tipo_adagio'],
+            // La descripción dice qué va: tipo de termo, tipo de medio y
+            // el equipo (con su serial), no solo el código del tipo.
+            'descricao' => sprintf(
+                '%s - %s - %s%s',
+                $termo->tipo->etiqueta(),
+                $termo->item_type,
+                $termo->item_name ?: 'Equipamento sem nome',
+                $termo->item_serial ? ' ('.$termo->item_serial.')' : '',
+            ),
             'base64' => base64_encode($contenido),
             'data_vencimento' => null,
         ]], $cuenta->subsystem);

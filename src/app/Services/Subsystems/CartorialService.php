@@ -208,7 +208,11 @@ class CartorialService
     /**
      * Envía uno o varios documentos al cartorial.
      *
-     * $documentos: lista de ['tipo' => int, 'base64' => string, 'data_vencimiento' => 'Y-m-d' (opcional)]
+     * $documentos: lista de ['tipo' => int, 'descricao' => string (opcional), 'base64' => string, 'data_vencimiento' => 'Y-m-d' (opcional)]
+     *
+     * Tras `tipo` viaja siempre `descricao`: la que pase el llamante (p. ej.
+     * el termo, con su tipo de medio y equipo) o, si no pasa ninguna, el
+     * nombre del tipo en el catálogo de Adagio.
      *
      * En el envío, Adagio espera la clave `data_vencimento` (así, con «c»):
      * es el nombre correcto en portugués y el que devuelve la consulta en
@@ -235,10 +239,16 @@ class CartorialService
                 return SubsystemOperationResult::fail("O documento #{$indice} requer 'tipo' e 'base64'");
             }
 
+            $descricao = filled($documento['descricao'] ?? null)
+                ? trim((string) $documento['descricao'])
+                : (config('cartorial_tipos_documento')[(int) $documento['tipo']] ?? 'Documento '.$documento['tipo']);
+
             // El vencimiento es opcional: no todos los documentos vencen.
-            // Se envía como `data_vencimento`, que es lo que Adagio espera.
+            // Se envía como `data_vencimento`, que es lo que Adagio espera,
+            // y la descripción va justo después del tipo.
             $items[] = $this->sinNulos([
                 'tipo' => $documento['tipo'],
+                'descricao' => $descricao,
                 'data_vencimento' => $documento['data_vencimiento'] ?? $documento['data_vencimento'] ?? null,
                 'base64' => $documento['base64'],
             ]);

@@ -778,6 +778,14 @@ class TermoTest extends TestCase
 
         $this->assertStringContainsString('/proprietarios/internos/501/enviarDocumento', (string) $this->envioCartorialUrl);
         $this->assertSame(98, $this->envioCartorialRecibido['documentos'][0]['tipo'] ?? null);
+        $this->assertSame(
+            'Entrega - Computer - Notebook Dell Latitude 5440 (DL5440-88421)',
+            $this->envioCartorialRecibido['documentos'][0]['descricao'] ?? null,
+        );
+        $this->assertSame(
+            ['tipo', 'descricao', 'base64'],
+            array_keys($this->envioCartorialRecibido['documentos'][0] ?? []),
+        );
         $this->assertSame('14418', (string) ($this->envioCartorialRecibido['usuario_id'] ?? ''));
         $this->assertSame(
             Storage::disk('local')->get($termo->pdf_firmado),
@@ -804,6 +812,10 @@ class TermoTest extends TestCase
             ->assertJsonPath('tipo_adagio', 765);
 
         $this->assertSame(765, $this->envioCartorialRecibido['documentos'][0]['tipo'] ?? null);
+        $this->assertSame(
+            'Devolução - Computer - Notebook Dell Latitude 5440 (DL5440-88421)',
+            $this->envioCartorialRecibido['documentos'][0]['descricao'] ?? null,
+        );
     }
 
     public function test_el_tipo_en_adagio_difiere_segun_el_medio(): void
