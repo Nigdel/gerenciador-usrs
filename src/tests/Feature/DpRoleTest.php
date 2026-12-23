@@ -538,6 +538,10 @@ class DpRoleTest extends TestCase
             // El medio 93 no tiene termo vigente; 91 y 92 sí.
             ->assertSee('Equipamentos sem termo vigente')
             ->assertSee('1 equipamento')
+            // Resumen local de pendências de devolução (91/92/93 de GLPI y
+            // 94/95 de entregas locales, sin devolução firmada).
+            ->assertSee('Pendências de devolução')
+            ->assertSee('5 pendência(s)')
             // Atenciones: sin cartorial y suspensiones.
             ->assertSee('Sem cartorial no Adagio')
             ->assertSee('Bruno Costa')

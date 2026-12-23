@@ -280,6 +280,65 @@ class PendenciasDevolucaoTest extends TestCase
         $this->assertSame('revisar_pareo', $resultado['pendencias'][0]['accion']);
     }
 
+    public function test_dar_por_revisado_saca_la_pendencia_y_no_vuelve_hasta_que_cambian_los_documentos(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+
+        $this->equiposGlpi = [];
+        $this->documentosAdagio = [
+            $this->documentoCartorial(1, 98),
+            $this->documentoCartorial(2, 765),
+        ];
+
+        $item = app(PendenciasDevolucaoService::class)->generarPendencias($gestor->id)['pendencias'][0];
+        $this->assertSame('revisar_pareo', $item['accion']);
+
+        // El auditor ve a lista pero no puede darla por revisada.
+        $this->actingAs(User::factory()->auditor()->create());
+        $this->postJson(route('gestor-users.termos.pendencias-devolucao.revisar', $gestor), [
+            'clave' => $item['clave'],
+            'firma_documentos' => $item['documentos_firma'],
+            'accion' => $item['accion'],
+        ])->assertForbidden();
+
+        $this->actingAs(User::factory()->dp()->create());
+
+        $this->postJson(route('gestor-users.termos.pendencias-devolucao.revisar', $gestor), [
+            'clave' => $item['clave'],
+            'firma_documentos' => $item['documentos_firma'],
+            'accion' => $item['accion'],
+        ])->assertOk()->assertJsonCount(0, 'pendencias');
+
+        $this->assertDatabaseHas('pendencia_devolucao_revisions', [
+            'gestor_user_id' => $gestor->id,
+            'clave' => $item['clave'],
+            'firma_documentos' => $item['documentos_firma'],
+        ]);
+
+        // Sigue fuera en la siguiente generación…
+        $this->assertSame([], app(PendenciasDevolucaoService::class)->generarPendencias($gestor->id)['pendencias']);
+
+        // …hasta que aparece otra entrega en el cartorial.
+        $this->documentosAdagio[] = $this->documentoCartorial(3, 98);
+        $this->assertCount(1, app(PendenciasDevolucaoService::class)->generarPendencias($gestor->id)['pendencias']);
+    }
+
+    public function test_la_ficha_trae_el_modal_con_devolucao_preseleccionada_y_boton_de_revision(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+
+        $this->actingAs(User::factory()->dp()->create());
+
+        $this->get(route('gestor-users.show', $gestor).'?tab=termos')
+            ->assertOk()
+            ->assertSee("abrirTermo(item.item_type, item.item_id, 'devolucion')", false)
+            ->assertSee('Dar por revisado');
+    }
+
     public function test_el_endpoint_exige_ver_termos_y_devuelve_las_pendencias(): void
     {
         $gestor = $this->gestor();

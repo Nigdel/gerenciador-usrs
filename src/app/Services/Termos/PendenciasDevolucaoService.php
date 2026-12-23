@@ -5,7 +5,9 @@ namespace App\Services\Termos;
 use App\Enums\TermoEstado;
 use App\Enums\TermoTipo;
 use App\Models\GestorUser;
+use App\Models\PendenciaDevolucaoRevision;
 use App\Models\Termo;
+use App\Models\User;
 use App\Models\UserSubsystemAccount;
 use App\Services\Subsystems\AdagioService;
 use App\Services\Subsystems\CartorialService;
@@ -86,9 +88,56 @@ class PendenciasDevolucaoService
 
         return [
             'gestor_id' => $gestor->id,
-            'pendencias' => $pendencias,
+            'pendencias' => $this->sinRevisadas($gestor->id, $pendencias),
             'avisos' => $avisos,
         ];
+    }
+
+    /**
+     * Marca una pendencia como revisada por DP y devuelve la lista fresca.
+     *
+     * La marca vale para esa firma de documentos: si el cartorial suma o
+     * cambia un documento de la pendencia, la firma cambia y vuelve a
+     * salir en la generación siguiente.
+     *
+     * @return array{gestor_id: int, pendencias: list<array<string, mixed>>, avisos: list<string>}
+     */
+    public function marcarRevisada(int|string $gestorId, string $clave, string $firmaDocumentos, string $accion, User $revisor): array
+    {
+        PendenciaDevolucaoRevision::query()->firstOrCreate([
+            'gestor_user_id' => (int) $gestorId,
+            'clave' => $clave,
+            'firma_documentos' => $firmaDocumentos,
+        ], [
+            'accion' => $accion,
+            'revisado_por' => $revisor->id,
+        ]);
+
+        return $this->generarPendencias($gestorId);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $pendencias
+     * @return list<array<string, mixed>>
+     */
+    private function sinRevisadas(int $gestorId, array $pendencias): array
+    {
+        if ($pendencias === []) {
+            return $pendencias;
+        }
+
+        $revisadas = PendenciaDevolucaoRevision::query()
+            ->where('gestor_user_id', $gestorId)
+            ->get(['clave', 'firma_documentos'])
+            ->mapWithKeys(fn (PendenciaDevolucaoRevision $revision): array => [
+                $revision->clave.'|'.$revision->firma_documentos => true,
+            ]);
+
+        if ($revisadas->isEmpty()) {
+            return $pendencias;
+        }
+
+        return array_values(array_filter($pendencias, fn (array $pendencia): bool => ! isset($revisadas[$pendencia['clave'].'|'.$pendencia['documentos_firma']])));
     }
 
     /**
@@ -433,6 +482,7 @@ class PendenciasDevolucaoService
 
         return [
             'clave' => $entrada['clave'],
+            'documentos_firma' => $this->firmaDocumentos($entrada['clave'], $accion, $entrada['documentos']),
             'item_type' => $itemType,
             'item_id' => $entrada['item_id'] ?? null,
             'item_tipo' => $itemType ? $this->mediosGlpi->etiquetaTipo($itemType) : null,
@@ -446,6 +496,23 @@ class PendenciasDevolucaoService
             'termo_entrega_id' => $entrada['termo_entrega_id'] ?? null,
             'termo_devolucao_id' => $entrada['termo_devolucao_id'] ?? $entrada['devolucao_en_curso_id'] ?? null,
         ];
+    }
+
+    /**
+     * Huella de la pendencia a efectos de revisión: medio, acción y los
+     * documentos del cartorial que la componen (papel+id, ordenados).
+     *
+     * @param  list<array<string, mixed>>  $documentos
+     */
+    private function firmaDocumentos(string $clave, string $accion, array $documentos): string
+    {
+        $partes = array_map(
+            fn (array $documento): string => ($documento['papel'] ?? '').':'.($documento['id'] ?? ''),
+            $documentos,
+        );
+        sort($partes);
+
+        return hash('sha256', $clave.'|'.$accion.'|'.implode('|', $partes));
     }
 
     private function cuentaDe(GestorUser $gestor, string $slug): ?UserSubsystemAccount

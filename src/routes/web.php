@@ -170,6 +170,9 @@ Route::middleware('auth')->group(function () {
 
             Route::get('pendencias-devolucao', [TermoController::class, 'pendenciasDevolucao'])
                 ->name('pendencias-devolucao');
+
+            Route::post('pendencias-devolucao/revisar', [TermoController::class, 'revisarPendencia'])
+                ->name('pendencias-devolucao.revisar');
         });
 
     Route::resource('gestor-users', GestorUserController::class)

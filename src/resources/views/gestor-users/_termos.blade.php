@@ -60,7 +60,7 @@
                         this.cargando = false;
                     }
                 },
-                async abrirTermo(tipo, id) {
+                async abrirTermo(tipo, id, tipoTermo = 'entrega') {
                     this.termoNuevo = {
                         ...this.termoNuevo,
                         abierto: true,
@@ -70,7 +70,7 @@
                         item_type: tipo,
                         item_id: String(id),
                         form: {
-                            tipo: 'entrega',
+                            tipo: tipoTermo,
                             cnpj: '',
                             procesador: '',
                             color: '',
@@ -97,7 +97,7 @@
 
                         this.termoNuevo.datos = datos;
                         this.termoNuevo.form = {
-                            tipo: 'entrega',
+                            tipo: tipoTermo,
                             cnpj: datos.empresa?.cnpj ?? '',
                             color: datos.dispositivo?.color ?? '',
                             procesador: datos.dispositivo?.procesador ?? '',
@@ -171,6 +171,38 @@
                         this.pendenciasDevolucao.error = e.message || 'Não foi possível gerar as pendências de devolução.';
                     } finally {
                         this.pendenciasDevolucao.cargando = false;
+                    }
+                },
+                async revisarPendencia(item) {
+                    // «Dar por revisado»: el pareo queda marcado para esta
+                    // firma de documentos; la lista vuelve del servidor ya
+                    // sin esta pendencia.
+                    try {
+                        const respuesta = await fetch(@js(route('gestor-users.termos.pendencias-devolucao.revisar', $gestorUser)), {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': @js(csrf_token()),
+                            },
+                            body: JSON.stringify({
+                                clave: item.clave,
+                                firma_documentos: item.documentos_firma,
+                                accion: item.accion,
+                            }),
+                        });
+
+                        const datos = await respuesta.json();
+
+                        if (! respuesta.ok) {
+                            throw new Error(datos.message || 'HTTP ' + respuesta.status);
+                        }
+
+                        this.pendenciasDevolucao.items = datos.pendencias ?? [];
+                        this.pendenciasDevolucao.avisos = datos.avisos ?? [];
+                        this.pendenciasDevolucao.error = null;
+                    } catch (e) {
+                        this.pendenciasDevolucao.error = e.message || 'Não foi possível marcar a pendência como revisada.';
                     }
                 },
                 fecharTermo() {
@@ -373,9 +405,18 @@
                     <button x-show="item.accion === 'criar_devolucao' && item.item_type && item.item_id"
                         x-cloak
                         type="button"
-                        @click="abrirTermo(item.item_type, item.item_id)"
+                        @click="abrirTermo(item.item_type, item.item_id, 'devolucion')"
                         class="rounded-md border border-[#d9e2dc] bg-white px-2.5 py-1 text-xs font-bold text-[#17211b] transition hover:bg-[#f7faf8] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
                         Criar termo de devolução
+                    </button>
+                    @endcan
+                    @can('generarTermo', $gestorUser)
+                    <button x-show="item.accion === 'revisar_pareo'"
+                        x-cloak
+                        type="button"
+                        @click="revisarPendencia(item)"
+                        class="rounded-md border border-[#d9e2dc] bg-white px-2.5 py-1 text-xs font-bold text-[#17211b] transition hover:bg-[#f7faf8] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                        Dar por revisado
                     </button>
                     @endcan
                 </li>

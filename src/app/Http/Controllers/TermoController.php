@@ -12,7 +12,9 @@ use App\Services\Termos\PendenciasDevolucaoService;
 use App\Services\Termos\TermoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
@@ -203,6 +205,32 @@ class TermoController extends Controller
         $this->authorize('viewTermos', $gestorUser);
 
         return response()->json($pendencias->generarPendencias($gestorUser->id));
+    }
+
+    /**
+     * Marca una pendencia como revisada por DP («dar por revisado» el
+     * pareo entre los documentos del cartorial) y devuelve la lista fresca.
+     */
+    public function revisarPendencia(
+        Request $request,
+        GestorUser $gestorUser,
+        PendenciasDevolucaoService $pendencias,
+    ): JsonResponse {
+        $this->authorize('generarTermo', $gestorUser);
+
+        $datos = $request->validate([
+            'clave' => ['required', 'string', 'max:191'],
+            'firma_documentos' => ['required', 'string', 'size:64'],
+            'accion' => ['required', Rule::in(['criar_devolucao', 'acompanhar_devolucao', 'revisar_pareo'])],
+        ]);
+
+        return response()->json($pendencias->marcarRevisada(
+            $gestorUser->id,
+            $datos['clave'],
+            $datos['firma_documentos'],
+            $datos['accion'],
+            $request->user(),
+        ));
     }
 
     public function anular(

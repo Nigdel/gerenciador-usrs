@@ -179,6 +179,33 @@
                 @endif
             </div>
 
+            {{-- Resumo de pendências de devolução (conteo local) --}}
+            <div class="{{ $card }}">
+                <div class="{{ $cardHead }}">
+                    <h2 class="font-bold text-[#17211b]">Pendências de devolução</h2>
+                    <p class="mt-0.5 text-xs text-[#68756d]">Meios sincronizados no GLPI e termos de entrega locais sem devolução assinada. Gere o detalhe por gestor na aba Termos.</p>
+                </div>
+
+                @if (($painel['pendencias_devolucao']['total'] ?? 0) === 0)
+                    <p class="{{ $vazio }}">Nenhuma pendência local de devolução.</p>
+                @else
+                    <p class="border-b border-[#d9e2dc] px-5 py-3 text-sm text-[#68756d]">
+                        {{ $painel['pendencias_devolucao']['total'] }} pendência(s) em {{ count($painel['pendencias_devolucao']['por_gestor']) }} gestor(es) — contagem local, sem cruzar com o cartorial.
+                    </p>
+                    <ul class="divide-y divide-[#e8eee9]">
+                        @foreach ($painel['pendencias_devolucao']['por_gestor'] as $item)
+                            <li class="flex items-center justify-between gap-3 px-5 py-3">
+                                <div>
+                                    <a class="text-sm font-bold text-[#17211b] hover:text-emerald-700 hover:underline" href="{{ $item['url'] }}">{{ $item['gestor']->nombre_completo }}</a>
+                                    <span class="block text-xs text-[#68756d]">{{ $item['gestor']->usuario }}@if ($item['gestor']->empresa) · {{ $item['gestor']->empresa }}@endif</span>
+                                </div>
+                                <span class="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-amber-700">{{ $item['cantidad'] }} {{ $item['cantidad'] === 1 ? 'pendência' : 'pendências' }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+
             {{-- Gestores sem cartorial --}}
             <div class="{{ $card }}">
                 <div class="{{ $cardHead }}">

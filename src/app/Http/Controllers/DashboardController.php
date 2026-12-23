@@ -9,6 +9,7 @@ use App\Enums\OperationStatus;
 use App\Enums\OperationType;
 use App\Enums\SubsystemAccountStatus;
 use App\Enums\TermoEstado;
+use App\Enums\TermoTipo;
 use App\Models\AuditLog;
 use App\Models\CartorialDocumento;
 use App\Models\GestorUser;
@@ -93,6 +94,7 @@ class DashboardController extends Controller
             'documentos_erro' => $documentosErro,
             'documentos_erro_total' => $documentosErroTotal,
             'medios_sem_termo' => $this->dpTermolessMedia(),
+            'pendencias_devolucao' => $this->dpDevolucaoPendencias(),
             'sem_cartorial' => $this->dpGestorsWithoutCartorial(),
             'suspensoes_programadas' => $this->dpScheduledSuspensions(),
             'suspensos' => $this->suspendedManagers(),
@@ -272,6 +274,102 @@ class DashboardController extends Controller
         usort($porGestor, fn (array $a, array $b): int => $b['cantidad'] <=> $a['cantidad']);
 
         return array_slice(array_values($porGestor), 0, 10);
+    }
+
+    /**
+     * Resumen de pendencias de devolução para el panel: conteo local, sin
+     * llamar a GLPI ni a Adagio por gestor. Cruza los medios ya
+     * sincronizados en GLPI y los termos de entrega locales contra las
+     * devoluções firmadas locales; el detalle por gestor (con el cartorial
+     * delante) se genera en su ficha.
+     *
+     * @return array{total: int, por_gestor: list<array<string, mixed>>}
+     */
+    private function dpDevolucaoPendencias(): array
+    {
+        $firmadas = Termo::query()
+            ->select(['gestor_user_id', 'item_type', 'item_id'])
+            ->where('tipo', TermoTipo::Devolucion->value)
+            ->where('estado', TermoEstado::Firmado->value)
+            ->get()
+            ->mapWithKeys(fn (Termo $termo): array => [
+                $termo->gestor_user_id.':'.$termo->item_type.':'.(string) $termo->item_id => true,
+            ]);
+
+        $universo = []; // gestor_id => [clave => true]
+
+        $cuentasGlpi = UserSubsystemAccount::query()
+            ->with('user:id,nombre_completo,usuario,empresa,estado')
+            ->whereHas('subsystem', fn (Builder $query): Builder => $query->where('slug', 'glpi'))
+            ->get()
+            ->filter(fn (UserSubsystemAccount $cuenta): bool => $cuenta->user !== null
+                && $cuenta->user->estado !== GestorUserStatus::Baja);
+
+        foreach ($cuentasGlpi as $cuenta) {
+            $medios = $cuenta->configuracion_adicional['medios'] ?? [];
+
+            if (! is_array($medios)) {
+                continue;
+            }
+
+            foreach ($medios as $medio) {
+                $tipo = trim((string) ($medio['tipo'] ?? ''));
+                $id = trim((string) ($medio['id'] ?? ''));
+
+                if ($tipo !== '' && $id !== '') {
+                    $universo[$cuenta->user->id][$cuenta->user->id.':'.$tipo.':'.$id] = true;
+                }
+            }
+        }
+
+        $entregas = Termo::query()
+            ->select(['gestor_user_id', 'item_type', 'item_id', 'tipo', 'estado'])
+            ->with('gestorUser:id,estado')
+            ->where('tipo', TermoTipo::Entrega->value)
+            ->vigentes()
+            ->get()
+            ->filter(fn (Termo $termo): bool => $termo->gestorUser !== null
+                && $termo->gestorUser->estado !== GestorUserStatus::Baja);
+
+        foreach ($entregas as $termo) {
+            $universo[$termo->gestor_user_id][$termo->gestor_user_id.':'.$termo->item_type.':'.(string) $termo->item_id] = true;
+        }
+
+        $conteos = [];
+
+        foreach ($universo as $gestorId => $claves) {
+            $pendientes = array_filter(array_keys($claves), fn (string $clave): bool => ! isset($firmadas[$clave]));
+
+            if ($pendientes !== []) {
+                $conteos[$gestorId] = count($pendientes);
+            }
+        }
+
+        arsort($conteos);
+
+        $gestores = GestorUser::query()
+            ->whereIn('id', array_keys($conteos))
+            ->get()
+            ->keyBy('id');
+
+        $porGestor = [];
+
+        foreach (array_slice($conteos, 0, 10, true) as $gestorId => $cantidad) {
+            if (! isset($gestores[$gestorId])) {
+                continue;
+            }
+
+            $porGestor[] = [
+                'gestor' => $gestores[$gestorId],
+                'cantidad' => $cantidad,
+                'url' => route('gestor-users.show', [$gestorId, 'tab' => 'termos']),
+            ];
+        }
+
+        return [
+            'total' => (int) array_sum($conteos),
+            'por_gestor' => $porGestor,
+        ];
     }
 
     /**
