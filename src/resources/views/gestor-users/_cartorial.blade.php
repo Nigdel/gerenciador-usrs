@@ -221,14 +221,16 @@
             Nenhum documento encontrado no cartorial.
         </p>
 
-        <ul x-show="documentosCartorial.items.length > 0" x-cloak class="grid gap-px bg-[#e8eee9] sm:grid-cols-2 lg:grid-cols-3">
+        {{-- Columnas CSS, no cuadrícula: el listado baja por la primera
+             columna y continúa en la siguiente (no por filas). --}}
+        <ul x-show="documentosCartorial.items.length > 0" x-cloak class="columns-1 gap-x-8 px-4 py-3 sm:columns-2 lg:columns-3">
             {{-- La clave lleva el tipo: Adagio puede devolver el mismo archivo
                  enlazado con dos tipos (el mismo PDF como celular y como
                  notebook), y con el id solo Alpine pintaría una sola fila.
                  El nombre del documento es el enlace al archivo; sin URL se
                  muestra como texto plano. --}}
             <template x-for="doc in documentosCartorial.items" :key="doc.id + '-' + doc.arquivo_type">
-                <li class="flex flex-col gap-1 bg-white px-4 py-3">
+                <li class="mb-3 flex flex-col gap-1 break-inside-avoid">
                     <a x-show="doc.url"
                         :href="doc.url"
                         target="_blank"

@@ -448,6 +448,11 @@ class GestorUserCartorialTest extends TestCase
         $urlConsulta = str_replace('/', '\\/', route('gestor-users.cartorial-documentos', $gestor));
         $this->assertStringContainsString($urlConsulta, $html);
 
+        // El listado va en columnas (se lee bajando la primera y siguiendo
+        // en la siguiente), no en cuadrícula por filas.
+        $this->assertStringContainsString('lg:columns-3', $panel);
+        $this->assertStringNotContainsString('lg:grid-cols-3', $panel);
+
         // Y los ficticios ya no están: el listado se llena desde Adagio.
         $this->assertStringNotContainsString('Marina Duarte', $html);
         $this->assertStringNotContainsString('Rafael Nogueira', $html);
