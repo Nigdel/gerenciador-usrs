@@ -235,7 +235,7 @@
                         :href="doc.url"
                         target="_blank"
                         rel="noopener"
-                        class="text-sm font-bold break-words text-emerald-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                        class="cartorial-documento-link self-start text-sm font-bold break-words text-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                         x-text="doc.tipo_nombre ?? ('Documento ' + doc.arquivo_type)"></a>
                     <span x-show="!doc.url"
                         x-cloak

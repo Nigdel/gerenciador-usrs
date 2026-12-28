@@ -452,6 +452,10 @@ class GestorUserCartorialTest extends TestCase
         // en la siguiente), no en cuadrícula por filas.
         $this->assertStringContainsString('lg:columns-3', $panel);
         $this->assertStringNotContainsString('lg:grid-cols-3', $panel);
+        // El nombre del documento es el enlace, con el efecto de línea
+        // propio de la sección (sin underline clásico).
+        $this->assertStringContainsString('cartorial-documento-link', $panel);
+        $this->assertStringNotContainsString('hover:underline', $panel);
 
         // Y los ficticios ya no están: el listado se llena desde Adagio.
         $this->assertStringNotContainsString('Marina Duarte', $html);
