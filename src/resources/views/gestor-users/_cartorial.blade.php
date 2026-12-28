@@ -311,8 +311,11 @@
         class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 sm:p-6">
         <div class="fixed inset-0 bg-[#17211b]/60 backdrop-blur-sm" @click="nuevoDocumento.abierto = false"></div>
 
-        <div class="relative my-8 w-full max-w-lg overflow-hidden rounded-2xl border border-[#d9e2dc] bg-white shadow-2xl">
-            <div class="flex items-center justify-between border-b border-[#d9e2dc] bg-[#f7faf8] px-6 py-4">
+        {{-- Sin overflow-hidden: la lista desplegable del tipo de documento
+             se muestra por encima del resto del formulario y no debe
+             quedar cortada por la tarjeta. Las esquinas van en los hijos. --}}
+        <div class="relative my-8 w-full max-w-lg rounded-2xl border border-[#d9e2dc] bg-white shadow-2xl">
+            <div class="flex items-center justify-between rounded-t-2xl border-b border-[#d9e2dc] bg-[#f7faf8] px-6 py-4">
                 <h2 class="text-xl font-bold text-[#17211b]">Enviar documento ao cartorial</h2>
                 <button type="button" @click="nuevoDocumento.abierto = false" class="text-[#68756d] hover:text-[#17211b]" aria-label="Fechar">
                     <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -321,7 +324,7 @@
                 </button>
             </div>
 
-            <form action="{{ route('gestor-users.cartorial-documentos.store', $gestorUser) }}" method="POST" enctype="multipart/form-data" class="p-6" @submit="validarEnvioDocumento($event)">
+            <form action="{{ route('gestor-users.cartorial-documentos.store', $gestorUser) }}" method="POST" enctype="multipart/form-data" class="rounded-b-2xl bg-white p-6" @submit="validarEnvioDocumento($event)">
                 @csrf
 
                 <div class="mb-4">
