@@ -121,7 +121,14 @@ counts "$PROD_MYSQL" > "$BK/counts-prod-despues.txt" || fail "conteos despues"
 diff <(grep -E "$CORE" "$BK/counts-prod-corte.txt") <(grep -E "$CORE" "$BK/counts-prod-despues.txt") > "$BK/counts-diff.txt" && echo "CONTEOS IDENTICOS" || fail "conteos difieren (ver $BK/counts-diff.txt)"
 docker compose -f docker-compose.prod.yml exec -T app php artisan migrate:status --no-interaction > /tmp/migrate-status.txt 2>&1
 [ "$(grep -c '\[ \]' /tmp/migrate-status.txt)" = "0" ] || fail "migraciones pendientes"
-docker compose -f docker-compose.prod.yml exec -T app php artisan schedule:list 2>/dev/null | grep -q 'zapsign:sync' || fail "zapsign:sync no programado"
+# Recién arrancado, el primer schedule:list puede venir vacío mientras
+# artisan termina de preparar el contenedor: reintentar antes de fallar.
+SCHEDULE_OK=0
+for i in 1 2 3 4 5 6; do
+  if docker compose -f docker-compose.prod.yml exec -T app php artisan schedule:list 2>/dev/null | grep -q 'zapsign:sync'; then SCHEDULE_OK=1; break; fi
+  sleep 5
+done
+[ "$SCHEDULE_OK" = "1" ] || fail "zapsign:sync no programado"
 DESC=$(docker compose -f docker-compose.prod.yml exec -T app php artisan tinker --execute 'echo \App\Models\Subsystem::all()->filter(fn($s)=>!empty($s->api_config))->count()."/".\App\Models\Subsystem::count();' 2>/dev/null | tail -1)
 echo "subsistemas descifrados: $DESC"
 [ "$DESC" != "/0" ] && [ -n "$DESC" ] || fail "subsistemas no descifran"
