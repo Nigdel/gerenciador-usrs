@@ -354,7 +354,7 @@
                             role="listbox"
                             x-show="nuevoDocumento.abiertoDesplegable"
                             x-cloak
-                            class="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-lg border border-[#d9e2dc] bg-white py-1 shadow-xl">
+                            class="absolute left-0 right-0 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-lg border border-[#d9e2dc] bg-white py-1 shadow-xl">
                             <template x-for="(item, indice) in tiposFiltrados()" :key="item.id">
                                 <li>
                                     <button type="button"

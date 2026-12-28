@@ -439,6 +439,8 @@ class GestorUserCartorialTest extends TestCase
         $this->assertStringContainsString('tiposFiltrados', $panel);
         // La lista desplegable no debe quedar cortada por la tarjeta del modal.
         $this->assertStringNotContainsString('overflow-hidden rounded-2xl', $panel);
+        // Y muestra unas 8 opciones con scroll interno para el resto.
+        $this->assertStringContainsString('max-h-80 overflow-y-auto', $panel);
 
         // Los documentos no vienen en la ficha: van a Adagio al activar la
         // pestaña, así que la URL de la consulta ya está en el HTML (con las
