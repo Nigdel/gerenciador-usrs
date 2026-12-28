@@ -159,21 +159,25 @@
             Nenhum documento encontrado no cartorial.
         </p>
 
-        <ul x-show="documentosCartorial.items.length > 0" x-cloak class="divide-y divide-[#e8eee9]">
+        <ul x-show="documentosCartorial.items.length > 0" x-cloak class="grid gap-px bg-[#e8eee9] sm:grid-cols-2 lg:grid-cols-3">
             {{-- La clave lleva el tipo: Adagio puede devolver el mismo archivo
                  enlazado con dos tipos (el mismo PDF como celular y como
-                 notebook), y con el id solo Alpine pintaría una sola fila. --}}
+                 notebook), y con el id solo Alpine pintaría una sola fila.
+                 El nombre del documento es el enlace al archivo; sin URL se
+                 muestra como texto plano. --}}
             <template x-for="doc in documentosCartorial.items" :key="doc.id + '-' + doc.arquivo_type">
-                <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-                    <span class="text-sm font-bold text-[#17211b]" x-text="doc.tipo_nombre ?? ('Documento ' + doc.arquivo_type)"></span>
-                    <span x-show="doc.data_vencimento" x-cloak class="text-xs text-[#68756d]" x-text="'Vence ' + doc.data_vencimento"></span>
+                <li class="flex flex-col gap-1 bg-white px-4 py-3">
                     <a x-show="doc.url"
                         :href="doc.url"
                         target="_blank"
                         rel="noopener"
-                        class="ml-auto inline-flex items-center gap-2 rounded-lg border border-[#d9e2dc] bg-white px-3 py-1.5 text-sm font-bold text-emerald-800 transition hover:bg-[#f7faf8] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
-                        Abrir
-                    </a>
+                        class="text-sm font-bold break-words text-emerald-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                        x-text="doc.tipo_nombre ?? ('Documento ' + doc.arquivo_type)"></a>
+                    <span x-show="!doc.url"
+                        x-cloak
+                        class="text-sm font-bold break-words text-[#17211b]"
+                        x-text="doc.tipo_nombre ?? ('Documento ' + doc.arquivo_type)"></span>
+                    <span x-show="doc.data_vencimento" x-cloak class="text-xs text-[#68756d]" x-text="'Vence ' + doc.data_vencimento"></span>
                 </li>
             </template>
         </ul>
