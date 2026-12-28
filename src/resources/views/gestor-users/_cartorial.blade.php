@@ -17,7 +17,7 @@
     x-data="{
                 documentosCartorial: { cargando: false, cargado: false, error: null, items: [], envios: [] },
                 fichaCartorial: { cargando: false, cargado: false, error: null, datos: null },
-                nuevoDocumento: { abierto: false, tipo: '', archivo: '' },
+                nuevoDocumento: { abierto: false, tipo: '', archivo: '', busqueda: '', abiertoDesplegable: false, resaltado: 0 },
                 documentoTipoExistente() {
                     // El aviso previo al envío: si el tipo elegido ya está en
                     // el cartorial, Adagio reemplaza el documento anterior,
@@ -29,6 +29,68 @@
                     return this.documentosCartorial.items.some(
                         (doc) => String(doc.arquivo_type) === String(this.nuevoDocumento.tipo)
                     );
+                },
+                tiposDisponibles() {
+                    // Lista del servidor (ordenada por nombre), como array
+                    // para que el orden no se pierda al pasar a JS.
+                    return @js(collect($tiposDocumentosCartorial ?? [])->map(fn ($nombre, $id) => ['id' => (string) $id, 'etiqueta' => $nombre.' (nº '.$id.')'])->values()->all());
+                },
+                normalizarTexto(texto) {
+                    return (texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+                },
+                tiposFiltrados() {
+                    const consulta = this.normalizarTexto(this.nuevoDocumento.busqueda);
+                    const todos = this.tiposDisponibles();
+
+                    return consulta === ''
+                        ? todos
+                        : todos.filter((item) => this.normalizarTexto(item.etiqueta).includes(consulta));
+                },
+                seleccionarTipo(item) {
+                    this.nuevoDocumento.tipo = String(item.id);
+                    this.nuevoDocumento.busqueda = item.etiqueta;
+                    this.nuevoDocumento.abiertoDesplegable = false;
+                },
+                sincronizarBusquedaTipo() {
+                    const seleccionado = this.tiposDisponibles().find(
+                        (item) => String(item.id) === String(this.nuevoDocumento.tipo)
+                    );
+
+                    if (seleccionado && this.nuevoDocumento.busqueda !== seleccionado.etiqueta) {
+                        this.nuevoDocumento.tipo = '';
+                    }
+                },
+                resaltarMovimiento(direccion) {
+                    const total = this.tiposFiltrados().length;
+
+                    if (total === 0) {
+                        return;
+                    }
+
+                    this.nuevoDocumento.abiertoDesplegable = true;
+                    this.nuevoDocumento.resaltado = Math.min(
+                        Math.max(this.nuevoDocumento.resaltado + direccion, 0),
+                        total - 1,
+                    );
+                },
+                seleccionarTipoResaltado() {
+                    const item = this.tiposFiltrados()[this.nuevoDocumento.resaltado];
+
+                    if (item) {
+                        this.seleccionarTipo(item);
+                    }
+                },
+                validarEnvioDocumento(evento) {
+                    // Sin tipo elegido no se envía: se reabre la lista y se
+                    // devuelve el foco al buscador, en vez de recargar con
+                    // el error de validación del servidor.
+                    if (this.nuevoDocumento.tipo) {
+                        return;
+                    }
+
+                    evento.preventDefault();
+                    this.nuevoDocumento.abiertoDesplegable = true;
+                    setTimeout(() => document.getElementById('documento_tipo_busqueda')?.focus(), 50);
                 },
                 async cargarDocumentosCartorial() {
                     // Una sola carga por visita a la ficha: si ya cargó (o se
@@ -142,7 +204,7 @@
             </div>
             @can('subirDocumentoCartorial', $gestorUser)
             <button type="button"
-                @click="nuevoDocumento = { abierto: true, tipo: '', archivo: '' }"
+                @click="nuevoDocumento = { abierto: true, tipo: '', archivo: '', busqueda: '', abiertoDesplegable: false, resaltado: 0 }"
                 class="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-bold text-white transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
                 Enviar documento
             </button>
@@ -259,18 +321,50 @@
                 </button>
             </div>
 
-            <form action="{{ route('gestor-users.cartorial-documentos.store', $gestorUser) }}" method="POST" enctype="multipart/form-data" class="p-6">
+            <form action="{{ route('gestor-users.cartorial-documentos.store', $gestorUser) }}" method="POST" enctype="multipart/form-data" class="p-6" @submit="validarEnvioDocumento($event)">
                 @csrf
 
                 <div class="mb-4">
-                    <label class="mb-1 block text-sm font-bold text-[#17211b]" for="documento_tipo">Tipo de documento*</label>
-                    <select id="documento_tipo" name="tipo" required x-model="nuevoDocumento.tipo"
-                        class="w-full rounded-lg border border-[#d9e2dc] bg-white px-3.5 py-2.5 text-sm text-[#17211b] focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
-                        <option value="">Selecione o tipo</option>
-                        @foreach ($tiposDocumentosCartorial ?? [] as $tipoId => $tipoNombre)
-                        <option value="{{ $tipoId }}">{{ $tipoNombre }} (nº {{ $tipoId }})</option>
-                        @endforeach
-                    </select>
+                    <label class="mb-1 block text-sm font-bold text-[#17211b]" for="documento_tipo_busqueda">Tipo de documento*</label>
+                    {{-- Buscador con filtro (estilo select2, en Alpine): se
+                         escribe y la lista se filtra sin acentos; el valor
+                         que viaja en el formulario es el hidden `tipo`. --}}
+                    <div class="relative" @click.outside="nuevoDocumento.abiertoDesplegable = false">
+                        <input id="documento_tipo_busqueda"
+                            type="text"
+                            autocomplete="off"
+                            role="combobox"
+                            aria-controls="documento_tipo_lista"
+                            :aria-expanded="nuevoDocumento.abiertoDesplegable"
+                            placeholder="Digite para filtrar os tipos…"
+                            x-model="nuevoDocumento.busqueda"
+                            @focus="nuevoDocumento.abiertoDesplegable = true"
+                            @input="nuevoDocumento.abiertoDesplegable = true; nuevoDocumento.resaltado = 0; sincronizarBusquedaTipo()"
+                            @keydown.down.prevent="resaltarMovimiento(1)"
+                            @keydown.up.prevent="resaltarMovimiento(-1)"
+                            @keydown.enter.prevent="seleccionarTipoResaltado()"
+                            @keydown.escape.stop="nuevoDocumento.abiertoDesplegable = false"
+                            class="w-full rounded-lg border border-[#d9e2dc] bg-white px-3.5 py-2.5 text-sm text-[#17211b] placeholder:text-[#a3b0a8] focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20">
+                        <input type="hidden" name="tipo" :value="nuevoDocumento.tipo">
+
+                        <ul id="documento_tipo_lista"
+                            role="listbox"
+                            x-show="nuevoDocumento.abiertoDesplegable"
+                            x-cloak
+                            class="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-lg border border-[#d9e2dc] bg-white py-1 shadow-xl">
+                            <template x-for="(item, indice) in tiposFiltrados()" :key="item.id">
+                                <li>
+                                    <button type="button"
+                                        @click="seleccionarTipo(item)"
+                                        @mouseenter="nuevoDocumento.resaltado = indice"
+                                        :class="indice === nuevoDocumento.resaltado ? 'bg-emerald-50 text-emerald-900' : 'text-[#17211b]'"
+                                        class="block w-full px-3.5 py-2 text-left text-sm hover:bg-emerald-50"
+                                        x-text="item.etiqueta"></button>
+                                </li>
+                            </template>
+                            <li x-show="tiposFiltrados().length === 0" x-cloak class="px-3.5 py-2 text-sm text-[#68756d]">Nenhum tipo encontrado.</li>
+                        </ul>
+                    </div>
                     @error('tipo')<small class="mt-1 block text-xs font-bold text-red-700">{{ $message }}</small>@enderror
                 </div>
 

@@ -433,6 +433,10 @@ class GestorUserCartorialTest extends TestCase
         $panel = $this->panel($html, 'panel-cartorial');
         $this->assertStringContainsString('Documentos', $panel);
         $this->assertStringContainsString('cargarDocumentosCartorial', $panel);
+        // El selector de tipo del modal busca/filtra al escribir (estilo select2).
+        $this->assertStringContainsString('documento_tipo_busqueda', $panel);
+        $this->assertStringContainsString('Digite para filtrar os tipos', $panel);
+        $this->assertStringContainsString('tiposFiltrados', $panel);
 
         // Los documentos no vienen en la ficha: van a Adagio al activar la
         // pestaña, así que la URL de la consulta ya está en el HTML (con las
