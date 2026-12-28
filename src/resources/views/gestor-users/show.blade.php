@@ -32,6 +32,13 @@ $pestanaInicial = in_array(request('tab'), $pestanasPermitidas, true)
     ? request('tab')
     : ($verFichaCompleta ? 'general' : 'cartorial');
 
+// Valor y rótulo iniciales del buscador de motivo de suspensión del gestor
+// (input anterior tras un error de validación, o el motivo ya guardado).
+$motivoGestorInicial = old('motivo_suspension_gestor', $gestorUser->motivo_suspension_gestor?->value ?? '');
+$motivoGestorEtiquetaInicial = ($motivoGestorInicial !== '' && $motivoGestorInicial !== null)
+    ? (App\Enums\MotivoSuspensionGestor::tryFrom((int) $motivoGestorInicial)?->etiqueta() ?? '')
+    : '';
+
 // Operações aún abiertas (las consulta el polling de Alpine)
 $abiertas = $operaciones
 ->filter(fn ($o) => ! $o->estaTerminada())
@@ -51,7 +58,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
 );
 @endphp
 
-<section class="w-full max-w-6xl rounded-xl border border-emerald-900/10 bg-white p-6 shadow-[0_24px_60px_rgba(23,52,37,0.12)] sm:p-10" aria-labelledby="page-title" x-data="{ showSuspension: false, showManagerSuspension: false, showOffboard: false, showCreateAccount: {{ $crearContaConErrores ? 'true' : 'false' }}, pestana: @js($pestanaInicial) }">
+<section class="w-full max-w-6xl rounded-xl border border-emerald-900/10 bg-white p-6 shadow-[0_24px_60px_rgba(23,52,37,0.12)] sm:p-10" aria-labelledby="page-title" x-data="{ showSuspension: false, showManagerSuspension: false, showOffboard: false, showCreateAccount: {{ $crearContaConErrores ? 'true' : 'false' }}, pestana: @js($pestanaInicial), motivoGestor: { valor: @js((string) $motivoGestorInicial), busqueda: @js($motivoGestorEtiquetaInicial), abiertoDesplegable: false, resaltado: 0 }, textoNormalizadoMotivo(texto) { return (texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }, motivosGestorDisponibles() { return @js(collect(App\Enums\MotivoSuspensionGestor::cases())->map(fn ($motivo) => ['valor' => (string) $motivo->value, 'etiqueta' => $motivo->etiqueta()])->values()->all()); }, motivosGestorFiltrados() { const consulta = this.textoNormalizadoMotivo(this.motivoGestor.busqueda); const todos = this.motivosGestorDisponibles(); return consulta === '' ? todos : todos.filter((item) => this.textoNormalizadoMotivo(item.etiqueta).includes(consulta)); }, seleccionarMotivoGestor(item) { this.motivoGestor.valor = String(item.valor); this.motivoGestor.busqueda = item.etiqueta; this.motivoGestor.abiertoDesplegable = false; }, sincronizarBusquedaMotivoGestor() { const seleccionado = this.motivosGestorDisponibles().find((item) => String(item.valor) === String(this.motivoGestor.valor)); if (seleccionado && this.motivoGestor.busqueda !== seleccionado.etiqueta) { this.motivoGestor.valor = ''; } }, resaltarMovimientoMotivo(direccion) { const total = this.motivosGestorFiltrados().length; if (total === 0) { return; } this.motivoGestor.abiertoDesplegable = true; this.motivoGestor.resaltado = Math.min(Math.max(this.motivoGestor.resaltado + direccion, 0), total - 1); }, seleccionarMotivoGestorResaltado() { const item = this.motivosGestorFiltrados()[this.motivoGestor.resaltado]; if (item) { this.seleccionarMotivoGestor(item); } } }">
     {{-- Cabecera --}}
     <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -680,8 +687,9 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
         x-transition
         class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
         <div class="absolute inset-0 bg-[#17211b]/60 backdrop-blur-sm" @click="showManagerSuspension = false"></div>
-        <div class="relative w-full max-w-lg overflow-hidden rounded-2xl border border-[#d9e2dc] bg-white shadow-2xl">
-            <div class="flex items-center justify-between border-b border-[#d9e2dc] bg-[#f7faf8] px-6 py-4">
+        {{-- Sin overflow-hidden: la lista desplegable del motivo no debe cortarse con la tarjeta. --}}
+        <div class="relative w-full max-w-lg rounded-2xl border border-[#d9e2dc] bg-white shadow-2xl">
+            <div class="flex items-center justify-between rounded-t-2xl border-b border-[#d9e2dc] bg-[#f7faf8] px-6 py-4">
                 <h2 class="text-xl font-bold text-[#17211b]">Suspender gestor</h2>
                 <button type="button" @click="showManagerSuspension = false" class="text-[#68756d] hover:text-[#17211b]" aria-label="Fechar">
                     <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -689,18 +697,48 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
                     </svg>
                 </button>
             </div>
-            <form action="{{ route('gestor-users.suspend-manager', $gestorUser) }}" method="POST" class="p-6">
+            <form action="{{ route('gestor-users.suspend-manager', $gestorUser) }}" method="POST" class="rounded-b-2xl bg-white p-6">
                 @csrf
                 <p class="mb-4 text-sm text-[#68756d]">As contas ativas serão capturadas agora e desabilitadas ao chegar a data de início (hoje por padrão). Essa seleção será salva para reativar apenas essas mesmas contas.</p>
-                <label class="{{ $label }}" for="motivo_suspension_gestor">Motivo</label>
-                <select id="motivo_suspension_gestor" class="{{ $input }}" name="motivo_suspension_gestor" required>
-                    <option value="">Selecione o motivo</option>
-                    @foreach (App\Enums\MotivoSuspensionGestor::cases() as $motivo)
-                        <option value="{{ $motivo->value }}" {{ old('motivo_suspension_gestor', $gestorUser->motivo_suspension_gestor?->value) == $motivo->value ? 'selected' : '' }}>
-                            {{ $motivo->etiqueta() }}
-                        </option>
-                    @endforeach
-                </select>
+                <label class="{{ $label }}" for="motivo_suspension_gestor_busqueda">Motivo</label>
+                {{-- Buscador con filtro (estilo select2, en Alpine), igual que
+                     en el modal de documentos del cartorial. --}}
+                <div class="relative" @click.outside="motivoGestor.abiertoDesplegable = false">
+                    <input id="motivo_suspension_gestor_busqueda"
+                        type="text"
+                        autocomplete="off"
+                        role="combobox"
+                        aria-controls="motivo_suspension_gestor_lista"
+                        :aria-expanded="motivoGestor.abiertoDesplegable"
+                        placeholder="Digite para filtrar os motivos…"
+                        x-model="motivoGestor.busqueda"
+                        @focus="motivoGestor.abiertoDesplegable = true"
+                        @input="motivoGestor.abiertoDesplegable = true; motivoGestor.resaltado = 0; sincronizarBusquedaMotivoGestor()"
+                        @keydown.down.prevent="resaltarMovimientoMotivo(1)"
+                        @keydown.up.prevent="resaltarMovimientoMotivo(-1)"
+                        @keydown.enter.prevent="seleccionarMotivoGestorResaltado()"
+                        @keydown.escape.stop="motivoGestor.abiertoDesplegable = false"
+                        class="{{ $input }}">
+                    <input type="hidden" name="motivo_suspension_gestor" :value="motivoGestor.valor">
+
+                    <ul id="motivo_suspension_gestor_lista"
+                        role="listbox"
+                        x-show="motivoGestor.abiertoDesplegable"
+                        x-cloak
+                        class="absolute left-0 right-0 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-lg border border-[#d9e2dc] bg-white py-1 shadow-xl">
+                        <template x-for="(item, indice) in motivosGestorFiltrados()" :key="item.valor">
+                            <li>
+                                <button type="button"
+                                    @click="seleccionarMotivoGestor(item)"
+                                    @mouseenter="motivoGestor.resaltado = indice"
+                                    :class="indice === motivoGestor.resaltado ? 'bg-emerald-50 text-emerald-900' : 'text-[#17211b]'"
+                                    class="block w-full px-3.5 py-2 text-left text-sm hover:bg-emerald-50"
+                                    x-text="item.etiqueta"></button>
+                            </li>
+                        </template>
+                        <li x-show="motivosGestorFiltrados().length === 0" x-cloak class="px-3.5 py-2 text-sm text-[#68756d]">Nenhum motivo encontrado.</li>
+                    </ul>
+                </div>
                 @error('motivo_suspension_gestor')<small class="{{ $err }}">{{ $message }}</small>@enderror
                 <div class="mt-4 grid gap-4 sm:grid-cols-2">
                     <div>
@@ -717,7 +755,7 @@ $crearContaConErrores = isset($errors) && collect($errors->getBag('default')->ke
                 </div>
                 <div class="mt-6 flex justify-end gap-3">
                     <button type="button" @click="showManagerSuspension = false" class="{{ $btnSecondary }}">Cancelar</button>
-                    <button class="{{ $btnDanger }}" type="submit" onclick="return confirm('Suspender o gestor e desabilitar suas contas ativas?');">Suspender gestor</button>
+                    <button class="{{ $btnDanger }} disabled:cursor-not-allowed disabled:opacity-50" type="submit" :disabled="!motivoGestor.valor" onclick="return confirm('Suspender o gestor e desabilitar suas contas ativas?');">Suspender gestor</button>
                 </div>
             </form>
         </div>

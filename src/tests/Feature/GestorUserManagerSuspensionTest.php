@@ -233,7 +233,11 @@ class GestorUserManagerSuspensionTest extends TestCase
         $this->get(route('gestor-users.show', $gestorUser))
             ->assertOk()
             ->assertSee('id="inicio_suspension_gestor"', false)
-            ->assertSee('value="2026-10-30"', false);
+            ->assertSee('value="2026-10-30"', false)
+            // El motivo es un buscador con filtro (estilo select2).
+            ->assertSee('id="motivo_suspension_gestor_busqueda"', false)
+            ->assertSee('Digite para filtrar os motivos', false)
+            ->assertSee('motivosGestorFiltrados', false);
     }
 
     public function test_suspension_con_inicio_futuro_queda_pendiente_y_no_toca_las_cuentas(): void
