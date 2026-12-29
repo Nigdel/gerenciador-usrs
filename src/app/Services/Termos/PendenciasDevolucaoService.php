@@ -62,15 +62,8 @@ class PendenciasDevolucaoService
     public function generarPendencias(int|string $gestorId): array
     {
         $gestor = GestorUser::query()->findOrFail($gestorId);
-        $avisos = [];
-        $entradas = []; // clave "Tipo:id" (o "cartorial:…") => datos de trabajo
 
-        $cuentaGlpi = $this->cuentaDe($gestor, 'glpi');
-        $cuentaAdagio = $this->cuentaDe($gestor, 'adagio');
-
-        $this->cargarMediosGlpi($cuentaGlpi, $entradas, $avisos);
-        $this->cargarTermosLocales($gestor, $entradas);
-        $this->cruzarConCartorial($cuentaAdagio, $entradas, $avisos);
+        ['entradas' => $entradas, 'avisos' => $avisos] = $this->cargarEntradas($gestor);
 
         $pendencias = [];
 
@@ -92,6 +85,131 @@ class PendenciasDevolucaoService
         return [
             'gestor_id' => $gestor->id,
             'pendencias' => $this->sinRevisadas($gestor->id, $pendencias),
+            'avisos' => $avisos,
+        ];
+    }
+
+    /**
+     * Los termos de entrega vinculados al gestor, con el mismo cruce que
+     * las pendencias: la entrega local **firmada** (pareo exacto por medio)
+     * y los documentos de entrega del cartorial que ella no representa
+     * (adjuntos a un medio de GLPI de la misma categoría, o solo en el
+     * cartorial). Cada vínculo lleva además la presencia en los tres
+     * lugares (`glpi`, `local`, `cartorial` —este incluido cuando el
+     * documento está representado por el termo local—) para la máscara
+     * de iconos de la card. Solo lectura: no persiste nada ni crea
+     * pendencias.
+     *
+     * @return array{gestor_id: int, entregas: list<array<string, mixed>>, avisos: list<string>}
+     */
+    public function entregasVinculadas(int|string $gestorId): array
+    {
+        $gestor = GestorUser::query()->findOrFail($gestorId);
+
+        ['entradas' => $entradas, 'avisos' => $avisos] = $this->cargarEntradas($gestor);
+
+        $entregas = [];
+
+        foreach ($entradas as $entrada) {
+            $local = isset($entrada['termo_entrega_id']);
+            $documentosRepresentados = array_values(array_filter(
+                $entrada['documentos_representados'] ?? [],
+                fn (array $documento): bool => ($documento['papel'] ?? null) === 'entrega',
+            ));
+            $documentosEntrega = array_values(array_filter(
+                $entrada['documentos'] ?? [],
+                fn (array $documento): bool => ($documento['papel'] ?? null) === 'entrega',
+            ));
+            $cartorial = ! empty($entrada['tiene_entrega_cartorial']) || $documentosRepresentados !== [];
+
+            if (! $local && ! $cartorial) {
+                continue;
+            }
+
+            $glpi = in_array('GLPI', $entrada['fuentes'] ?? [], true);
+
+            $itemType = $entrada['item_type'] ?? null;
+
+            $entregas[] = [
+                'clave' => $entrada['clave'],
+                'nombre' => $entrada['nombre'] ?: ($itemType ? $itemType.' #'.$entrada['item_id'] : 'Documento no cartorial'),
+                'item_type' => $itemType,
+                'item_id' => $entrada['item_id'] ?? null,
+                'item_tipo' => $itemType ? $this->mediosGlpi->etiquetaTipo($itemType) : null,
+                'serial' => $entrada['serial'] ?? null,
+                'glpi' => $glpi,
+                'local' => $local,
+                'termo_entrega_id' => $entrada['termo_entrega_id'] ?? null,
+                'estado' => $local ? TermoEstado::Firmado->value : null,
+                'estado_etiqueta' => $local ? TermoEstado::Firmado->etiqueta() : null,
+                'cartorial' => $cartorial,
+                'documentos_cartorial' => [...$documentosRepresentados, ...$documentosEntrega],
+            ];
+        }
+
+        usort($entregas, fn (array $a, array $b): int => strcmp((string) $a['nombre'], (string) $b['nombre'])
+            ?: strcmp((string) $a['clave'], (string) $b['clave']));
+
+        return [
+            'gestor_id' => $gestor->id,
+            'entregas' => $entregas,
+            'avisos' => $avisos,
+        ];
+    }
+
+    /**
+     * Si un medio puede desasignarse del usuario en GLPI: solo cuando no
+     * debe una devolução —sin entrega firmada ni documento de entrega en
+     * el cartorial, o con la devolução ya firmada—. Con la consulta
+     * incompleta (GLPI/cartorial sin respuesta) se bloquea a propósito.
+     *
+     * @return array<string, mixed>
+     */
+    public function estadoEntregaMedio(int|string $gestorId, string $tipo, string $id): array
+    {
+        $gestor = GestorUser::query()->findOrFail($gestorId);
+
+        ['entradas' => $entradas, 'avisos' => $avisos] = $this->cargarEntradas($gestor);
+
+        $entrada = $entradas[$tipo.':'.$id] ?? [];
+        $incompleto = collect($avisos)->contains(
+            fn (string $aviso): bool => str_contains($aviso, 'Não foi possível'),
+        );
+
+        $entregaLocal = isset($entrada['termo_entrega_id']);
+        $entregaCartorial = ! empty($entrada['tiene_entrega_cartorial'])
+            || ! empty($entrada['documentos_representados'] ?? []);
+        $vinculada = $entregaLocal || $entregaCartorial;
+        $devolucaoFirmada = ! empty($entrada['devolucao_firmada']);
+        $devolucaoEnCurso = isset($entrada['devolucao_en_curso_id']);
+        $devolucaoCartorial = ! empty($entrada['devolucao_cartorial_adjunta']);
+
+        $puedeDesasignar = ! $incompleto && (! $vinculada || $devolucaoFirmada);
+
+        [$accion, $motivo] = match (true) {
+            $incompleto => ['conferir_cartorial', 'Não foi possível conferir os termos deste meio; tente novamente quando o GLPI/cartorial responderem.'],
+            ! $vinculada => ['desasignar', 'Este meio não tem termo de entrega assinado nem documento de entrega no cartorial.'],
+            $devolucaoFirmada => ['desasignar', 'A devolução deste meio já está assinada.'],
+            $devolucaoEnCurso => ['acompanhar_devolucao', 'Já existe um termo de devolução em andamento para este meio; falta concluí-lo.'],
+            $devolucaoCartorial => ['revisar_pareo', 'Há um termo de devolução no cartorial que pode ser deste meio; confira os documentos antes de desatribuir.'],
+            default => ['criar_devolucao', 'Este meio tem entrega assinada ou documentada no cartorial; gere primeiro o termo de devolução.'],
+        };
+
+        return [
+            'clave' => $tipo.':'.$id,
+            'tipo' => $tipo,
+            'id' => $id,
+            'nombre' => $entrada['nombre'] ?? $this->mediosGlpi->etiquetaTipo($tipo).' #'.$id,
+            'serial' => $entrada['serial'] ?? null,
+            'vinculada' => $vinculada,
+            'entrega_local' => $entregaLocal,
+            'entrega_cartorial' => $entregaCartorial,
+            'devolucao_firmada' => $devolucaoFirmada,
+            'devolucao_en_curso' => $devolucaoEnCurso,
+            'devolucao_cartorial' => $devolucaoCartorial,
+            'puede_desasignar' => $puedeDesasignar,
+            'accion' => $accion,
+            'motivo' => $motivo,
             'avisos' => $avisos,
         ];
     }
@@ -415,6 +533,24 @@ class PendenciasDevolucaoService
     }
 
     /**
+     * Las entradas del cruce GLPI + termos locales + cartorial, compartidas
+     * por las pendencias y por los termos de entrega vinculados.
+     *
+     * @return array{entradas: array<string, array<string, mixed>>, avisos: list<string>}
+     */
+    private function cargarEntradas(GestorUser $gestor): array
+    {
+        $avisos = [];
+        $entradas = []; // clave "Tipo:id" (o "cartorial:…") => datos de trabajo
+
+        $this->cargarMediosGlpi($this->cuentaDe($gestor, 'glpi'), $entradas, $avisos);
+        $this->cargarTermosLocales($gestor, $entradas);
+        $this->cruzarConCartorial($this->cuentaDe($gestor, 'adagio'), $entradas, $avisos);
+
+        return ['entradas' => $entradas, 'avisos' => $avisos];
+    }
+
+    /**
      * Medios atribuidos hoy en GLPI (sincronizados como en la ficha).
      *
      * @param  array<string, array<string, mixed>>  $entradas
@@ -583,8 +719,10 @@ class PendenciasDevolucaoService
             }
         }
 
-        // Entrega del cartorial que ya representa un termo local no duplica:
-        // se adjunta a su entrada y deja de contar como sobrante.
+        // Entrega del cartorial que ya representa un termo local no duplica
+        // como sobrante en las pendencias: queda guardada aparte en la
+        // entrada (documentos_representados) para que la card de entregas
+        // pueda marcar la presencia en el cartorial sin cambiar la firma.
         $representadas = $this->entregasLocalesPorCategoria($entradas);
         $genericasRepresentadas = 0;
 
@@ -598,6 +736,10 @@ class PendenciasDevolucaoService
             $yaRepresentadas = $categoria === 'generico'
                 ? $genericasRepresentadas
                 : ($representadas[$categoria] ?? 0);
+
+            foreach (array_slice($documentos, 0, $yaRepresentadas) as $documento) {
+                $this->adjuntarEntregaRepresentada($entradas, $categoria, $documento);
+            }
 
             foreach (array_slice($documentos, $yaRepresentadas) as $documento) {
                 $this->adjuntarEntregaCartorial($entradas, $categoria, $documento);
@@ -649,6 +791,43 @@ class PendenciasDevolucaoService
             'Computer' => 'Computer',
             default => 'generico',
         };
+    }
+
+    /**
+     * Guarda un documento de entrega del cartorial ya representado por un
+     * termo local firmado, en la lista aparte de la entrada: marca la
+     * presencia en el cartorial (card de entregas) sin entrar en los
+     * documentos ni en la firma de las pendencias.
+     *
+     * @param  array<string, array<string, mixed>>  $entradas
+     * @param  array<string, mixed>  $documento
+     */
+    private function adjuntarEntregaRepresentada(array &$entradas, string $categoria, array $documento): void
+    {
+        foreach ($entradas as $clave => $entrada) {
+            if (! isset($entrada['termo_entrega_id'])) {
+                continue;
+            }
+
+            $mismaCategoria = $categoria === 'generico'
+                || $this->categoriaDe($entrada['item_type'] ?? null) === $categoria;
+
+            if (! $mismaCategoria) {
+                continue;
+            }
+
+            $yaTiene = collect($entrada['documentos_representados'] ?? [])
+                ->contains(fn (array $representado): bool => ($representado['tipo'] ?? null) === ($documento['tipo'] ?? null));
+
+            if ($yaTiene) {
+                continue;
+            }
+
+            $entradas[$clave]['documentos_representados'][] = $documento;
+            $entradas[$clave]['tiene_entrega_cartorial_representada'] = true;
+
+            return;
+        }
     }
 
     /**

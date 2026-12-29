@@ -209,6 +209,158 @@ class PendenciasDevolucaoTest extends TestCase
         $this->assertSame('TERMOS DE ENTREGA CELULAR', $celular['nombre']);
     }
 
+    public function test_las_entregas_vinculadas_siguen_el_pareo_de_las_pendencias(): void
+    {
+        $gestor = $this->gestor();
+        $cuentaGlpi = $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+
+        $this->equiposGlpi = [
+            ['tipo' => 'Computer', 'id' => 91, 'name' => 'Notebook Dell', 'serial' => 'DL91', 'users_id' => '621', 'is_deleted' => 0],
+            ['tipo' => 'Phone', 'id' => 92, 'name' => 'Celular X', 'serial' => 'PX92', 'users_id' => '621', 'is_deleted' => 0],
+            ['tipo' => 'Monitor', 'id' => 93, 'name' => 'Monitor Y', 'serial' => 'MY93', 'users_id' => '621', 'is_deleted' => 0],
+        ];
+
+        // Notebook: entrega local firmada. Celular: entrega local aún no
+        // firmada, que no cuenta como vínculo local.
+        $this->termoLocal($gestor, $cuentaGlpi, []);
+        $this->termoLocal($gestor, $cuentaGlpi, [
+            'item_type' => 'Phone',
+            'item_id' => 92,
+            'item_name' => 'Celular X',
+            'item_serial' => 'PX92',
+            'estado' => TermoEstado::Enviado,
+            'pdf_firmado' => null,
+            'firmado_at' => null,
+        ]);
+
+        $this->documentosAdagio = [
+            // Representa la entrega firmada del notebook: no duplica.
+            $this->documentoCartorial(1, 98),
+            // Entrega del celular en el cartorial: vínculo solo cartorial.
+            $this->documentoCartorial(2, 96),
+            // Segunda entrega de notebook en el cartorial: sobra.
+            $this->documentoCartorial(3, 98),
+            // Devolução en el cartorial: no es una entrega vinculada.
+            $this->documentoCartorial(4, 765),
+        ];
+
+        $resultado = app(PendenciasDevolucaoService::class)->entregasVinculadas($gestor->id);
+
+        $this->assertSame([], $resultado['avisos']);
+        $porClave = collect($resultado['entregas'])->keyBy('clave');
+
+        // El monitor está en GLPI pero sin entrega en ninguna fuente.
+        $this->assertCount(3, $resultado['entregas']);
+        $this->assertArrayNotHasKey('Monitor:93', $porClave->all());
+
+        // La máscara de presencia: el notebook está en los tres lugares
+        // (medio en GLPI, termo local firmado y documento en el cartorial,
+        // aunque este último esté representado por el local).
+        $notebook = $porClave['Computer:91'];
+        $this->assertTrue($notebook['glpi']);
+        $this->assertTrue($notebook['local']);
+        $this->assertTrue($notebook['cartorial']);
+        $this->assertSame('firmado', $notebook['estado']);
+        $this->assertSame('Assinado', $notebook['estado_etiqueta']);
+        $this->assertCount(1, $notebook['documentos_cartorial']);
+        $this->assertSame(98, $notebook['documentos_cartorial'][0]['tipo']);
+        $this->assertSame(1, $notebook['documentos_cartorial'][0]['id']);
+
+        $celular = $porClave['Phone:92'];
+        $this->assertTrue($celular['glpi']);
+        $this->assertFalse($celular['local']);
+        $this->assertTrue($celular['cartorial']);
+        $this->assertCount(1, $celular['documentos_cartorial']);
+        $this->assertSame(96, $celular['documentos_cartorial'][0]['tipo']);
+
+        $suelto = $porClave['cartorial:98:3'];
+        $this->assertFalse($suelto['glpi']);
+        $this->assertFalse($suelto['local']);
+        $this->assertTrue($suelto['cartorial']);
+        $this->assertNull($suelto['item_id']);
+        $this->assertCount(1, $suelto['documentos_cartorial']);
+        $this->assertSame(3, $suelto['documentos_cartorial'][0]['id']);
+
+        // El endpoint de la card responde lo mismo, también para `dp`.
+        $this->actingAs(User::factory()->dp()->create());
+
+        $this->getJson(route('gestor-users.termos.entregas-vinculadas', $gestor))
+            ->assertOk()
+            ->assertJsonCount(3, 'entregas')
+            ->assertJsonPath('entregas.0.clave', 'Phone:92')
+            ->assertJsonPath('avisos', []);
+    }
+
+    public function test_un_medio_sin_entrega_firmada_ni_cartorial_puede_desasignarse(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+
+        $this->equiposGlpi = [[
+            'tipo' => 'Computer', 'id' => 91, 'name' => 'Notebook Dell', 'serial' => 'DL91',
+            'users_id' => '621', 'is_deleted' => 0,
+        ]];
+
+        $estado = app(PendenciasDevolucaoService::class)->estadoEntregaMedio($gestor->id, 'Computer', '91');
+
+        $this->assertFalse($estado['vinculada']);
+        $this->assertTrue($estado['puede_desasignar']);
+        $this->assertSame('desasignar', $estado['accion']);
+    }
+
+    public function test_un_medio_con_entrega_firmada_y_sin_devolucion_no_puede_desasignarse(): void
+    {
+        $gestor = $this->gestor();
+        $cuentaGlpi = $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+
+        $this->equiposGlpi = [[
+            'tipo' => 'Computer', 'id' => 91, 'name' => 'Notebook Dell', 'serial' => 'DL91',
+            'users_id' => '621', 'is_deleted' => 0,
+        ]];
+        $this->termoLocal($gestor, $cuentaGlpi, []);
+
+        $estado = app(PendenciasDevolucaoService::class)->estadoEntregaMedio($gestor->id, 'Computer', '91');
+
+        $this->assertTrue($estado['vinculada']);
+        $this->assertTrue($estado['entrega_local']);
+        $this->assertFalse($estado['puede_desasignar']);
+        $this->assertSame('criar_devolucao', $estado['accion']);
+
+        // Firmada también la devolução, ya puede desasignarse.
+        $this->termoLocal($gestor, $cuentaGlpi, [
+            'tipo' => TermoTipo::Devolucion,
+            'pdf_firmado' => 'termos/devolucao.pdf',
+        ]);
+
+        $estado = app(PendenciasDevolucaoService::class)->estadoEntregaMedio($gestor->id, 'Computer', '91');
+
+        $this->assertTrue($estado['devolucao_firmada']);
+        $this->assertTrue($estado['puede_desasignar']);
+    }
+
+    public function test_un_medio_solo_en_el_cartorial_tampoco_puede_desasignarse(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor);
+
+        $this->equiposGlpi = [[
+            'tipo' => 'Computer', 'id' => 91, 'name' => 'Notebook Dell', 'serial' => 'DL91',
+            'users_id' => '621', 'is_deleted' => 0,
+        ]];
+        $this->documentosAdagio = [$this->documentoCartorial(1, 98)];
+
+        $estado = app(PendenciasDevolucaoService::class)->estadoEntregaMedio($gestor->id, 'Computer', '91');
+
+        $this->assertTrue($estado['vinculada']);
+        $this->assertTrue($estado['entrega_cartorial']);
+        $this->assertFalse($estado['puede_desasignar']);
+        $this->assertSame('criar_devolucao', $estado['accion']);
+    }
+
     public function test_sin_medios_en_glpi_pero_con_entrega_y_devolucao_en_cartorial_queda_para_revisar(): void
     {
         $gestor = $this->gestor();

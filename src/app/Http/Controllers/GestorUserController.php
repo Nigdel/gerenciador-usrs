@@ -26,6 +26,7 @@ use App\Services\ProvisioningOperationService;
 use App\Services\Subsystems\CartorialService;
 use App\Services\Subsystems\GlpiMediosService;
 use App\Services\SubsystemServiceRegistry;
+use App\Services\Termos\PendenciasDevolucaoService;
 use App\Services\UserDataSyncService;
 use App\Services\UserOffboardingService;
 use App\Services\UserProvisioningService;
@@ -34,6 +35,7 @@ use BackedEnum;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -268,9 +270,9 @@ class GestorUserController extends Controller
             'operaciones' => $operaciones,
             // El cartorial: los bloques que documentan a esta persona. Los arma
             // el servicio, no la vista, porque van a crecer sección a sección.
-            // Sin la ficha completa (rol `dp`), el panel de GLPI llega sin el
-            // login ni el ID externo de la cuenta.
-            'cartorial' => $this->cartorialService->bloques($gestorUser, $verFichaCompleta),
+            // El panel de GLPI lleva solo los medios atribuidos: sin la fila
+            // de login/id externo de la cuenta.
+            'cartorial' => $this->cartorialService->bloques($gestorUser),
             // Los documentos del cartorial no viajan aquí: viven en Adagio y
             // se piden bajo demanda al activar la pestaña (cartorialDocumentos).
             // Los termos emitidos para esta persona, con su ciclo de vida.
@@ -329,7 +331,274 @@ class GestorUserController extends Controller
             abort(404);
         }
 
-        return response()->json($medio);
+        // Los últimos adjuntos (fotos o documentos) viajan con su URL de
+        // descarga servida por esta ruta: el modal los pinta como iconos y
+        // al pulsarlos se abren en una pestaña nueva.
+        return response()->json([
+            ...$medio,
+            'adjuntos' => $this->adjuntosMedio($gestorUser, $cuenta, $tipo, $id),
+        ]);
+    }
+
+    /**
+     * El contenido de un adjunto del medio en GLPI (foto o documento),
+     * servido en línea: como miniatura en el modal o abierto en una
+     * pestaña nueva. Solo si el documento está enlazado a este medio.
+     */
+    public function documentoMedio(
+        GestorUser $gestorUser,
+        string $tipo,
+        string $id,
+        string $documento,
+    ): Response {
+        $this->authorize('viewCartorial', $gestorUser);
+
+        $cuenta = $gestorUser->subsystemAccounts
+            ->first(fn (UserSubsystemAccount $cuenta): bool => $cuenta->subsystem?->slug === 'glpi');
+
+        if ($cuenta === null || $cuenta->subsystem === null || ! ctype_digit($documento)) {
+            abort(404);
+        }
+
+        $adjunto = $this->mediosGlpi->contenidoDocumentoMedio($cuenta->subsystem, $tipo, $id, (int) $documento);
+
+        if ($adjunto === null) {
+            abort(404);
+        }
+
+        $nombre = $adjunto['nombre'] ?? 'documento';
+        $nombre = str_replace(['"', '\\', "\r", "\n"], '', basename($nombre));
+
+        return response($adjunto['contenido'], 200, [
+            'Content-Type' => $adjunto['mime'],
+            'Content-Disposition' => 'inline; filename="'.$nombre.'"',
+        ]);
+    }
+
+    /**
+     * Los medios de GLPI sin asignar, en el formato del Select2 del modal
+     * de atribución: id «Tipo:id» y texto legible, filtrados por `q`
+     * (nombre o serial) en el servidor.
+     */
+    public function mediosDisponibles(Request $request, GestorUser $gestorUser): JsonResponse
+    {
+        $this->authorize('actualizarTermo', $gestorUser);
+
+        $cuenta = $gestorUser->subsystemAccounts
+            ->first(fn (UserSubsystemAccount $cuenta): bool => $cuenta->subsystem?->slug === 'glpi');
+
+        if ($cuenta === null || $cuenta->subsystem === null) {
+            return response()->json(['message' => 'Não foi possível consultar o GLPI.'], 404);
+        }
+
+        $busqueda = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+
+        $medios = $this->mediosGlpi->buscarMediosDisponibles(
+            $cuenta->subsystem,
+            $busqueda !== '' ? $busqueda : null,
+        );
+
+        // Sin resultados porque GLPI no respondió (p. ej. sin VPN) no es
+        // lo mismo que sin medios disponibles: se dice explícitamente.
+        if ($medios === [] && $this->mediosGlpi->falloEnUltimaConsulta()) {
+            return response()->json(['message' => 'Não foi possível consultar os meios no GLPI.'], 502);
+        }
+
+        $resultados = array_map(fn (array $medio): array => [
+            'id' => $medio['tipo'].':'.$medio['id'],
+            'text' => $medio['texto'],
+        ], $medios);
+
+        return response()->json([
+            'results' => $resultados,
+            'pagination' => ['more' => false],
+        ]);
+    }
+
+    /**
+     * Atribuye el medio indicado al usuario en GLPI (`users_id`) y
+     * resincroniza el listado de la card para que aparezca ya asignado.
+     */
+    public function asignarMedio(
+        GestorUser $gestorUser,
+        string $tipo,
+        string $id,
+    ): JsonResponse {
+        $this->authorize('actualizarTermo', $gestorUser);
+
+        $cuenta = $gestorUser->subsystemAccounts
+            ->first(fn (UserSubsystemAccount $cuenta): bool => $cuenta->subsystem?->slug === 'glpi');
+
+        $glpiUserId = $cuenta !== null ? (int) $cuenta->external_account_id : 0;
+
+        if ($cuenta === null || $cuenta->subsystem === null || $glpiUserId <= 0) {
+            return response()->json([
+                'message' => 'O gestor não tem conta no GLPI.',
+            ], 422);
+        }
+
+        $resultado = $this->mediosGlpi->asignarUsuario($cuenta->subsystem, $tipo, $id, $glpiUserId);
+
+        if (! $resultado['ok']) {
+            return response()->json([
+                'message' => $resultado['mensaje'] ?? 'Não foi possível atribuir o meio ao usuário.',
+            ], 422);
+        }
+
+        $this->mediosGlpi->sincronizarMedios($cuenta);
+
+        return response()->json(['mensaje' => 'Meio atribuído ao usuário no GLPI.']);
+    }
+
+    /**
+     * Si el medio puede desasignarse del usuario: sin entrega firmada ni
+     * documento de entrega en el cartorial, o con la devolução ya firmada.
+     */
+    public function estadoEntregaMedio(
+        GestorUser $gestorUser,
+        string $tipo,
+        string $id,
+        PendenciasDevolucaoService $pendencias,
+    ): JsonResponse {
+        $this->authorize('actualizarTermo', $gestorUser);
+
+        return response()->json($pendencias->estadoEntregaMedio($gestorUser->id, $tipo, $id));
+    }
+
+    /**
+     * Desasigna el medio del usuario en GLPI (`users_id` en 0), previa
+     * comprobación documental: con entrega firmada o en el cartorial hay
+     * que generar antes el termo de devolução.
+     *
+     * El destino indicado se recoge pero hoy no se aplica: en el futuro
+     * aquí se moverá también la ubicación del medio en GLPI.
+     */
+    public function desasignarMedio(
+        Request $request,
+        GestorUser $gestorUser,
+        string $tipo,
+        string $id,
+        PendenciasDevolucaoService $pendencias,
+    ): JsonResponse {
+        $this->authorize('actualizarTermo', $gestorUser);
+
+        $request->validate([
+            'destino' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $estado = $pendencias->estadoEntregaMedio($gestorUser->id, $tipo, $id);
+
+        if (! ($estado['puede_desasignar'] ?? false)) {
+            return response()->json([
+                'message' => $estado['motivo'] ?? 'Não é possível desatribuir o meio.',
+                'estado' => $estado,
+            ], 422);
+        }
+
+        $cuenta = $gestorUser->subsystemAccounts
+            ->first(fn (UserSubsystemAccount $cuenta): bool => $cuenta->subsystem?->slug === 'glpi');
+
+        if ($cuenta === null || $cuenta->subsystem === null) {
+            return response()->json([
+                'message' => 'O gestor não tem conta no GLPI.',
+                'estado' => $estado,
+            ], 422);
+        }
+
+        $resultado = $this->mediosGlpi->desasignarUsuario($cuenta->subsystem, $tipo, $id, (int) $cuenta->external_account_id);
+
+        if (! $resultado['ok']) {
+            return response()->json([
+                'message' => $resultado['mensaje'] ?? 'Não foi possível desatribuir o meio do usuário.',
+                'estado' => $estado,
+            ], 422);
+        }
+
+        $this->mediosGlpi->sincronizarMedios($cuenta);
+
+        return response()->json([
+            'mensaje' => 'Meio desatribuído do usuário no GLPI.',
+            'estado' => $estado,
+        ]);
+    }
+
+    /**
+     * Sube fotos al medio en GLPI como documentos enlazados a él.
+     *
+     * Solo se ofrece cuando el medio todavía no tiene adjuntos: si ya los
+     * tiene, el modal muestra los que hay. Devuelve la lista fresca de
+     * adjuntos para repintar el modal sin recargar la ficha.
+     */
+    public function subirDocumentosMedio(
+        Request $request,
+        GestorUser $gestorUser,
+        string $tipo,
+        string $id,
+    ): JsonResponse {
+        $this->authorize('actualizarTermo', $gestorUser);
+
+        $cuenta = $gestorUser->subsystemAccounts
+            ->first(fn (UserSubsystemAccount $cuenta): bool => $cuenta->subsystem?->slug === 'glpi');
+
+        if ($cuenta === null || $cuenta->subsystem === null) {
+            return response()->json([
+                'message' => 'Não foi possível consultar o meio no GLPI.',
+                'adjuntos' => [],
+                'subidas' => 0,
+                'errores' => [],
+            ], 404);
+        }
+
+        // mimetypes/mimes miran el contenido real del archivo (no la
+        // extensión del cliente) y excluyen el SVG: solo imágenes raster.
+        $request->validate([
+            'fotos' => ['required', 'array', 'min:1', 'max:10'],
+            'fotos.*' => ['required', 'file', 'mimetypes:image/png,image/jpeg,image/gif,image/webp,image/bmp', 'mimes:png,jpg,jpeg,gif,webp,bmp', 'max:10240'],
+        ]);
+
+        $subidas = 0;
+        $errores = [];
+
+        foreach ((array) $request->file('fotos', []) as $foto) {
+            $nombre = (string) $foto->getClientOriginalName();
+            $contenido = (string) (file_get_contents($foto->getRealPath()) ?: '');
+
+            $resultado = $this->mediosGlpi->subirDocumentoMedio(
+                $cuenta->subsystem,
+                $tipo,
+                $id,
+                $contenido,
+                $nombre,
+                $foto->getClientMimeType() ?: null,
+            );
+
+            if ($resultado['ok']) {
+                $subidas++;
+            } else {
+                $errores[] = $nombre.': '.($resultado['mensaje'] ?? 'Não foi possível enviar o arquivo ao GLPI.');
+            }
+        }
+
+        return response()->json([
+            'adjuntos' => $this->adjuntosMedio($gestorUser, $cuenta, $tipo, $id),
+            'subidas' => $subidas,
+            'errores' => $errores,
+            'mensaje' => $subidas > 0 ? 'Foto(s) enviada(s) ao GLPI.' : null,
+        ], $subidas > 0 ? 200 : 422);
+    }
+
+    /**
+     * Los adjuntos recientes del medio con la URL de descarga de esta
+     * aplicación, tal como viajan al modal.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function adjuntosMedio(GestorUser $gestorUser, UserSubsystemAccount $cuenta, string $tipo, string $id): array
+    {
+        return array_map(fn (array $adjunto): array => [
+            ...$adjunto,
+            'url' => route('gestor-users.medios.documento', [$gestorUser, $tipo, $id, $adjunto['id']]),
+        ], $this->mediosGlpi->adjuntosRecientes($cuenta->subsystem, $tipo, $id));
     }
 
     /**

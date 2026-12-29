@@ -81,6 +81,13 @@ Route::middleware('auth')->group(function () {
         [GestorUserController::class, 'reintentar']
     )->name('gestor-users.operaciones.retry');
 
+    // Los medios de GLPI todavía sin asignar, para el selector (Select2)
+    // del modal de atribución de la card de medios.
+    Route::get(
+        'gestor-users/{gestorUser}/medios/disponibles',
+        [GestorUserController::class, 'mediosDisponibles']
+    )->name('gestor-users.medios.disponibles');
+
     // El detalle de un medio del gestor, en el inventario de GLPI. Va dentro de
     // {gestorUser} por la misma razón que el polling: que el medio sea de esta
     // persona es una condición de la ruta, no algo que el controlador pueda
@@ -89,6 +96,39 @@ Route::middleware('auth')->group(function () {
         'gestor-users/{gestorUser}/medios/{tipo}/{id}',
         [GestorUserController::class, 'medio']
     )->name('gestor-users.medios.show');
+
+    // Un adjunto (foto o documento) del medio en GLPI, servido en línea
+    // para las miniaturas del modal y para abrirlo en una pestaña nueva.
+    Route::get(
+        'gestor-users/{gestorUser}/medios/{tipo}/{id}/documentos/{documento}',
+        [GestorUserController::class, 'documentoMedio']
+    )->whereNumber('documento')->name('gestor-users.medios.documento');
+
+    // Subida de fotos al medio como documentos de GLPI, desde el modal del
+    // medio cuando todavía no tiene adjuntos.
+    Route::post(
+        'gestor-users/{gestorUser}/medios/{tipo}/{id}/documentos',
+        [GestorUserController::class, 'subirDocumentosMedio']
+    )->name('gestor-users.medios.documentos.store');
+
+    // Atribución de un medio al usuario en GLPI (`users_id`), desde el
+    // botón «+» de la card de medios.
+    Route::post(
+        'gestor-users/{gestorUser}/medios/{tipo}/{id}/asignar',
+        [GestorUserController::class, 'asignarMedio']
+    )->name('gestor-users.medios.asignar');
+
+    // Estado documental del medio para poder desasignarlo (¿debe una
+    // devolução?) y la propia desasignación en GLPI.
+    Route::get(
+        'gestor-users/{gestorUser}/medios/{tipo}/{id}/estado-entrega',
+        [GestorUserController::class, 'estadoEntregaMedio']
+    )->name('gestor-users.medios.estado-entrega');
+
+    Route::post(
+        'gestor-users/{gestorUser}/medios/{tipo}/{id}/desasignar',
+        [GestorUserController::class, 'desasignarMedio']
+    )->name('gestor-users.medios.desasignar');
 
     // Sincronización en segundo plano de los medios de este gestor con
     // GLPI al cargar la ficha: guarda tipo+id en configuracion_adicional
@@ -167,6 +207,12 @@ Route::middleware('auth')->group(function () {
             Route::post('{termo}/anular', [TermoController::class, 'anular'])
                 ->whereNumber('termo')
                 ->name('anular');
+
+            // Card de termos de entrega vinculados junto aos meios no GLPI:
+            // se pede ao ativar a pestaña Termos (cruza GLPI/Adagio, sem
+            // persistir nada, como a conferência das pendências).
+            Route::get('entregas-vinculadas', [TermoController::class, 'entregasVinculadas'])
+                ->name('entregas-vinculadas');
 
             Route::get('pendencias-devolucao', [TermoController::class, 'pendenciasDevolucao'])
                 ->name('pendencias-devolucao');

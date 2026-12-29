@@ -68,9 +68,9 @@ class GestorUserCartorialService
      * medios, que cuelgan de la cuenta de GLPI y por eso van dentro de su
      * panel en vez de en una sección aparte.
      *
-     * @return list<array{clave: string, paneles: list<array{titulo: string, descripcion: string, ancho: string, campos: list<array{etiqueta: string, valor: ?string}>, tabla?: array{titulo: string, descripcion: string, columnas: list<string>, filas: list<array<string, mixed>>}>}>}>
+     * @return list<array{clave: string, paneles: list<array{titulo: string, descripcion: string, ancho: string, campos: list<array{etiqueta: string, valor: ?string}>, tabla?: array{titulo: string, descripcion: string, columnas: list<string>, filas: list<array<string, mixed>>}, sin_cuenta?: bool}>}>}>
      */
-    public function bloques(GestorUser $gestorUser, bool $incluirCredencialesGlpi = true): array
+    public function bloques(GestorUser $gestorUser): array
     {
         return [
             [
@@ -82,10 +82,11 @@ class GestorUserCartorialService
                 ],
             ],
             [
-                // GLPI ocupa la fila entera: su panel lleva el listado de medios.
+                // GLPI: el panel lleva solo el listado de medios (la fila de
+                // login/id externo de la cuenta no se muestra en Termos).
                 'clave' => 'glpi',
                 'paneles' => [
-                    $this->panelCuentaGlpi($gestorUser, $incluirCredencialesGlpi),
+                    $this->panelMediosGlpi($gestorUser),
                 ],
             ],
         ];
@@ -94,31 +95,34 @@ class GestorUserCartorialService
     /**
      * Las columnas del listado de medios.
      *
-     * El listado se arma desde lo guardado en la cuenta (tipo e id de cada
-     * medio, que dejó la sincronización con GLPI): sin consultar a GLPI solo
-     * se puede decir el tipo; el resto del detalle se ve al abrir el medio,
-     * que es cuando se le pregunta a GLPI.
+     * El listado se arma desde lo guardado en la cuenta (tipo, id, nombre
+     * y serial de cada medio, que dejó la sincronización con GLPI): el
+     * resto del detalle se ve al abrir el medio, que es cuando se le
+     * pregunta a GLPI.
      *
      * @return list<string>
      */
     public function columnasMedios(): array
     {
-        // "Termo" es una columna más del listado porque el documento cuelga
-        // del medio: así se ve de un vistazo qué equipos están cubiertos y
+        // Dos columnas de datos y la cruz final de desasignación: el icono
+        // del tipo va junto al nombre del medio (el enlace que abre su
+        // ficha), y "Termo" es la constancia documental que cuelga del
+        // medio: así se ve de un vistazo qué equipos están cubiertos y
         // cuáles todavía no.
-        return ['Tipo', 'Descrição', 'Termo'];
+        return ['Descrição', 'Termo', ''];
     }
 
     /**
      * Los medios atribuidos a una cuenta de GLPI, con el último termo de cada
      * uno.
      *
-     * Las filas salen de lo guardado en configuracion_adicional (tipo e id
-     * de cada medio, que dejó glpi:sincronizar-medios): la ficha no consulta
-     * a GLPI al abrirse —aunque GLPI no responda, el listado se muestra—.
-     * La consulta a GLPI ocurre en dos momentos puntuales: al abrir la
-     * ficha de un medio y al generar su termo. El estado del termo se toma
-     * del historial completo en una sola consulta local.
+     * Las filas salen de lo guardado en configuracion_adicional (tipo, id,
+     * nombre y serial de cada medio, que dejó glpi:sincronizar-medios): la
+     * ficha no consulta a GLPI al abrirse —aunque GLPI no responda, el
+     * listado se muestra—. La consulta a GLPI ocurre en dos momentos
+     * puntuales: al abrir la ficha de un medio y al generar su termo. El
+     * estado del termo se toma del historial completo en una sola consulta
+     * local.
      *
      * @return list<array<string, mixed>>
      */
@@ -148,9 +152,15 @@ class GestorUserCartorialService
 
             $termo = $ultimos[$tipo.':'.$id] ?? null;
 
+            // El nombre guardado al sincronizar es el enlace que abre la
+            // ficha; si el medio aún no se sincronizó con nombre, vale el
+            // del último termo y, en última instancia, «Tipo #id».
+            $nombre = trim((string) ($guardado['nombre'] ?? ''));
+            $nombre = $nombre !== '' ? $nombre : ($termo?->item_name ?: $this->mediosGlpi->etiquetaTipo($tipo).' #'.$id);
+
             $filas[] = [
                 'Tipo' => $this->mediosGlpi->etiquetaTipo($tipo),
-                'Descrição' => 'Abrir',
+                'Descrição' => $nombre,
                 'Termo' => $termo?->estado->etiqueta() ?? 'Sem termo',
                 'termo' => $termo instanceof Termo
                     ? [
@@ -184,7 +194,7 @@ class GestorUserCartorialService
         // si nunca se sincronizó, no hay filas que mostrar y se dice, en
         // vez de un vacío que parece un usuario sin equipos.
         return [
-            'titulo' => 'Meios',
+            'titulo' => 'Meios no GLPI',
             'descripcion' => 'Equipamentos e dispositivos atribuídos a este usuário no GLPI.',
             'columnas' => $this->columnasMedios(),
             'filas' => $this->mediosDe($gestorUser, $cuenta),
@@ -479,45 +489,34 @@ class GestorUserCartorialService
     }
 
     /**
-     * La cuenta en GLPI, la mesa de ayuda.
+     * Los medios atribuidos al usuario en GLPI.
      *
-     * GLPI no guarda el email en la respuesta de la API: la credencial es el
-     * login, y es lo que se muestra.
+     * La pestaña Termos muestra los medios, no la cuenta que los declara:
+     * la fila de login/id externo de GLPI no va en este panel. Sin cuenta en
+     * GLPI no hay medios que atribuir y el panel lo dice con `sin_cuenta`.
      *
-     * Los medios cuelgan de este panel y no de una sección aparte: en GLPI son
-     * los "itens" vinculados al usuario, así que se leen junto a la cuenta que
-     * los declara, no al final del cartorial.
-     *
-     * @return array{titulo: string, descripcion: string, ancho: string, campos: list<array{etiqueta: string, valor: ?string}>, tabla?: array{titulo: string, descripcion: string, columnas: list<string>, filas: list<array<string, mixed>>}>}
+     * @return array{titulo: string, descripcion: string, ancho: string, campos: list<array{etiqueta: string, valor: ?string}>, tabla?: array{titulo: string, descripcion: string, columnas: list<string>, filas: list<array<string, mixed>>}, sin_cuenta: bool}
      */
-    private function panelCuentaGlpi(GestorUser $gestorUser, bool $incluirCredenciales = true): array
+    private function panelMediosGlpi(GestorUser $gestorUser): array
     {
         $cuenta = $this->cuentaDe($gestorUser, 'glpi');
 
         if ($cuenta === null) {
             return [
-                'titulo' => 'Conta em GLPI',
-                'descripcion' => 'A conta do usuário no service desk (GLPI).',
+                'titulo' => 'Meios no GLPI',
+                'descripcion' => 'Equipamentos e dispositivos atribuídos a este usuário no GLPI.',
                 'ancho' => 'completo',
-                'campos' => [
-                    ['etiqueta' => 'Conta', 'valor' => 'Sem conta em GLPI'],
-                ],
+                'campos' => [],
+                'sin_cuenta' => true,
             ];
         }
 
         return [
-            'titulo' => 'Conta em GLPI',
-            'descripcion' => 'A conta do usuário no service desk (GLPI) e os meios atribuídos a ela.',
+            'titulo' => 'Meios no GLPI',
+            'descripcion' => 'Equipamentos e dispositivos atribuídos a este usuário no GLPI.',
             'ancho' => 'completo',
-            // El login y el ID externo de la cuenta de GLPI son credenciales
-            // de un subsistema: quien solo trabaja la parte documental
-            // (`dp`) ve los medios y sus termos, pero no esos datos.
-            'campos' => $incluirCredenciales
-                ? [
-                    ['etiqueta' => 'Login', 'valor' => $cuenta->credencial_usuario],
-                    ['etiqueta' => 'ID externo', 'valor' => $cuenta->external_account_id],
-                ]
-                : [],
+            'campos' => [],
+            'sin_cuenta' => false,
             'tabla' => $this->tablaMedios($gestorUser, $cuenta),
         ];
     }

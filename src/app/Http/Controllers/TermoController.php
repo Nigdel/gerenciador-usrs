@@ -207,6 +207,20 @@ class TermoController extends Controller
     }
 
     /**
+     * Los termos de entrega vinculados (local firmado + cartorial no
+     * representado), con el mismo cruce de las pendencias. Solo lectura:
+     * alimenta la card junto a los medios de GLPI al abrir la pestaña.
+     */
+    public function entregasVinculadas(
+        GestorUser $gestorUser,
+        PendenciasDevolucaoService $pendencias,
+    ): JsonResponse {
+        $this->authorize('viewTermos', $gestorUser);
+
+        return response()->json($pendencias->entregasVinculadas($gestorUser->id));
+    }
+
+    /**
      * Genera pendencias frescas y las adiciona a la lista guardada,
      * cerrando como eliminadas las generadas que ya no aparecen.
      */

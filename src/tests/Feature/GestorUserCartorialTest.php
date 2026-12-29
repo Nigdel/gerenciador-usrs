@@ -4,13 +4,16 @@ namespace Tests\Feature;
 
 use App\Models\GestorUser;
 use App\Models\Subsystem;
+use App\Models\Termo;
 use App\Models\User;
 use App\Models\UserSubsystemAccount;
+use App\Services\Subsystems\GlpiMediosService;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -42,6 +45,30 @@ class GestorUserCartorialTest extends TestCase
      * @var list<array<string, mixed>>
      */
     private array $documentosAdagio = [];
+
+    /**
+     * Los documentos enlazados a un medio en GLPI (Document_Item), por id
+     * de documento, y el contenido que la descarga devuelve por id.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    private array $documentosMedio = [];
+
+    /** @var array<int, string> */
+    private array $archivosMedio = [];
+
+    /** @var list<array<string, mixed>> Enlaces Document_Item creados por la subida */
+    private array $enlacesMedio = [];
+
+    /** @var array<string, mixed>|null Última subida multipart recibida por el fake */
+    private ?array $ultimaSubidaMedio = null;
+
+    private int $proximoDocumentoMedio = 100;
+
+    /** @var list<array{tipo: string, id: int, input: array<string, mixed>}> PUTs a medios capturados por el fake */
+    private array $actualizacionesMedio = [];
+
+    private bool $busquedaMediosFalla = false;
 
     private int $consultasDocumentosAdagio = 0;
 
@@ -89,30 +116,161 @@ class GestorUserCartorialTest extends TestCase
 
             if (str_contains($peticion->url(), '/listSearchOptions/')) {
                 // Con la numeración real de GLPI: 1 = nombre, 2 = id,
-                // 70 = usuario, 24 = técnico responsable.
+                // 5 = serial, 70 = usuario, 24 = técnico responsable.
                 return Http::response([
                     '1' => ['name' => 'Nome', 'table' => 'glpi_computers', 'field' => 'name', 'linkfield' => 'name'],
                     '2' => ['name' => 'ID', 'table' => 'glpi_computers', 'field' => 'id', 'linkfield' => 'id'],
+                    '5' => ['name' => 'Serial', 'table' => 'glpi_computers', 'field' => 'serial', 'linkfield' => 'serial'],
                     '24' => ['name' => 'Técnico encarregado', 'table' => 'glpi_users', 'field' => 'name', 'linkfield' => 'users_id_tech'],
                     '70' => ['name' => 'Usuário', 'table' => 'glpi_users', 'field' => 'name', 'linkfield' => 'users_id'],
                 ]);
             }
 
             if (str_contains($peticion->url(), '/search/')) {
+                if ($this->busquedaMediosFalla) {
+                    return Http::response(['errors' => ['server' => 'boom']], 500);
+                }
+
                 // Solo hay equipos de tipo Computer: los demás tipos se
                 // consultan también, pero no devuelven nada.
                 if (! str_contains($peticion->url(), '/search/Computer')) {
                     return Http::response(['totalcount' => 0, 'count' => 0, 'data' => []]);
                 }
 
+                // Los criterios de disponibles (usuario/técnico en 0 y
+                // texto en nombre/serial) sí se filtran; el resto de las
+                // búsquedas devuelve todo el equipo como hasta ahora.
+                parse_str((string) parse_url($peticion->url(), PHP_URL_QUERY), $consulta);
+                $criterios = is_array($consulta['criteria'] ?? null) ? $consulta['criteria'] : [];
+                $equipos = $this->equipos;
+
+                $buscaDisponibles = collect($criterios)->contains(
+                    fn (array $criterio): bool => in_array((string) ($criterio['field'] ?? ''), ['70', '24'], true)
+                        && (string) ($criterio['value'] ?? '') === '0',
+                );
+
+                if ($buscaDisponibles) {
+                    $equipos = array_filter($equipos, fn (array $equipo): bool => (int) ($equipo['users_id'] ?? 0) === 0
+                        && (int) ($equipo['users_id_tech'] ?? 0) === 0);
+                }
+
+                foreach ($criterios as $criterio) {
+                    if (($criterio['searchtype'] ?? null) !== 'contains') {
+                        continue;
+                    }
+
+                    $texto = (string) ($criterio['value'] ?? '');
+
+                    $equipos = array_filter($equipos, fn (array $equipo): bool => match ((string) ($criterio['field'] ?? '')) {
+                        '1' => stripos((string) ($equipo['name'] ?? ''), $texto) !== false,
+                        '5' => stripos((string) ($equipo['serial'] ?? $equipo['otherserial'] ?? ''), $texto) !== false,
+                        default => true,
+                    });
+                }
+
                 $data = [];
 
-                foreach ($this->equipos as $equipo) {
+                foreach ($equipos as $equipo) {
                     // La columna 2 es el id del equipo (la 1 es el nombre).
-                    $data[(string) $equipo['id']] = ['2' => (string) $equipo['id']];
+                    $data[(string) $equipo['id']] = [
+                        '2' => (string) $equipo['id'],
+                        '1' => (string) ($equipo['name'] ?? ''),
+                        '5' => (string) ($equipo['serial'] ?? $equipo['otherserial'] ?? ''),
+                    ];
                 }
 
                 return Http::response(['totalcount' => count($data), 'count' => count($data), 'data' => $data]);
+            }
+
+            if ($peticion->method() === 'POST' && preg_match('#/Document/?($|\?)#', $peticion->url())) {
+                // En multipart, el fake entrega las partes tal cual: se
+                // indexan por nombre para leer manifiesto y archivo.
+                $partes = collect(is_array($peticion->data()) ? $peticion->data() : [])
+                    ->keyBy(fn (mixed $parte): string => is_array($parte) && isset($parte['name']) ? (string) $parte['name'] : '');
+                $archivoParte = $partes->get('filename[0]') ?? [];
+
+                $this->ultimaSubidaMedio = [
+                    'uploadManifest' => (string) ($partes->get('uploadManifest')['contents'] ?? ''),
+                ];
+
+                $nombre = (string) ($archivoParte['filename'] ?? 'foto.png');
+                $mime = match (strtolower(pathinfo($nombre, PATHINFO_EXTENSION))) {
+                    'jpg', 'jpeg' => 'image/jpeg',
+                    'gif' => 'image/gif',
+                    'webp' => 'image/webp',
+                    default => 'image/png',
+                };
+                $contenido = (string) ($archivoParte['contents'] ?? '');
+
+                $id = $this->proximoDocumentoMedio++;
+                $this->documentosMedio[$id] = [
+                    'id' => $id,
+                    'filename' => $nombre,
+                    'mime' => $mime,
+                    'is_deleted' => 0,
+                ];
+                $this->archivosMedio[$id] = $contenido;
+
+                return Http::response(['id' => $id, 'message' => 'Document move succeeded.'], 201);
+            }
+
+            if (str_contains($peticion->url(), '/Document_Item')) {
+                if ($peticion->method() === 'POST') {
+                    $this->enlacesMedio[] = is_array($peticion->data()['input'] ?? null)
+                        ? $peticion->data()['input']
+                        : [];
+
+                    return Http::response(['id' => count($this->enlacesMedio)], 201);
+                }
+
+                $ids = array_values(array_unique([
+                    ...array_keys($this->documentosMedio),
+                    ...array_column($this->enlacesMedio, 'documents_id'),
+                ]));
+
+                return Http::response(array_map(
+                    static fn (int $id): array => ['documents_id' => $id],
+                    $ids,
+                ));
+            }
+
+            if (preg_match('#/Document/(\d+)\?alt=media#', $peticion->url(), $coincidencias)) {
+                $id = (int) $coincidencias[1];
+
+                return isset($this->archivosMedio[$id])
+                    ? Http::response($this->archivosMedio[$id], 200, ['Content-Type' => $this->documentosMedio[$id]['mime'] ?? 'application/octet-stream'])
+                    : Http::response([], 404);
+            }
+
+            if (preg_match('#/Document/(\d+)$#', $peticion->url(), $coincidencias)) {
+                $id = (int) $coincidencias[1];
+
+                return isset($this->documentosMedio[$id])
+                    ? Http::response($this->documentosMedio[$id])
+                    : Http::response([], 404);
+            }
+
+            if ($peticion->method() === 'PUT'
+                && preg_match('#/(Computer|Peripheral|Phone|Monitor|Printer|NetworkEquipment)/(\d+)$#', (string) parse_url($peticion->url(), PHP_URL_PATH), $coincidencias)) {
+                $input = is_array($peticion->data()['input'] ?? null) ? $peticion->data()['input'] : [];
+                $this->actualizacionesMedio[] = [
+                    'tipo' => $coincidencias[1],
+                    'id' => (int) $coincidencias[2],
+                    'input' => $input,
+                ];
+
+                foreach ($this->equipos as &$equipo) {
+                    if ((string) ($equipo['id'] ?? '') === $coincidencias[2]) {
+                        foreach (['users_id', 'users_id_tech'] as $campo) {
+                            if (array_key_exists($campo, $input)) {
+                                $equipo[$campo] = $input[$campo];
+                            }
+                        }
+                    }
+                }
+                unset($equipo);
+
+                return Http::response([[(string) $coincidencias[2] => true, 'message' => '']]);
             }
 
             if (preg_match('#/(Computer|Peripheral|Phone|Monitor|Printer)/(\d+)#', $peticion->url(), $coincidencias)) {
@@ -519,26 +677,28 @@ class GestorUserCartorialTest extends TestCase
     public function test_la_pestana_termos_incluye_el_listado_de_medios(): void
     {
         $gestor = $this->gestor();
-        $this->cuentaGlpi($gestor, ['medios' => [['tipo' => 'Computer', 'id' => '71']], 'tem_meios' => true]);
+        $this->cuentaGlpi($gestor, ['medios' => [['tipo' => 'Computer', 'id' => '71', 'nombre' => 'Notebook Dell Latitude 5440', 'serial' => 'DL5440-88421']], 'tem_meios' => true]);
 
         $panel = $this->panel($this->ficha($gestor), 'panel-termos');
 
         $this->assertStringContainsString('Meios', $panel);
 
-        foreach (['Tipo', 'Descrição', 'Termo'] as $columna) {
+        foreach (['Descrição', 'Termo'] as $columna) {
             $this->assertStringContainsString($columna, $panel, "Falta la columna {$columna}.");
         }
+        $this->assertStringNotContainsString('>Tipo<', $panel);
 
-        // La tabla sale de lo guardado (tipo e id): el tipo se traduce y el
-        // detalle (nombre, serial…) recién se consulta al abrir el medio.
-        $this->assertStringContainsString('Computador', $panel);
-        $this->assertStringContainsString('Abrir', $panel);
+        // La tabla sale de lo guardado: el icono del tipo va junto al
+        // nombre (su rótulo va en el tooltip, no como texto visible) y el
+        // nombre es el enlace que abre la ficha —sin botón «Abrir»—; el
+        // resto del detalle se consulta al abrirlo.
+        $this->assertStringContainsString('Notebook Dell Latitude 5440', $panel);
+        $this->assertStringNotContainsString('>Abrir<', $panel);
         $this->assertStringContainsString('<svg', $panel);
-        // El botón Abrir lleva el mismo estilo de píldora que el estado del termo.
-        // Abrir y Gerar termo comparten el estilo de píldora (con cursor de mano).
-        $this->assertGreaterThanOrEqual(2, substr_count($panel, 'border-emerald-200 bg-emerald-50'));
+        // El termo sin generar se muestra/genera con un icono + «Gerar».
+        $this->assertStringContainsString('title="Gerar termo"', $panel);
+        $this->assertStringContainsString('>Gerar<', $panel);
         $this->assertStringContainsString('cursor-pointer', $panel);
-        $this->assertStringNotContainsString('Notebook Dell Latitude 5440', $panel);
         $this->assertStringNotContainsString('DL5440-88421', $panel);
     }
 
@@ -559,24 +719,24 @@ class GestorUserCartorialTest extends TestCase
         ]);
 
         $panel = $this->panel($this->ficha($gestor), 'panel-termos');
-        $glpi = $this->panelDeTitulo($panel, 'Conta em GLPI');
+        $glpi = $this->panelDeTitulo($panel, 'Meios no GLPI');
 
         $this->assertNotNull($glpi);
 
-        // Un icono vectorial por fila, incluido el genérico para tipos que
-        // no están en el catálogo.
-        $this->assertSame(7, substr_count($glpi, '<svg'));
+        // Un icono vectorial de tipo por fila, incluido el genérico para
+        // tipos que no están en el catálogo (aparte del icono del termo).
+        $this->assertSame(7, substr_count($glpi, 'h-8 w-8 shrink-0 text-slate-600'));
 
         foreach (['Computador', 'Celular', 'Monitor', 'Impressora', 'Periférico', 'Equipamento de rede', 'OtroTipo'] as $etiqueta) {
             $this->assertStringContainsString($etiqueta, $glpi);
         }
     }
 
-    public function test_el_nombre_del_medio_es_un_boton_que_abre_su_ficha(): void
+    public function test_el_nombre_del_medio_es_un_enlace_que_abre_su_ficha(): void
     {
-        // La acción del medio abre su ficha con los datos que GLPI tiene de ese
-        // equipo: es un botón, no un texto, porque al pulsarlo se pide el
-        // detalle al servidor (la tabla solo tiene tipo e id guardados).
+        // El nombre del medio abre su ficha con los datos que GLPI tiene de
+        // ese equipo: es un enlace (botón con estilo de enlace), porque al
+        // pulsarlo se pide el detalle al servidor.
         //
         // Se busca en el HTML crudo y no en el recortado con DOMDocument: el
         // parser de HTML4 que usa DOMDocument descarta los atributos que
@@ -593,8 +753,8 @@ class GestorUserCartorialTest extends TestCase
 
     public function test_solo_el_nombre_del_medio_es_pulsable(): void
     {
-        // El resto de columnas (tipo, termo…) son datos, no enlaces:
-        // que parecieran pulsables haría dudar de qué es clicable.
+        // El resto de la fila (icono del tipo, termo…) son datos o su
+        // propio icono de acción: solo el nombre abre la ficha del medio.
         $gestor = $this->gestor();
         $this->cuentaGlpi($gestor, ['medios' => [['tipo' => 'Computer', 'id' => '91']], 'tem_meios' => true]);
 
@@ -634,6 +794,343 @@ class GestorUserCartorialTest extends TestCase
 
         // Y el enlace a la ficha del equipo en el inventario de GLPI.
         $this->assertStringContainsString('/front/computer.form.php?id=91', (string) $respuesta->json('url_inventario'));
+    }
+
+    public function test_la_ficha_de_un_medio_devuelve_sus_tres_ultimos_adjuntos(): void
+    {
+        // Al final del modal van los últimos adjuntos del medio (fotos o
+        // documentos): solo el icono, y al pulsarlo se abre el archivo. El
+        // contenido lo sirve esta aplicación, no GLPI directamente.
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+
+        $this->equipos = [[
+            'id' => 91,
+            'name' => 'Notebook Dell Latitude 5440',
+            'serial' => 'DL5440-88421',
+        ]];
+
+        $this->documentosMedio = [
+            5 => ['id' => 5, 'filename' => 'foto-frontal.png', 'mime' => 'image/png', 'is_deleted' => 0],
+            7 => ['id' => 7, 'filename' => 'manual.pdf', 'mime' => 'application/pdf', 'is_deleted' => 0],
+            9 => ['id' => 9, 'filename' => 'foto-trasera.jpg', 'mime' => 'image/jpeg', 'is_deleted' => 0],
+            11 => ['id' => 11, 'filename' => 'foto-borrada.png', 'mime' => 'image/png', 'is_deleted' => 1],
+        ];
+        $this->archivosMedio = [
+            5 => 'png-bytes',
+            7 => '%PDF-falso',
+            9 => 'jpg-bytes',
+            11 => 'png-borrado',
+        ];
+
+        $adjuntos = $this->get(route('gestor-users.medios.show', [$gestor, 'Computer', '91']))
+            ->assertOk()
+            ->json('adjuntos');
+
+        // Los tres últimos no borrados, del más reciente al más antiguo.
+        $this->assertSame([9, 7, 5], array_column($adjuntos, 'id'));
+        $this->assertTrue($adjuntos[0]['es_imagen']);
+        $this->assertFalse($adjuntos[1]['es_imagen']);
+        $this->assertStringContainsString(
+            '/medios/Computer/91/documentos/9',
+            (string) $adjuntos[0]['url'],
+        );
+
+        // La descarga sirve el archivo en línea, listo para pestaña nueva.
+        $documento = $this->get(route('gestor-users.medios.documento', [$gestor, 'Computer', '91', 7]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'inline; filename="manual.pdf"');
+
+        $this->assertSame('%PDF-falso', $documento->getContent());
+
+        // Un documento no enlazado a este medio no se sirve.
+        $this->get(route('gestor-users.medios.documento', [$gestor, 'Computer', '91', 999]))
+            ->assertNotFound();
+
+        // Y el modal pinta los adjuntos solo como icono/miniatura.
+        $html = $this->ficha($gestor);
+        $this->assertStringContainsString('medio.adjuntos', $html);
+        $this->assertStringContainsString('adjunto.es_imagen', $html);
+    }
+
+    public function test_sin_adjuntos_se_puede_subir_una_foto_al_medio_en_glpi(): void
+    {
+        // Sin documentos vinculados, el modal ofrece el formulario de
+        // subida; la foto entra como documento de GLPI enlazado al medio
+        // (Document_Item) y el modal la muestra ya como adjunto.
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+
+        $this->equipos = [[
+            'id' => 91,
+            'name' => 'Notebook Dell Latitude 5440',
+            'serial' => 'DL5440-88421',
+        ]];
+
+        $this->post(route('gestor-users.medios.documentos.store', [$gestor, 'Computer', '91']), [
+            'fotos' => [UploadedFile::fake()->image('foto-frontal.png', 600, 400)],
+        ])
+            ->assertOk()
+            ->assertJsonPath('subidas', 1)
+            ->assertJsonPath('errores', [])
+            ->assertJsonPath('adjuntos.0.id', 100)
+            ->assertJsonPath('adjuntos.0.es_imagen', true);
+
+        // La subida fue multipart con su manifiesto, y el enlace apunta al medio.
+        $manifiesto = json_decode((string) ($this->ultimaSubidaMedio['uploadManifest'] ?? ''), true);
+        $this->assertSame(['foto-frontal.png'], $manifiesto['input']['_filename'] ?? null);
+        $this->assertSame(100, $this->enlacesMedio[0]['documents_id'] ?? null);
+        $this->assertSame('Computer', $this->enlacesMedio[0]['itemtype'] ?? null);
+        $this->assertSame(91, $this->enlacesMedio[0]['items_id'] ?? null);
+
+        // Y la ficha del medio ya lo devuelve como adjunto.
+        $this->get(route('gestor-users.medios.show', [$gestor, 'Computer', '91']))
+            ->assertOk()
+            ->assertJsonPath('adjuntos.0.id', 100);
+
+        // El modal trae el formulario de subida, restringido en la UI a
+        // imágenes raster y validado decodificando cada archivo.
+        $html = $this->ficha($gestor);
+        $this->assertStringContainsString('subirFotosMedio', $html);
+        $this->assertStringContainsString('accept="image/png,image/jpeg,image/gif,image/webp,image/bmp', $html);
+        $this->assertStringContainsString('createImageBitmap', $html);
+
+        // El auditor solo lee: no puede subir nada.
+        $this->actingAs(User::factory()->auditor()->create());
+
+        $this->post(route('gestor-users.medios.documentos.store', [$gestor, 'Computer', '91']), [
+            'fotos' => [UploadedFile::fake()->image('foto-frontal.png', 600, 400)],
+        ])->assertForbidden();
+    }
+
+    public function test_un_archivo_que_no_es_imagen_real_no_se_sube_al_glpi(): void
+    {
+        // Ni la extensión .png ni el MIME declarado bastan: sin imagen
+        // real detrás, el request se rechaza y GLPI no recibe nada.
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+
+        // Un archivo real que no es imagen (aunque se llame .png y declare
+        // image/png) lo caza la validación por contenido del request.
+        $temporal = tempnam(sys_get_temp_dir(), 'foto');
+        file_put_contents($temporal, 'esto no es una imagen');
+
+        try {
+            $this->postJson(route('gestor-users.medios.documentos.store', [$gestor, 'Computer', '91']), [
+                'fotos' => [new UploadedFile($temporal, 'foto-falsa.png', 'image/png', true)],
+            ])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('fotos.0');
+        } finally {
+            @unlink($temporal);
+        }
+
+        // Y un SVG tampoco pasa: no está entre los raster admitidos.
+        $this->postJson(route('gestor-users.medios.documentos.store', [$gestor, 'Computer', '91']), [
+            'fotos' => [UploadedFile::fake()->create('foto.svg', 12, 'image/svg+xml')],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('fotos.0');
+
+        $this->assertNull($this->ultimaSubidaMedio);
+        $this->assertSame([], $this->enlacesMedio);
+    }
+
+    public function test_el_servicio_rechaza_un_contenido_que_no_es_imagen_antes_de_enviarlo_a_glpi(): void
+    {
+        // Aunque el llamante declare un MIME de imagen, el servicio
+        // comprueba la firma real del contenido antes de llamar a GLPI.
+        $resultado = app(GlpiMediosService::class)
+            ->subirDocumentoMedio($this->glpi(), 'Computer', '91', 'esto no es una imagen', 'foto.png', 'image/png');
+
+        $this->assertFalse($resultado['ok']);
+        $this->assertNull($resultado['documento_id']);
+        $this->assertSame('O arquivo não é uma imagem válida.', $resultado['mensaje']);
+        $this->assertNull($this->ultimaSubidaMedio);
+    }
+
+    public function test_se_puede_buscar_y_asignar_un_medio_disponible_al_usuario(): void
+    {
+        // El botón «+» abre el modal con el Select2 de medios sin asignar;
+        // al elegir uno se atribuye al usuario en GLPI (users_id) y la
+        // card lo muestra ya en su lista.
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+
+        $this->equipos = [
+            ['id' => 91, 'tipo' => 'Computer', 'name' => 'Notebook Dell', 'serial' => 'DL91', 'users_id' => 0, 'users_id_tech' => 0],
+            ['id' => 92, 'tipo' => 'Computer', 'name' => 'Notebook Ya Asignado', 'serial' => 'YA92', 'users_id' => 621, 'users_id_tech' => 0],
+            ['id' => 93, 'tipo' => 'Computer', 'name' => 'Desktop Reserva', 'serial' => 'DR93', 'users_id' => 0, 'users_id_tech' => 0],
+        ];
+
+        $disponibles = $this->getJson(route('gestor-users.medios.disponibles', $gestor))
+            ->assertOk()
+            ->json('results');
+
+        $this->assertSame(['Computer:93', 'Computer:91'], array_column($disponibles, 'id'));
+
+        // La búsqueda del Select2 filtra por serial y por nombre.
+        $this->assertSame(
+            ['Computer:91'],
+            array_column($this->getJson(route('gestor-users.medios.disponibles', $gestor).'?q=DL91')->assertOk()->json('results'), 'id'),
+        );
+        $this->assertSame(
+            ['Computer:93'],
+            array_column($this->getJson(route('gestor-users.medios.disponibles', $gestor).'?q=Reserva')->assertOk()->json('results'), 'id'),
+        );
+
+        $this->postJson(route('gestor-users.medios.asignar', [$gestor, 'Computer', '91']))
+            ->assertOk()
+            ->assertJsonPath('mensaje', 'Meio atribuído ao usuário no GLPI.');
+
+        $this->assertSame('Computer', $this->actualizacionesMedio[0]['tipo'] ?? null);
+        $this->assertSame(91, $this->actualizacionesMedio[0]['id'] ?? null);
+        $this->assertSame(621, $this->actualizacionesMedio[0]['input']['users_id'] ?? null);
+        $this->assertSame(621, $this->equipos[0]['users_id'] ?? null);
+
+        $this->assertSame(
+            ['Computer:93'],
+            array_column($this->getJson(route('gestor-users.medios.disponibles', $gestor))->assertOk()->json('results'), 'id'),
+        );
+
+        // La card trae el botón y el modal con el selector.
+        $html = $this->ficha($gestor);
+        $this->assertStringContainsString('abrirAsignacionMedio', $html);
+        $this->assertStringContainsString('asignacion-medio-busqueda', $html);
+
+        // El auditor no ve el selector ni puede asignar.
+        $this->actingAs(User::factory()->auditor()->create());
+
+        $this->getJson(route('gestor-users.medios.disponibles', $gestor))->assertForbidden();
+        $this->postJson(route('gestor-users.medios.asignar', [$gestor, 'Computer', '93']))->assertForbidden();
+    }
+
+    public function test_si_glpi_no_responde_el_selector_de_disponibles_lo_dice(): void
+    {
+        // Sin conexión con GLPI (p. ej. VPN caída) el endpoint responde
+        // 502 con mensaje, en vez de una lista vacía que parece que no
+        // hay medios disponibles.
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->busquedaMediosFalla = true;
+
+        $this->getJson(route('gestor-users.medios.disponibles', $gestor))
+            ->assertStatus(502)
+            ->assertJsonPath('message', 'Não foi possível consultar os meios no GLPI.');
+    }
+
+    public function test_sin_entrega_firmada_se_puede_desasignar_el_medio(): void
+    {
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor, ['medios' => [['tipo' => 'Computer', 'id' => '91', 'nombre' => 'Notebook Dell']], 'tem_meios' => true]);
+
+        $this->equipos = [[
+            'id' => 91, 'tipo' => 'Computer', 'name' => 'Notebook Dell', 'serial' => 'DL91', 'users_id' => 621,
+        ]];
+
+        $this->postJson(route('gestor-users.medios.desasignar', [$gestor, 'Computer', '91']), [
+            'destino' => 'Almoxarifado',
+        ])
+            ->assertOk()
+            ->assertJsonPath('mensaje', 'Meio desatribuído do usuário no GLPI.')
+            ->assertJsonPath('estado.puede_desasignar', true);
+
+        $this->assertSame(0, $this->actualizacionesMedio[0]['input']['users_id'] ?? null);
+        $this->assertSame(0, $this->equipos[0]['users_id'] ?? null);
+
+        // La fila trae la cruz final y el modal pregunta el destino.
+        $html = $this->ficha($gestor);
+        $this->assertStringContainsString('solicitarDesasignacionMedio', $html);
+        $this->assertStringContainsString('desasignacion-destino', $html);
+    }
+
+    public function test_con_entrega_firmada_no_se_puede_desasignar_sin_devolucion(): void
+    {
+        $gestor = $this->gestor();
+        $cuenta = $this->cuentaGlpi($gestor, ['medios' => [['tipo' => 'Computer', 'id' => '91', 'nombre' => 'Notebook Dell']], 'tem_meios' => true]);
+
+        $this->equipos = [[
+            'id' => 91, 'tipo' => 'Computer', 'name' => 'Notebook Dell', 'serial' => 'DL91', 'users_id' => 621,
+        ]];
+
+        Termo::create([
+            'gestor_user_id' => $gestor->id,
+            'user_subsystem_account_id' => $cuenta->id,
+            'item_type' => 'Computer',
+            'item_id' => 91,
+            'item_name' => 'Notebook Dell',
+            'item_serial' => 'DL91',
+            'tipo' => 'entrega',
+            'estado' => 'firmado',
+            'datos' => [],
+            'pdf_generado' => 'termos/x.pdf',
+            'pdf_firmado' => 'termos/firmado.pdf',
+            'generado_at' => now(),
+            'firmado_at' => now(),
+        ]);
+
+        $this->getJson(route('gestor-users.medios.estado-entrega', [$gestor, 'Computer', '91']))
+            ->assertOk()
+            ->assertJsonPath('puede_desasignar', false)
+            ->assertJsonPath('accion', 'criar_devolucao');
+
+        $this->postJson(route('gestor-users.medios.desasignar', [$gestor, 'Computer', '91']), [
+            'destino' => 'Almoxarifado',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath('estado.puede_desasignar', false);
+
+        // GLPI no recibió ninguna actualización.
+        $this->assertSame([], $this->actualizacionesMedio);
+    }
+
+    public function test_desasignar_invalida_la_cache_de_medios_para_que_la_lista_se_actualice(): void
+    {
+        // El listado de medios se sirve desde una caché de GLPI: si no se
+        // invalida tras desasignar, el medio sigue apareciendo aunque en
+        // GLPI ya no esté atribuido.
+        $gestor = $this->gestor();
+        $cuenta = $this->cuentaGlpi($gestor, ['medios' => [['tipo' => 'Computer', 'id' => '91', 'nombre' => 'Notebook Dell']], 'tem_meios' => true]);
+
+        $this->equipos = [[
+            'id' => 91, 'tipo' => 'Computer', 'name' => 'Notebook Dell', 'serial' => 'DL91', 'users_id' => 621,
+        ]];
+
+        $clave = "glpi:medios:{$cuenta->subsystem_id}:621";
+        Cache::put($clave, [[
+            'Descrição' => 'STALE',
+            'medio' => ['tipo' => 'Computer', 'id' => '91'],
+        ]], now()->addMinutes(5));
+
+        $this->postJson(route('gestor-users.medios.desasignar', [$gestor, 'Computer', '91']), [
+            'destino' => 'Almoxarifado',
+        ])->assertOk();
+
+        $descripciones = array_column(Cache::get($clave) ?? [], 'Descrição');
+        $this->assertNotContains('STALE', $descripciones);
+        $this->assertContains('Notebook Dell', $descripciones);
+    }
+
+    public function test_desasignar_tambien_limpia_al_usuario_si_es_el_tecnico(): void
+    {
+        // El medio puede aparecer en la lista por users_id_tech: desasignar
+        // limpia el campo en el que el usuario esté.
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+
+        $this->equipos = [[
+            'id' => 91, 'tipo' => 'Computer', 'name' => 'Notebook Dell', 'serial' => 'DL91',
+            'users_id' => 0, 'users_id_tech' => 621,
+        ]];
+
+        $this->postJson(route('gestor-users.medios.desasignar', [$gestor, 'Computer', '91']), [
+            'destino' => 'Almoxarifado',
+        ])->assertOk();
+
+        $this->assertSame(0, $this->actualizacionesMedio[0]['input']['users_id_tech'] ?? null);
+        $this->assertArrayNotHasKey('users_id', $this->actualizacionesMedio[0]['input'] ?? []);
+        $this->assertSame(0, $this->equipos[0]['users_id_tech'] ?? null);
     }
 
     public function test_un_medio_que_no_existe_devuelve_404(): void
@@ -720,9 +1217,9 @@ class GestorUserCartorialTest extends TestCase
         $respuesta = $this->postJson(route('gestor-users.medios.sincronizar', $gestor))
             ->assertOk();
 
-        $this->assertStringContainsString('Computador', (string) $respuesta->json('html'));
-        $this->assertStringContainsString('Abrir', (string) $respuesta->json('html'));
-        $this->assertSame([['tipo' => 'Computer', 'id' => '91']], $cuenta->refresh()->configuracion_adicional['medios'] ?? null);
+        $this->assertStringContainsString('Notebook Dell Latitude 5440', (string) $respuesta->json('html'));
+        $this->assertStringNotContainsString('>Abrir<', (string) $respuesta->json('html'));
+        $this->assertSame([['tipo' => 'Computer', 'id' => '91', 'nombre' => 'Notebook Dell Latitude 5440', 'serial' => 'DL5440-88421']], $cuenta->refresh()->configuracion_adicional['medios'] ?? null);
     }
 
     public function test_dp_puede_ver_y_sincronizar_los_medios_sin_ver_la_ficha_completa(): void
@@ -751,31 +1248,45 @@ class GestorUserCartorialTest extends TestCase
         $respuesta = $this->postJson(route('gestor-users.medios.sincronizar', $gestor))
             ->assertOk();
 
-        $this->assertStringContainsString('Computador', (string) $respuesta->json('html'));
-        $this->assertSame([['tipo' => 'Computer', 'id' => '91']], $cuenta->refresh()->configuracion_adicional['medios'] ?? null);
+        $this->assertStringContainsString('Notebook Dell Latitude 5440', (string) $respuesta->json('html'));
+        $this->assertSame([['tipo' => 'Computer', 'id' => '91', 'nombre' => 'Notebook Dell Latitude 5440', 'serial' => 'DL5440-88421']], $cuenta->refresh()->configuracion_adicional['medios'] ?? null);
 
         // Pero el polling de operaciones sigue siendo de la ficha completa.
         $this->get(route('gestor-users.operaciones.show', [$gestor, 'uuid-inexistente']))
             ->assertForbidden();
     }
 
-    public function test_los_medios_van_dentro_del_panel_de_glpi(): void
+    public function test_la_pestana_termos_muestra_medios_y_entregas_en_dos_cards(): void
     {
-        // Los medios son los "itens" vinculados al usuario en GLPI: se leen
-        // junto a la cuenta que los declara, no al final del cartorial.
+        // Dos cards lado a lado: los medios atribuidos en GLPI (sin la fila
+        // de login/id externo de la cuenta) y los termos de entrega
+        // vinculados. La segunda se carga al activar la pestaña, sin
+        // persistir nada (mismo cruce que las pendencias).
         $gestor = $this->gestor();
         $this->cuentaGlpi($gestor);
 
-        $panel = $this->panel($this->ficha($gestor), 'panel-termos');
+        $html = $this->ficha($gestor);
+        $panel = $this->panel($html, 'panel-termos');
 
-        $this->assertStringContainsString('Conta em GLPI', $panel);
+        $this->assertStringContainsString('Meios no GLPI', $panel);
+        $this->assertStringContainsString('Termos de entrega vinculados', $panel);
+        $this->assertStringContainsString('lg:grid-cols-2', $panel);
+        $this->assertStringNotContainsString('Conta em GLPI', $panel);
+        $this->assertStringNotContainsString('ID externo', $panel);
+        $this->assertStringNotContainsString('Login', $panel);
 
-        // El listado de medios tiene que estar DENTRO del panel de GLPI: si
-        // cuelga de otra sección, la relación se pierde al reorderar.
-        $glpi = $this->panelDeTitulo($panel, 'Conta em GLPI');
+        $glpi = $this->panelDeTitulo($panel, 'Meios no GLPI');
 
-        $this->assertNotNull($glpi, 'No se encontró el panel Conta em GLPI.');
-        $this->assertStringContainsString('Meios', $glpi);
+        $this->assertNotNull($glpi, 'No se encontró la card de medios no GLPI.');
+        $this->assertStringContainsString('Meios ainda não sincronizados', $glpi);
+
+        $this->assertStringContainsString('cargarEntregasVinculadas', $panel);
+        $urlEntregas = str_replace('/', '\\/', route('gestor-users.termos.entregas-vinculadas', $gestor));
+        $this->assertStringContainsString($urlEntregas, $html);
+
+        // La card lleva la máscara de presencia por lugar (GLPI/Local/Cartorial).
+        $this->assertStringContainsString('item.glpi', $html);
+        $this->assertStringContainsString('item.cartorial', $html);
     }
 
     public function test_sin_cuenta_en_glpi_no_hay_medios_que_atribuir(): void
@@ -789,23 +1300,23 @@ class GestorUserCartorialTest extends TestCase
 
     public function test_la_ficha_cartorial_ocupa_la_fila_entera_sin_identificacion(): void
     {
-        // La pestaña Cartorial ya no lleva Identificação ni la cuenta de
-        // GLPI: la ficha ocupa su fila entera, y el GLPI (con sus medios)
-        // ocupa la suya en la pestaña Termos.
+        // La pestaña Cartorial ya no lleva Identificação ni los medios de
+        // GLPI: la ficha ocupa su fila entera, y en Termos los medios van
+        // en su card junto a los termos de entrega vinculados.
         $html = $this->ficha($this->gestor());
         $panel = $this->panel($html, 'panel-cartorial');
         $panelTermos = $this->panel($html, 'panel-termos');
 
-        $glpi = $this->panelDeTitulo($panelTermos, 'Conta em GLPI');
+        $glpi = $this->panelDeTitulo($panelTermos, 'Meios no GLPI');
 
         $this->assertNotNull($glpi);
         $this->assertNull($this->panelDeTitulo($panel, 'Identificação'));
         $this->assertNull($this->panelDeTitulo($panel, 'Conta em Adagio'));
-        $this->assertNull($this->panelDeTitulo($panel, 'Conta em GLPI'));
+        $this->assertNull($this->panelDeTitulo($panel, 'Meios no GLPI'));
+        $this->assertStringNotContainsString('Conta em GLPI', $panelTermos);
 
-        $this->assertStringContainsString('lg:col-span-12', $glpi);
+        $this->assertStringContainsString('lg:grid-cols-2', $panelTermos);
         $this->assertGreaterThanOrEqual(1, substr_count($panel, 'lg:col-span-12'));
-        $this->assertGreaterThanOrEqual(1, substr_count($panelTermos, 'lg:col-span-12'));
     }
 
     public function test_la_pestana_cartorial_ya_no_muestra_identificacion(): void
@@ -980,52 +1491,27 @@ class GestorUserCartorialTest extends TestCase
         $this->assertTrue($datos['conta_excluida'] ?? null);
     }
 
-    public function test_la_cuenta_de_glpi_se_muestra_al_lado_de_la_de_adagio(): void
+    public function test_el_panel_de_termos_no_muestra_login_ni_id_externo_de_glpi(): void
     {
+        // La card de Termos muestra los medios, no las credenciales de la
+        // cuenta de GLPI: ni el login ni el id externo llegan a esa pestaña.
         $gestor = $this->gestor();
+        $cuenta = $this->cuentaGlpi($gestor);
 
-        UserSubsystemAccount::create([
-            'gestor_user_id' => $gestor->id,
-            'subsystem_id' => $this->adagio()->id,
-            'credencial_usuario' => 'ana.silva@klios.com.br',
-            'external_account_id' => '15040',
-            'estado' => 'activo',
-            'meta' => ['nome' => 'ANA SILVA'],
-        ]);
+        $panel = $this->panel($this->ficha($gestor), 'panel-termos');
 
-        UserSubsystemAccount::create([
-            'gestor_user_id' => $gestor->id,
-            'subsystem_id' => $this->glpi()->id,
-            'credencial_usuario' => 'ana.silva',
-            'external_account_id' => '621',
-            'estado' => 'activo',
-            'meta' => [
-                'id' => 621,
-                'name' => 'ana.silva',
-                'realname' => 'Ana Silva',
-                'authtype' => 1,
-                'entities_id' => 0,
-                'last_login' => '2026-11-05 11:48:30',
-                'date_creation' => '2026-09-01 09:00:00',
-            ],
-        ]);
-
-        $html = $this->ficha($gestor);
-
-        $this->assertStringContainsString('Conta em GLPI', $html);
-
-        // El panel de GLPI se queda en el login y el id externo.
-        $this->assertStringContainsString('Login', $html);
-        $this->assertStringContainsString('621', $html);
-        $this->assertStringNotContainsString('Autenticação', $html);
-        $this->assertStringNotContainsString('Último acesso', $html);
+        $this->assertStringContainsString('Meios no GLPI', $panel);
+        $this->assertStringNotContainsString('Login', $panel);
+        $this->assertStringNotContainsString('ID externo', $panel);
+        $this->assertStringNotContainsString((string) $cuenta->credencial_usuario, $panel);
+        $this->assertStringNotContainsString((string) $cuenta->external_account_id, $panel);
     }
 
     public function test_sin_cuenta_en_glpi_se_lo_dice_en_lugar_de_dejar_huecos(): void
     {
         $html = $this->ficha($this->gestor());
 
-        $this->assertStringContainsString('Conta em GLPI', $html);
+        $this->assertStringContainsString('Meios no GLPI', $html);
         $this->assertStringContainsString('Sem conta em GLPI', $html);
     }
 }

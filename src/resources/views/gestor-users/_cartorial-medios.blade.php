@@ -6,12 +6,18 @@
     servidor devuelve este mismo parcial ya actualizado y el JS reemplaza
     el contenedor por su outerHTML.
 --}}
-<div id="medios-tabla-contenido" class="border-t border-[#d9e2dc]">
-    <div class="px-4 py-3">
-        <h4 class="text-sm font-bold text-[#17211b]">{{ $tabla['titulo'] }}</h4>
-        @if (filled($tabla['descripcion'] ?? null))
-        <p class="mt-0.5 text-xs text-[#68756d]">{{ $tabla['descripcion'] }}</p>
-        @endif
+<div id="medios-tabla-contenido">
+    <div class="flex items-center justify-between gap-2 border-b border-[#d9e2dc] bg-[#f7faf8] px-4 py-3">
+        <h3 class="font-bold text-[#17211b]">{{ $tabla['titulo'] }}</h3>
+        @can('actualizarTermo', $gestorUser)
+        <button type="button"
+            @click="abrirAsignacionMedio()"
+            class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-emerald-600 bg-emerald-600 text-white transition hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+            title="Atribuir meio"
+            aria-label="Atribuir meio">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        </button>
+        @endcan
     </div>
 
     @if (! empty($tabla['aviso']))

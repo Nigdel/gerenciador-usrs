@@ -121,16 +121,18 @@ class GlpiMediosService extends GlpiService
      * Consulta los medios del usuario en GLPI y los deja en
      * `configuracion_adicional` de su cuenta (`medios` + `tem_meios`).
      *
-     * De cada medio se guarda solo su referencia —tipo e id—, que es lo
-     * que permite volver a pedir su detalle a GLPI; el resto de la fila
-     * (descripción, serial, estado…) vive en GLPI y se consulta al mostrar.
+     * De cada medio se guarda su referencia —tipo e id—, que es lo que
+     * permite volver a pedir su detalle a GLPI, más el nombre y el serial
+     * tal como vinieron en el listado: con eso la ficha los muestra sin
+     * consultar a GLPI en cada visita. El resto del detalle (estado,
+     * ubicación…) se consulta al abrir el medio.
      *
      * Si la consulta falló (ver falloEnUltimaConsulta()), no se toca lo
      * guardado y se devuelve la lista ya guardada, si la hay: un fallo de
      * GLPI no debe borrar el inventario conocido. Con $persistir=false
      * (dry-run) la lista calculada queda solo en la instancia recibida.
      *
-     * @return list<array{tipo: ?string, id: ?string}>
+     * @return list<array{tipo: ?string, id: ?string, nombre: ?string, serial: ?string}>
      */
     public function sincronizarMedios(UserSubsystemAccount $cuenta, bool $persistir = true): array
     {
@@ -148,6 +150,8 @@ class GlpiMediosService extends GlpiService
         $medios = array_values(array_map(fn (array $fila): array => [
             'tipo' => $fila['medio']['tipo'] ?? null,
             'id' => $fila['medio']['id'] ?? null,
+            'nombre' => $fila['Descrição'] ?? null,
+            'serial' => $fila['Nº de Série'] ?? null,
         ], $filas));
 
         $configuracion = $cuenta->configuracion_adicional ?? [];
@@ -237,6 +241,303 @@ class GlpiMediosService extends GlpiService
             'datos' => $this->datos($tipo, $item),
             'url_inventario' => $this->urlInventario($subsistema, $tipo, $id),
         ];
+    }
+
+    /**
+     * Asigna el medio al usuario de GLPI indicado (`users_id` numérico).
+     *
+     * @return array{ok: bool, mensaje: ?string}
+     */
+    public function asignarUsuario(Subsystem $subsistema, string $tipo, string $id, int $glpiUserId): array
+    {
+        if ($glpiUserId <= 0) {
+            return ['ok' => false, 'mensaje' => 'Não foi possível atribuir o meio ao usuário.'];
+        }
+
+        return $this->fijarUsuarioMedio(
+            $subsistema,
+            $tipo,
+            $id,
+            ['users_id' => $glpiUserId],
+            ['users_id' => $glpiUserId],
+            [$glpiUserId],
+        );
+    }
+
+    /**
+     * Desasigna el medio del usuario de GLPI indicado: limpia el campo —
+     * `users_id` o `users_id_tech`— en el que ese usuario aparezca.
+     *
+     * @return array{ok: bool, mensaje: ?string}
+     */
+    public function desasignarUsuario(Subsystem $subsistema, string $tipo, string $id, int $glpiUserId): array
+    {
+        if ($glpiUserId <= 0) {
+            return ['ok' => false, 'mensaje' => 'Não foi possível desatribuir o meio do usuário.'];
+        }
+
+        // Sin expand_dropdowns, users_id/users_id_tech vienen numéricos.
+        try {
+            $actual = $this->http($subsistema)->get('/'.$tipo.'/'.$id);
+        } catch (Throwable) {
+            $actual = null;
+        }
+
+        if ($actual === null || $actual->failed()) {
+            return ['ok' => false, 'mensaje' => 'Não foi possível consultar o meio no GLPI.'];
+        }
+
+        $input = [];
+        $esperado = [];
+
+        foreach (['users_id', 'users_id_tech'] as $campo) {
+            if ((string) ($actual->json($campo) ?? '') === (string) $glpiUserId) {
+                $input[$campo] = 0;
+                $esperado[$campo] = 0;
+            }
+        }
+
+        if ($input === []) {
+            $input = ['users_id' => 0];
+            $esperado = ['users_id' => 0];
+        }
+
+        return $this->fijarUsuarioMedio($subsistema, $tipo, $id, $input, $esperado, [$glpiUserId]);
+    }
+
+    /**
+     * Fija los campos de usuario del medio vía `PUT /{itemtype}/{id}` de
+     * la API legacy, lo verifica leyendo el medio después (GLPI puede
+     * responder 200 sin aplicar el cambio si el usuario no está en la
+     * entidad) e invalida la caché de medios de los usuarios afectados:
+     * sin eso, el listado seguiría mostrando el estado anterior.
+     *
+     * @param  array<string, int>  $input  Campos a fijar (users_id/users_id_tech).
+     * @param  array<string, int>  $esperado  Valores esperados tras el PUT, por campo.
+     * @param  list<int>  $usuariosCache  Usuarios GLPI cuya caché de medios se invalida.
+     * @return array{ok: bool, mensaje: ?string}
+     */
+    private function fijarUsuarioMedio(
+        Subsystem $subsistema,
+        string $tipo,
+        string $id,
+        array $input,
+        array $esperado,
+        array $usuariosCache,
+    ): array {
+        if (! $this->esTipoValido($subsistema, $tipo) || ! ctype_digit($id) || $input === []
+            || collect($esperado)->contains(fn (int $valor): bool => $valor < 0)) {
+            return ['ok' => false, 'mensaje' => 'Não foi possível atualizar o usuário do meio.'];
+        }
+
+        try {
+            $respuesta = $this->http($subsistema)->put('/'.$tipo.'/'.$id, [
+                'input' => $input,
+            ]);
+        } catch (Throwable $exception) {
+            $this->log('Não foi possível atualizar o usuário de um meio no GLPI', [
+                'tipo' => $tipo,
+                'id' => $id,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return ['ok' => false, 'mensaje' => 'Não foi possível atualizar o usuário do meio.'];
+        }
+
+        if ($respuesta->failed()) {
+            $this->log('GLPI recusou atualizar o usuário de um meio', [
+                'tipo' => $tipo,
+                'id' => $id,
+                'http_status' => $respuesta->status(),
+                'respuesta' => $respuesta->body(),
+            ]);
+
+            return ['ok' => false, 'mensaje' => 'O GLPI recusou atualizar o usuário do meio.'];
+        }
+
+        // Sin expand_dropdowns, los ids de usuario vienen numéricos.
+        try {
+            $verificacion = $this->http($subsistema)->get('/'.$tipo.'/'.$id);
+        } catch (Throwable) {
+            $verificacion = null;
+        }
+
+        $verificado = $verificacion !== null && ! $verificacion->failed();
+
+        if ($verificado) {
+            foreach ($esperado as $campo => $valorEsperado) {
+                $valorActual = (string) ($verificacion->json($campo) ?? '');
+
+                if ($valorEsperado === 0 ? ! in_array($valorActual, ['', '0'], true) : $valorActual !== (string) $valorEsperado) {
+                    $verificado = false;
+                    break;
+                }
+            }
+        }
+
+        if (! $verificado) {
+            return ['ok' => false, 'mensaje' => 'O GLPI não atualizou o usuário do meio; confira a entidade e as permissões.'];
+        }
+
+        foreach ($usuariosCache as $usuarioId) {
+            Cache::forget("glpi:medios:{$subsistema->id}:{$usuarioId}");
+        }
+
+        return ['ok' => true, 'mensaje' => null];
+    }
+
+    /**
+     * Los medios todavía sin asignar en GLPI (ni usuario asignado ni
+     * técnico), para ofrecerlos en el selector de atribución.
+     *
+     * @return list<array{tipo: string, id: string, nombre: ?string, serial: ?string, texto: string}>
+     */
+    public function buscarMediosDisponibles(Subsystem $subsistema, ?string $busqueda = null, int $limitePorTipo = 20): array
+    {
+        $this->fallos = 0;
+
+        $texto = trim((string) $busqueda);
+        $resultados = [];
+        $vistos = [];
+
+        foreach ($this->tipos($subsistema) as $tipo) {
+            $opciones = $this->searchOptions($subsistema, $tipo);
+
+            if (! isset($opciones['id'])) {
+                continue;
+            }
+
+            $campos = $texto === ''
+                ? [null]
+                : array_values(array_filter(['name', 'serial'], fn (string $campo): bool => isset($opciones[$campo])));
+
+            $porTipo = 0;
+
+            foreach ($campos as $campo) {
+                if ($porTipo >= $limitePorTipo) {
+                    break;
+                }
+
+                foreach ($this->buscarMediosDisponiblesPorTipo($subsistema, $tipo, $opciones, $campo, $texto === '' ? null : $texto, $limitePorTipo) as $medio) {
+                    $clave = $medio['tipo'].':'.$medio['id'];
+
+                    if (isset($vistos[$clave]) || $porTipo >= $limitePorTipo) {
+                        continue;
+                    }
+
+                    $vistos[$clave] = true;
+                    $resultados[] = $medio;
+                    $porTipo++;
+                }
+            }
+        }
+
+        usort($resultados, fn (array $a, array $b): int => strcmp($a['texto'], $b['texto']));
+
+        return $resultados;
+    }
+
+    /**
+     * Una búsqueda de medios disponibles de un tipo, con el texto dado en
+     * un campo (nombre o serial) o sin texto si el campo es null.
+     *
+     * @param  array<string, int>  $opciones
+     * @return list<array{tipo: string, id: string, nombre: ?string, serial: ?string, texto: string}>
+     */
+    private function buscarMediosDisponiblesPorTipo(
+        Subsystem $subsistema,
+        string $tipo,
+        array $opciones,
+        ?string $campoTexto,
+        ?string $texto,
+        int $limite,
+    ): array {
+        $criterios = [];
+        $indice = 0;
+
+        foreach (['users_id', 'users_id_tech'] as $campoUsuario) {
+            if (isset($opciones[$campoUsuario])) {
+                $criterios["criteria[{$indice}][field]"] = $opciones[$campoUsuario];
+                $criterios["criteria[{$indice}][searchtype]"] = 'equals';
+                $criterios["criteria[{$indice}][value]"] = '0';
+                $indice++;
+            }
+        }
+
+        if ($campoTexto !== null && $texto !== null && $texto !== '') {
+            $criterios["criteria[{$indice}][field]"] = $opciones[$campoTexto];
+            $criterios["criteria[{$indice}][searchtype]"] = 'contains';
+            $criterios["criteria[{$indice}][value]"] = $texto;
+            $indice++;
+        }
+
+        $columnas = array_values(array_filter([
+            $opciones['id'] ?? null,
+            $opciones['name'] ?? null,
+            $opciones['serial'] ?? null,
+        ]));
+
+        foreach ($columnas as $columnaIndice => $columna) {
+            $criterios["forcedisplay[{$columnaIndice}]"] = $columna;
+        }
+
+        $criterios['range'] = '0-'.max(0, $limite - 1);
+
+        try {
+            $response = $this->http($subsistema)->get('/search/'.$tipo, $criterios);
+        } catch (Throwable $exception) {
+            $this->log('Não foi possível buscar os meios disponíveis no GLPI', [
+                'tipo' => $tipo,
+                'error' => $exception->getMessage(),
+            ]);
+            $this->fallos++;
+
+            return [];
+        }
+
+        if ($response->failed()) {
+            $this->log('GLPI recusou a busca de meios disponíveis', [
+                'tipo' => $tipo,
+                'http_status' => $response->status(),
+            ]);
+            $this->fallos++;
+
+            return [];
+        }
+
+        $data = $response->json('data');
+
+        if (! is_array($data)) {
+            return [];
+        }
+
+        $medios = [];
+
+        foreach ($data as $idFila => $fila) {
+            if (! is_array($fila)) {
+                continue;
+            }
+
+            $id = (string) ($fila[$opciones['id']] ?? $idFila);
+
+            if ($id === '') {
+                continue;
+            }
+
+            $nombre = isset($opciones['name']) ? $this->texto($fila[$opciones['name']] ?? null) : null;
+            $serial = isset($opciones['serial']) ? $this->texto($fila[$opciones['serial']] ?? null) : null;
+            $etiqueta = $this->etiquetaTipo($tipo).' · '.($nombre ?: $tipo.' #'.$id).($serial ? ' ('.$serial.')' : '');
+
+            $medios[] = [
+                'tipo' => $tipo,
+                'id' => $id,
+                'nombre' => $nombre,
+                'serial' => $serial,
+                'texto' => $etiqueta,
+            ];
+        }
+
+        return $medios;
     }
 
     /**
@@ -435,6 +736,215 @@ class GlpiMediosService extends GlpiService
         }
 
         return $imagenes;
+    }
+
+    /**
+     * Los adjuntos más recientes del medio (fotos y documentos), sin su
+     * contenido: solo el detalle necesario para pintarlos como iconos en
+     * la ficha y abrirlos bajo demanda. A diferencia de
+     * imagenesDocumentos(), aquí entra cualquier tipo de archivo.
+     *
+     * @return list<array{id: int, nombre: ?string, mime: ?string, es_imagen: bool}>
+     */
+    public function adjuntosRecientes(Subsystem $subsistema, string $tipo, string $id, int $limite = 3): array
+    {
+        if (! $this->esTipoValido($subsistema, $tipo) || ! ctype_digit($id)) {
+            return [];
+        }
+
+        $vinculos = $this->documentosDelMedio($subsistema, $tipo, $id);
+
+        usort($vinculos, fn (array $a, array $b): int => ((int) ($b['id'] ?? $b['documents_id'] ?? 0)) <=> ((int) ($a['id'] ?? $a['documents_id'] ?? 0)));
+
+        $adjuntos = [];
+
+        foreach ($vinculos as $vinculo) {
+            if (count($adjuntos) >= max(1, $limite)) {
+                break;
+            }
+
+            $documentoId = (int) ($vinculo['documents_id'] ?? 0);
+
+            if ($documentoId <= 0) {
+                continue;
+            }
+
+            $documento = $this->documento($subsistema, $documentoId);
+
+            if ($documento === null || (int) ($documento['is_deleted'] ?? 0) === 1) {
+                continue;
+            }
+
+            $mime = $this->texto($documento['mime'] ?? null);
+            $mime = $mime !== null ? strtolower($mime) : null;
+
+            $adjuntos[] = [
+                'id' => $documentoId,
+                'nombre' => $this->texto($documento['filename'] ?? $documento['name'] ?? null),
+                'mime' => $mime,
+                'es_imagen' => in_array($mime, self::MIMES_IMAGEN, true),
+            ];
+        }
+
+        return $adjuntos;
+    }
+
+    /**
+     * El contenido de un documento enlazado al medio, para servirlo tal
+     * cual (miniatura de foto o archivo abierto en una pestaña nueva).
+     * Solo se entrega si el vínculo Document_Item existe de verdad.
+     *
+     * @return ?array{contenido: string, mime: string, nombre: ?string}
+     */
+    public function contenidoDocumentoMedio(Subsystem $subsistema, string $tipo, string $id, int $documentoId): ?array
+    {
+        if (! $this->esTipoValido($subsistema, $tipo) || ! ctype_digit($id) || $documentoId <= 0) {
+            return null;
+        }
+
+        $vinculado = collect($this->documentosDelMedio($subsistema, $tipo, $id))
+            ->contains(fn (array $vinculo): bool => (int) ($vinculo['documents_id'] ?? 0) === $documentoId);
+
+        if (! $vinculado) {
+            return null;
+        }
+
+        $documento = $this->documento($subsistema, $documentoId);
+
+        if ($documento === null || (int) ($documento['is_deleted'] ?? 0) === 1) {
+            return null;
+        }
+
+        try {
+            $response = $this->http($subsistema)
+                ->withHeaders(['Accept' => '*/*'])
+                ->get("/Document/{$documentoId}", ['alt' => 'media']);
+        } catch (Throwable $exception) {
+            $this->log('Não foi possível descargar un documento de GLPI', [
+                'documento' => $documentoId,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        if ($response->failed() || $response->body() === '') {
+            return null;
+        }
+
+        $mime = $this->texto($documento['mime'] ?? null)
+            ?? trim((string) strtok((string) $response->header('Content-Type'), ';'));
+
+        return [
+            'contenido' => $response->body(),
+            'mime' => $mime !== '' ? strtolower($mime) : 'application/octet-stream',
+            'nombre' => $this->texto($documento['filename'] ?? $documento['name'] ?? null),
+        ];
+    }
+
+    /**
+     * Sube un archivo como documento de GLPI y lo enlaza al medio.
+     *
+     * La subida de binarios solo existe en la API legacy (`apirest.php`):
+     * `POST /Document/` en multipart con `uploadManifest`, y después el
+     * enlace `POST /Document_Item/` con el medio. Es el mismo vínculo que
+     * se lee para listar las fotos del medio.
+     *
+     * @return array{ok: bool, documento_id: ?int, mensaje: ?string}
+     */
+    public function subirDocumentoMedio(
+        Subsystem $subsistema,
+        string $tipo,
+        string $id,
+        string $contenido,
+        string $nombre,
+        ?string $mime = null,
+    ): array {
+        if (! $this->esTipoValido($subsistema, $tipo) || ! ctype_digit($id) || $contenido === '') {
+            return ['ok' => false, 'documento_id' => null, 'mensaje' => 'Não foi possível enviar o arquivo ao GLPI.'];
+        }
+
+        // Antes de enviar nada a GLPI: la firma real del contenido tiene
+        // que ser una imagen raster de las válidas (no basta la extensión
+        // ni el MIME declarado por el cliente).
+        $info = @getimagesizefromstring($contenido);
+        $mimeReal = is_array($info) ? strtolower((string) ($info['mime'] ?? '')) : '';
+
+        if (! in_array($mimeReal, self::MIMES_IMAGEN, true)) {
+            return ['ok' => false, 'documento_id' => null, 'mensaje' => 'O arquivo não é uma imagem válida.'];
+        }
+
+        $nombre = basename(trim($nombre)) !== '' ? basename(trim($nombre)) : 'documento';
+
+        try {
+            $respuesta = $this->http($subsistema)
+                ->attach('filename[0]', $contenido, $nombre)
+                ->post('/Document/', [
+                    'uploadManifest' => json_encode([
+                        'input' => [
+                            'name' => pathinfo($nombre, PATHINFO_FILENAME),
+                            '_filename' => [$nombre],
+                        ],
+                    ]),
+                ]);
+        } catch (Throwable $exception) {
+            $this->log('Não foi possível subir um documento ao GLPI', [
+                'documento' => $nombre,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return ['ok' => false, 'documento_id' => null, 'mensaje' => 'Não foi possível enviar o arquivo ao GLPI.'];
+        }
+
+        $documentoId = (int) ($respuesta->json('id') ?? 0);
+
+        if ($respuesta->failed() || $documentoId <= 0) {
+            $this->log('GLPI recusou a subida de um documento', [
+                'documento' => $nombre,
+                'status' => $respuesta->status(),
+                'respuesta' => $respuesta->body(),
+            ]);
+
+            return ['ok' => false, 'documento_id' => null, 'mensaje' => 'O GLPI recusou o envio do arquivo.'];
+        }
+
+        $input = [
+            'documents_id' => $documentoId,
+            'itemtype' => $tipo,
+            'items_id' => (int) $id,
+        ];
+
+        $item = $this->item($subsistema, $tipo, $id);
+        $entidadId = isset($item['entities_id']) && ctype_digit((string) $item['entities_id'])
+            ? (int) $item['entities_id']
+            : null;
+
+        if ($entidadId !== null) {
+            $input['entities_id'] = $entidadId;
+        }
+
+        try {
+            $enlace = $this->http($subsistema)->post('/Document_Item/', ['input' => $input]);
+        } catch (Throwable $exception) {
+            $this->log('Não foi possível ligar um documento ao meio no GLPI', [
+                'documento' => $documentoId,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return ['ok' => false, 'documento_id' => $documentoId, 'mensaje' => 'O arquivo foi enviado, mas não foi possível ligá-lo ao meio.'];
+        }
+
+        if ($enlace->failed()) {
+            $this->log('GLPI recusou ligar um documento ao meio', [
+                'documento' => $documentoId,
+                'status' => $enlace->status(),
+                'respuesta' => $enlace->body(),
+            ]);
+
+            return ['ok' => false, 'documento_id' => $documentoId, 'mensaje' => 'O arquivo foi enviado, mas não foi possível ligá-lo ao meio.'];
+        }
+
+        return ['ok' => true, 'documento_id' => $documentoId, 'mensaje' => null];
     }
 
     /**
@@ -969,6 +1479,10 @@ class GlpiMediosService extends GlpiService
 
             if ($propio && $campo === 'name') {
                 $mapa['name'] = $id;
+            }
+
+            if ($propio && $campo === 'serial') {
+                $mapa['serial'] = $id;
             }
 
             // El usuario tiene varias opciones que apuntan a `users_id`: la

@@ -180,8 +180,9 @@ class SincronizarMediosGlpiCommandTest extends TestCase
 
         $conMedios->refresh();
         $this->assertTrue($conMedios->configuracion_adicional['tem_meios'] ?? null);
-        // De cada medio se guarda solo su referencia: tipo e id.
-        $this->assertSame([['tipo' => 'Computer', 'id' => '71']], $conMedios->configuracion_adicional['medios'] ?? null);
+        // De cada medio se guarda su referencia (tipo e id) y el nombre y
+        // serial del listado, para mostrarlos sin consultar a GLPI.
+        $this->assertSame([['tipo' => 'Computer', 'id' => '71', 'nombre' => 'Notebook Dell Latitude 5440', 'serial' => 'DL5440-88421']], $conMedios->configuracion_adicional['medios'] ?? null);
 
         $sinMedios->refresh();
         $this->assertFalse($sinMedios->configuracion_adicional['tem_meios'] ?? null);
