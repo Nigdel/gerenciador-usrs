@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Enums\TermoEstado;
 use App\Enums\TermoTipo;
 use App\Jobs\SyncZapSignDocument;
+use App\Models\AuditLog;
 use App\Models\GestorUser;
 use App\Models\Subsystem;
 use App\Models\Termo;
 use App\Models\User;
 use App\Models\UserSubsystemAccount;
+use App\Services\AuditService;
 use App\Services\ZapSign\ZapSignService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -1068,8 +1070,32 @@ class TermoTest extends TestCase
         $html = (string) $this->get(route('gestor-users.show', $gestor))->assertOk()->getContent();
 
         $this->assertStringContainsString('Termos de responsabilidade', $html);
-        $this->assertStringContainsString('PDF gerado', $html);
+        // Sin el texto «PDF»: icono + fecha de geração junto al enlace.
+        $this->assertStringContainsString($termo->generado_at?->format('d/m/Y') ?? '', $html);
         $this->assertStringContainsString('Gerado', $html);
         $this->assertStringContainsString(route('gestor-users.termos.pdf', [$gestor, $termo]), $html);
+    }
+
+    public function test_el_termo_ya_enviado_al_cartorial_muestra_el_icono_de_reenvio(): void
+    {
+        // «Enviar ao cartorial» es ahora un icono de subida; si el termo
+        // ya viajó (consta en auditoría), el icono es de reenvio.
+        $gestor = $this->gestor();
+        $this->cuentaGlpi($gestor);
+        $this->cuentaAdagio($gestor, ['id_cartorial_dado' => '501', 'tem_cartorial' => true]);
+        $termo = $this->termoFirmado($gestor);
+
+        AuditLog::create([
+            'user_id' => User::factory()->admin()->create()->id,
+            'action' => AuditService::TERMO_ENVIADO_CARTORIAL,
+            'origen' => 'web',
+            'payload' => ['gestor_user_id' => $gestor->id, 'termo_id' => $termo->id],
+            'performed_at' => now(),
+        ]);
+
+        $html = (string) $this->get(route('gestor-users.show', $gestor))->assertOk()->getContent();
+
+        $this->assertStringContainsString('Já enviado ao cartorial — enviar novamente', $html);
+        $this->assertStringContainsString('Anular', $html);
     }
 }

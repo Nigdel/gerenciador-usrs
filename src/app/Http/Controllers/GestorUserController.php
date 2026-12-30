@@ -277,6 +277,8 @@ class GestorUserController extends Controller
             // se piden bajo demanda al activar la pestaña (cartorialDocumentos).
             // Los termos emitidos para esta persona, con su ciclo de vida.
             'cartorialTermos' => $this->cartorialService->termosDe($gestorUser),
+            // Quais termos já viajaram ao cartorial (para o ícone de reenvio).
+            'termosEnviadosCartorial' => $this->cartorialService->idsTermosEnviadosCartorial($gestorUser),
             // Catálogo de tipos para el selector de subida de documentos,
             // ordenado por nombre para encontrarlo en el desplegable.
             'tiposDocumentosCartorial' => $this->tiposDocumentosCartorial(),

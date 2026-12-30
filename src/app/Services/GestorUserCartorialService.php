@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
 use App\Models\GestorUser;
 use App\Models\Termo;
 use App\Models\UserSubsystemAccount;
@@ -212,6 +213,25 @@ class GestorUserCartorialService
     public function termosDe(GestorUser $gestorUser): Collection
     {
         return $this->termos->historial($gestorUser);
+    }
+
+    /**
+     * Los ids de termos de este gestor que ya se enviaron al cartorial
+     * (consta en auditoría, igual que en el panel de DP).
+     *
+     * @return list<int>
+     */
+    public function idsTermosEnviadosCartorial(GestorUser $gestorUser): array
+    {
+        return AuditLog::query()
+            ->where('action', AuditService::TERMO_ENVIADO_CARTORIAL)
+            ->get(['payload'])
+            ->filter(fn (AuditLog $log): bool => (int) ($log->payload['gestor_user_id'] ?? 0) === $gestorUser->id)
+            ->map(fn (AuditLog $log): int => (int) ($log->payload['termo_id'] ?? 0))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**

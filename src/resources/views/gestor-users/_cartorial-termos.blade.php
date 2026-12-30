@@ -36,28 +36,67 @@ $estadoClase = [
                     <span class="mt-1 block text-xs text-red-700">Motivo: {{ $termo->motivo_anulacion }}</span>
                     @endif
                 </td>
-                <td class="px-4 py-3.5 text-[#17211b]">{{ $termo->tipo->etiqueta() }}</td>
+                <td class="px-4 py-3.5 text-[#17211b]">
+                    {{-- El tipo se lee por el sentido de la flecha: entrega
+                         (entra), devolução (sale devuelta) y transferência
+                         (va y viene). El rótulo queda en tooltip/sr-only. --}}
+                    @php($tipoClase = match ($termo->tipo->value) {
+                        'entrega' => 'text-blue-600',
+                        'devolucion' => 'text-emerald-600',
+                        default => 'text-violet-600',
+                    })
+                    <span class="inline-flex items-center justify-center {{ $tipoClase }}" title="{{ $termo->tipo->etiqueta() }}">
+                        @if ($termo->tipo->value === 'entrega')
+                        <svg class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h13M13 6l6 6-6 6"></path></svg>
+                        @elseif ($termo->tipo->value === 'devolucion')
+                        <svg class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H7M11 6l-6 6 6 6"></path></svg>
+                        @else
+                        <svg class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12M13 3l4 4-4 4M20 17H8M11 13l-4 4 4 4"></path></svg>
+                        @endif
+                        <span class="sr-only">{{ $termo->tipo->etiqueta() }}</span>
+                    </span>
+                </td>
                 <td class="px-4 py-3.5">
                     <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold {{ $estadoClase[$termo->estado->value] ?? '' }}">
                         {{ $termo->estado->etiqueta() }}
                     </span>
                 </td>
-                <td class="px-4 py-3.5 text-[#17211b]">{{ $termo->generado_at?->format('d/m/Y H:i') ?: '—' }}</td>
+                <td class="px-4 py-3.5 text-[#17211b]">{{ $termo->generado_at?->format('d/m/Y') ?: '—' }}</td>
                 <td class="px-4 py-3.5">
+                    {{-- Sin la palabra «PDF»: icono + fecha de cada momento
+                         (generado, enviado a assinatura, assinado). Los
+                         PDFs siguen abriéndose con un clic en su icono. --}}
                     <div class="flex flex-col items-start gap-1">
                         @if ($termo->pdf_generado)
                         <a href="{{ route('gestor-users.termos.pdf', [$gestorUser, $termo]) }}"
                             target="_blank"
                             rel="noopener"
-                            class="font-bold text-emerald-800 underline decoration-emerald-300 underline-offset-2 hover:text-emerald-900">PDF gerado</a>
+                            class="inline-flex items-center gap-1.5 font-bold text-emerald-800 hover:text-emerald-900"
+                            title="PDF gerado{{ $termo->generado_at ? ' em '.$termo->generado_at->format('d/m/Y') : '' }}">
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path></svg>
+                            <span>{{ $termo->generado_at?->format('d/m/Y') ?: '—' }}</span>
+                            <span class="sr-only">PDF gerado</span>
+                        </a>
+                        @endif
+                        @if ($termo->enviado_at)
+                        <span class="inline-flex items-center gap-1.5 font-bold text-amber-700" title="Enviado para assinatura em {{ $termo->enviado_at->format('d/m/Y') }}">
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M6 11l6-6 6 6"></path><path d="M4 20h16"></path></svg>
+                            <span>{{ $termo->enviado_at->format('d/m/Y') }}</span>
+                            <span class="sr-only">Enviado para assinatura</span>
+                        </span>
                         @endif
                         @if ($termo->pdf_firmado)
                         <a href="{{ route('gestor-users.termos.firmado.pdf', [$gestorUser, $termo]) }}"
                             target="_blank"
                             rel="noopener"
-                            class="font-bold text-emerald-800 underline decoration-emerald-300 underline-offset-2 hover:text-emerald-900">PDF assinado</a>
+                            class="inline-flex items-center gap-1.5 font-bold text-blue-700 hover:text-blue-900"
+                            title="PDF assinado{{ $termo->firmado_at ? ' em '.$termo->firmado_at->format('d/m/Y') : '' }}">
+                            <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path><path d="m9 15 2 2 4-4"></path></svg>
+                            <span>{{ $termo->firmado_at?->format('d/m/Y') ?: '—' }}</span>
+                            <span class="sr-only">PDF assinado</span>
+                        </a>
                         @endif
-                        @if (! $termo->pdf_generado && ! $termo->pdf_firmado)
+                        @if (! $termo->pdf_generado && ! $termo->enviado_at && ! $termo->pdf_firmado)
                         <span class="text-[#a3b0a8]">—</span>
                         @endif
                     </div>
@@ -83,9 +122,22 @@ $estadoClase = [
 
                         @if ($termo->estado->value === 'firmado' && $termo->pdf_firmado)
                         @can('actualizarTermo', $gestorUser)
+                        {{-- Subir al cartorial: flecha de subida; si ya se
+                             subió (consta en auditoría), refresco azul que
+                             indica que se va a enviar de nuevo. --}}
+                        @php($enviadoCartorial = in_array($termo->id, $termosEnviadosCartorial ?? [], true))
                         <button type="button"
                             @click="abrirEnvioCartorial({{ $termo->id }}, @js(route('gestor-users.termos.cartorial.preview', [$gestorUser, $termo])), @js(route('gestor-users.termos.cartorial.store', [$gestorUser, $termo])))"
-                            class="inline-flex cursor-pointer items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">Enviar ao cartorial</button>
+                            class="inline-flex cursor-pointer items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 {{ $enviadoCartorial ? 'text-blue-600 hover:text-blue-800' : 'text-emerald-600 hover:text-emerald-800' }}"
+                            title="{{ $enviadoCartorial ? 'Já enviado ao cartorial — enviar novamente' : 'Enviar ao cartorial' }}"
+                            aria-label="{{ $enviadoCartorial ? 'Já enviado ao cartorial — enviar novamente' : 'Enviar ao cartorial' }}">
+                            @if ($enviadoCartorial)
+                            <svg class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"></path><path d="M20 3v5h-5"></path></svg>
+                            @else
+                            <svg class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M6 11l6-6 6 6"></path><path d="M4 20h16"></path></svg>
+                            @endif
+                            <span class="sr-only">{{ $enviadoCartorial ? 'Já enviado ao cartorial — enviar novamente' : 'Enviar ao cartorial' }}</span>
+                        </button>
                         @endcan
                         @endif
 
@@ -93,7 +145,12 @@ $estadoClase = [
                         @can('anularTermo', $gestorUser)
                         <button type="button"
                             @click="abrirAnulacion({{ $termo->id }}, @js(route('gestor-users.termos.anular', [$gestorUser, $termo])))"
-                            class="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 transition hover:bg-red-100">Anular</button>
+                            class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-red-600 bg-red-600 text-white transition hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                            title="Anular"
+                            aria-label="Anular">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M6 6l12 12"></path></svg>
+                            <span class="sr-only">Anular</span>
+                        </button>
                         @endcan
                         @endif
                     </div>
