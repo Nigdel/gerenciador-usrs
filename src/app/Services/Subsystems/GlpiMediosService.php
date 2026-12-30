@@ -158,7 +158,12 @@ class GlpiMediosService extends GlpiService
         $configuracion['medios'] = $medios;
         $configuracion['tem_meios'] = $medios !== [];
 
-        if ($configuracion !== ($cuenta->configuracion_adicional ?? [])) {
+        // Comparación laxa (`!=`) a propósito: el orden de las claves de un
+        // JSON guardado no es el de este array (MySQL lo devuelve canonizado,
+        // p. ej. `id` antes que `tipo`), y un !== vería «cambio» en cada
+        // sincronización periódica, reescribiendo lo ya guardado y llenando
+        // el histórico de entradas sin contenido.
+        if ($configuracion != ($cuenta->configuracion_adicional ?? [])) {
             $cuenta->forceFill(['configuracion_adicional' => $configuracion]);
 
             if ($persistir) {

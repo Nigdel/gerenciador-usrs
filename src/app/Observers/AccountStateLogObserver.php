@@ -87,9 +87,22 @@ class AccountStateLogObserver
         $salida = [];
 
         foreach ($this->filtrar($cuenta->getDirty()) as $atributo => $valor) {
+            $desde = $this->aTexto($cuenta->getOriginal($atributo));
+            $hasta = $this->aTexto($valor);
+
+            // Un JSON reescrito con las claves en otro orden llega como
+            // sucio (el `desde` ya decodificado y el `hasta` como string),
+            // pero no es un cambio: la sincronización periódica de medios
+            // lo escribía cada diez minutos y llenaba el histórico de
+            // entradas idénticas. Ningún escritor futuro debería poder
+            // reintroducir ese ruido, así que el filtro va aquí.
+            if ($this->sinCambio($desde, $hasta)) {
+                continue;
+            }
+
             $salida[$atributo] = [
-                'desde' => $this->aTexto($cuenta->getOriginal($atributo)),
-                'hasta' => $this->aTexto($valor),
+                'desde' => $desde,
+                'hasta' => $hasta,
             ];
         }
 
@@ -120,6 +133,42 @@ class AccountStateLogObserver
         }
 
         return $salida;
+    }
+
+    /**
+     * Si dos valores son el mismo contenido una vez decodificados los JSON.
+     *
+     * Para arrays la comparación es laxa (`==`): ignora el orden de las
+     * claves (también en los objetos anidados) pero no el de las listas.
+     * Para el resto se exige identidad estricta.
+     */
+    private function sinCambio(mixed $desde, mixed $hasta): bool
+    {
+        $desde = $this->decodificarJson($desde);
+        $hasta = $this->decodificarJson($hasta);
+
+        if (is_array($desde) && is_array($hasta)) {
+            return $desde == $hasta;
+        }
+
+        return $desde === $hasta;
+    }
+
+    /**
+     * El valor nuevo de un atributo JSON llega como string codificado,
+     * mientras que el original viene ya decodificado como array.
+     */
+    private function decodificarJson(mixed $valor): mixed
+    {
+        if (! is_string($valor)) {
+            return $valor;
+        }
+
+        $decodificado = json_decode($valor, true);
+
+        return json_last_error() === JSON_ERROR_NONE && is_array($decodificado)
+            ? $decodificado
+            : $valor;
     }
 
     /**

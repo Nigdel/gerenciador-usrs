@@ -60,7 +60,8 @@ class SincronizarMediosGlpiCommand extends Command
                 }
 
                 $falloConsulta = $mediosGlpi->falloEnUltimaConsulta();
-                $cambio = ($cuenta->configuracion_adicional ?? []) !== $configuracionPrevia;
+                // Laxa: el reordenamiento de claves del JSON no es un cambio.
+                $cambio = ($cuenta->configuracion_adicional ?? []) != $configuracionPrevia;
 
                 if ($falloConsulta) {
                     $errores++;

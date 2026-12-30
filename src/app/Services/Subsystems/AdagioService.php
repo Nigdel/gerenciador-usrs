@@ -1216,7 +1216,10 @@ class AdagioService extends BaseSubsystemService implements IdentityProviderInte
             $configuracion['tem_cartorial'] = false;
         }
 
-        if ($configuracion !== ($account->configuracion_adicional ?? [])) {
+        // Laxa (`!=`): el orden de claves del JSON guardado puede no ser el
+        // de este array, y eso no es un cambio de la foto (ver el mismo
+        // detalle en GlpiMediosService::sincronizarMedios()).
+        if ($configuracion != ($account->configuracion_adicional ?? [])) {
             $account->forceFill(['configuracion_adicional' => $configuracion]);
 
             if ($persistir) {

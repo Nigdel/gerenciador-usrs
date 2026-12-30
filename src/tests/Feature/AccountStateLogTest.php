@@ -143,6 +143,40 @@ class AccountStateLogTest extends TestCase
         $this->assertSame($entradaInicial, AccountStateLog::count());
     }
 
+    public function test_reordenar_las_claves_de_un_json_no_registra_cambio(): void
+    {
+        // La sincronización periódica de medios reconstruía el mismo JSON
+        // con las claves en otro orden (MySQL devuelve las claves
+        // canonizadas) y cada pasada dejaba una entrada en el histórico.
+        $cuenta = $this->cuentaActiva();
+        $cuenta->update([
+            'configuracion_adicional' => [
+                'medios' => [['id' => '91', 'tipo' => 'Computer', 'nombre' => 'DESKTOP-X', 'serial' => 'S1']],
+                'tem_meios' => true,
+            ],
+        ]);
+        $entradas = AccountStateLog::count();
+
+        $cuenta->update([
+            'configuracion_adicional' => [
+                'tem_meios' => true,
+                'medios' => [['tipo' => 'Computer', 'serial' => 'S1', 'nombre' => 'DESKTOP-X', 'id' => '91']],
+            ],
+        ]);
+
+        $this->assertSame($entradas, AccountStateLog::count());
+
+        // Un cambio de contenido sí queda registrado.
+        $cuenta->update([
+            'configuracion_adicional' => [
+                'tem_meios' => true,
+                'medios' => [['tipo' => 'Computer', 'id' => '91', 'nombre' => 'DESKTOP-X', 'serial' => 'S2']],
+            ],
+        ]);
+
+        $this->assertSame($entradas + 1, AccountStateLog::count());
+    }
+
     public function test_la_suspension_programada_y_su_aplicacion_quedan_registradas(): void
     {
         $email = $this->cuentaActiva();

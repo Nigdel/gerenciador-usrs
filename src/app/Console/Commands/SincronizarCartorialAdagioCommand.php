@@ -59,7 +59,8 @@ class SincronizarCartorialAdagioCommand extends Command
                     continue;
                 }
 
-                $cambio = ($cuenta->configuracion_adicional ?? []) !== $configuracionPrevia;
+                // Laxa: el reordenamiento de claves del JSON no es un cambio.
+                $cambio = ($cuenta->configuracion_adicional ?? []) != $configuracionPrevia;
 
                 if ($cambio) {
                     $actualizadas++;

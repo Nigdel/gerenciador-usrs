@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Console;
 
+use App\Models\AccountStateLog;
 use App\Models\GestorUser;
 use App\Models\Subsystem;
 use App\Models\UserSubsystemAccount;
@@ -198,6 +199,32 @@ class SincronizarMediosGlpiCommandTest extends TestCase
 
         $deOtro->refresh();
         $this->assertNull($deOtro->configuracion_adicional);
+    }
+
+    public function test_una_sincronizacion_sin_cambios_no_reescribe_ni_registra_en_el_historico(): void
+    {
+        // Lo guardado trae las claves del JSON en el orden en que MySQL las
+        // devuelve (`id` antes que `tipo`); la sincronización las construye
+        // al revés. Ese reordenamiento no es un cambio: sin esto, la pasada
+        // periódica (cada diez minutos) reescribía la cuenta y dejaba una
+        // entrada idéntica en el histórico en cada ejecución.
+        $subsystem = $this->subsystemGlpi();
+        $guardado = [
+            'medios' => [['id' => '71', 'tipo' => 'Computer', 'nombre' => 'Notebook Dell Latitude 5440', 'serial' => 'DL5440-88421']],
+            'tem_meios' => true,
+        ];
+        $cuenta = $this->crearCuenta($subsystem, '52998224725', '621', configuracionAdicional: $guardado);
+        $this->mediosPorUsuario = ['621' => $this->equipoUno()];
+
+        $entradas = AccountStateLog::where('user_subsystem_account_id', $cuenta->id)->count();
+
+        $this->artisan('glpi:sincronizar-medios')
+            ->assertSuccessful()
+            ->expectsOutputToContain('sem mudanças')
+            ->expectsOutputToContain('0 atualizadas');
+
+        $this->assertSame($entradas, AccountStateLog::where('user_subsystem_account_id', $cuenta->id)->count());
+        $this->assertEquals($guardado, $cuenta->refresh()->configuracion_adicional);
     }
 
     public function test_dry_run_muestra_el_resultado_sin_grabar(): void
